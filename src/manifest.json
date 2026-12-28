@@ -1,8 +1,8 @@
 {
-    "name": "Home Cinema",
+    "name": "Flickfinch",
     "description": "Your films and series. Based on Jellyfin.",
     "lang": "en-US",
-    "short_name": "Home Cinema",
+    "short_name": "Flickfinch",
     "start_url": "index.html#/home",
     "theme_color": "#07080b",
     "background_color": "#07080b",
