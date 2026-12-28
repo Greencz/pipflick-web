@@ -280,6 +280,13 @@ class Manager {
             return;
         }
 
+        // A new group is told to stop because nothing plays yet. When the clocks take longer
+        // to compare than the film takes to start, that would end the film that just began.
+        if (cmd.Command === 'Stop' && cmd.EmittedAt.getTime() < this.queueCore.getLastUpdateTime()) {
+            console.debug('SyncPlay processCommand: ignoring a stop from before this queue.', cmd);
+            return;
+        }
+
         this.lastPlaybackCommand = cmd;
 
         if (!this.isPlaybackActive()) {
