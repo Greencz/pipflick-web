@@ -6,6 +6,7 @@ import globalize from '../../../lib/globalize';
 import { clearBackdrop } from '../../../components/backdrop/backdrop';
 import layoutManager from '../../../components/layoutManager';
 import CinemaHero from '../../../components/cinemaHero/CinemaHero';
+import TogetherRow from '../features/home/TogetherRow';
 import Page from '../../../components/Page';
 import { EventType } from 'constants/eventType';
 import Events from 'utils/events';
@@ -177,7 +178,10 @@ const Home = () => {
             >
                 <div className='tabContent pageTabContent' id='homeTab' data-index='0'>
                     <CinemaHero />
-                    <div className='sections'></div>
+                    <div className='homeRows'>
+                        <TogetherRow />
+                        <div className='sections'></div>
+                    </div>
                 </div>
                 <div className='tabContent pageTabContent' id='favoritesTab' data-index='1'>
                     <div className='sections'></div>

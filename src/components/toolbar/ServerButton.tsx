@@ -20,6 +20,7 @@ const ServerButton: FC = () => {
             startIcon={<BrandMark size={36} />}
             component={Link}
             to='/'
+            sx={{ fontFamily: 'var(--pf-font-heading)', fontSize: '1.2rem', fontWeight: 700 }}
         >
             {isPending ? '' : (systemInfo?.ServerName || BRAND_NAME)}
         </Button>

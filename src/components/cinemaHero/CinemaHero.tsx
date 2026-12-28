@@ -129,12 +129,17 @@ const CinemaHero: FC = () => {
                         <span className='material-icons play_arrow' aria-hidden='true' />
                         {globalize.translate(getPosition(item) > 0 ? 'ButtonResume' : 'Play')}
                     </button>
-                    <button type='button' className='cinemaButton' onClick={onWatchTogether}>
+                    <button type='button' className='cinemaButton cinemaButton-together' onClick={onWatchTogether}>
                         <BrandMark kind='together' size='2rem' />
                         {globalize.translate('WatchTogether')}
                     </button>
-                    <Link className='cinemaButton' to={`/details?id=${item.Id}&serverId=${item.ServerId}`}>
-                        {globalize.translate('ButtonInfo')}
+                    <Link
+                        className='cinemaButton cinemaButton-info'
+                        to={`/details?id=${item.Id}&serverId=${item.ServerId}`}
+                        aria-label={globalize.translate('ButtonInfo')}
+                    >
+                        <span className='material-icons info_outline' aria-hidden='true' />
+                        <span>{globalize.translate('ButtonInfo')}</span>
                     </Link>
                 </div>
             </div>

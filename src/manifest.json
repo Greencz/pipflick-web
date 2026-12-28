@@ -4,8 +4,8 @@
     "lang": "en-US",
     "short_name": "PipFlick",
     "start_url": "index.html#/home",
-    "theme_color": "#07080b",
-    "background_color": "#07080b",
+    "theme_color": "#180b2a",
+    "background_color": "#180b2a",
     "display": "standalone",
     "icons": [
         {

@@ -40,13 +40,16 @@ export const DEFAULT_THEME_OPTIONS: ThemeOptions = {
             textTransform: 'none'
         },
         h1: {
-            fontSize: '1.8rem'
+            fontSize: '1.8rem',
+            fontWeight: 700
         },
         h2: {
-            fontSize: '1.5rem'
+            fontSize: '1.5rem',
+            fontWeight: 600
         },
         h3: {
-            fontSize: '1.17rem'
+            fontSize: '1.17rem',
+            fontWeight: 600
         }
     },
     components: {
@@ -67,7 +70,13 @@ export const DEFAULT_THEME_OPTIONS: ThemeOptions = {
         },
         MuiButton: {
             defaultProps: {
-                variant: 'contained'
+                variant: 'contained',
+                disableElevation: true
+            },
+            styleOverrides: {
+                root: {
+                    borderRadius: 999
+                }
             },
             variants: [
                 {
@@ -80,6 +89,31 @@ export const DEFAULT_THEME_OPTIONS: ThemeOptions = {
                     }
                 }
             ]
+        },
+        MuiButtonGroup: {
+            defaultProps: {
+                disableElevation: true
+            }
+        },
+        MuiDialog: {
+            styleOverrides: {
+                paper: ({ ownerState }) => ownerState.fullScreen ? {} : { borderRadius: 20 }
+            }
+        },
+        MuiPaper: {
+            styleOverrides: {
+                root: {
+                    // The colour of the theme as it is, instead of a grey veil on everything raised
+                    backgroundImage: 'none'
+                }
+            }
+        },
+        MuiMenu: {
+            styleOverrides: {
+                paper: {
+                    borderRadius: 14
+                }
+            }
         },
         MuiFormControl: {
             defaultProps: {

@@ -1,4 +1,5 @@
 import globalize from 'lib/globalize';
+import datetime from 'scripts/datetime';
 
 import type { WatchGroup, WatchMessage } from './types';
 
@@ -25,6 +26,19 @@ export const getGroupName = (group: WatchGroup, userId?: string) => {
 export const getWatchingNames = (group: WatchGroup, userId?: string) => (
     group.Members.filter(member => member.IsConnected && member.UserId !== userId).map(member => member.Name)
 );
+
+/** Whether somebody else is watching with it right now. */
+export const isOthersLive = (group: WatchGroup, userId?: string) => group.IsLive && getWatchingNames(group, userId).length > 0;
+
+/** "Anna is watching Charade" or "Charade, stopped at 1:20". */
+export const describeGroup = (group: WatchGroup, userId?: string) => {
+    if (!group.ItemName) return '';
+    const watching = getWatchingNames(group, userId);
+    if (group.IsLive && watching.length) {
+        return globalize.translate(watching.length > 1 ? 'WatchTogetherAreWatching' : 'WatchTogetherIsWatching', listNames(watching), group.ItemName);
+    }
+    return globalize.translate('WatchTogetherStoppedAt', group.ItemName, datetime.getDisplayRunningTime(group.PositionTicks));
+};
 
 /** Groups that others started to watch with since the last look. */
 export const findNewlyLive = (before: WatchGroup[] | undefined, now: WatchGroup[], userId?: string) => {

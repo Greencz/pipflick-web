@@ -16,7 +16,6 @@ import React, { type FC, useCallback, useEffect, useState } from 'react';
 import BrandMark from 'branding/BrandMark';
 import { useApi } from 'hooks/useApi';
 import globalize from 'lib/globalize';
-import datetime from 'scripts/datetime';
 
 import { createGroup, useWatchGroups, useWatchPeople } from './api';
 import GroupDetails from './GroupDetails';
@@ -24,17 +23,8 @@ import PeoplePicker from './PeoplePicker';
 import PersonDot from './PersonDot';
 import type { WatchGroup, WatchItem } from './types';
 import { useWatchTogether } from './useWatchTogether';
-import { getGroupName, getWatchingNames, listNames } from './utils';
+import { describeGroup, getGroupName, isOthersLive } from './utils';
 import { watchTogether } from './watchTogether';
-
-const describe = (group: WatchGroup, userId?: string) => {
-    if (!group.ItemName) return '';
-    const watching = getWatchingNames(group, userId);
-    if (group.IsLive && watching.length) {
-        return globalize.translate(watching.length > 1 ? 'WatchTogetherAreWatching' : 'WatchTogetherIsWatching', listNames(watching), group.ItemName);
-    }
-    return globalize.translate('WatchTogetherStoppedAt', group.ItemName, datetime.getDisplayRunningTime(group.PositionTicks));
-};
 
 interface GroupRowProps {
     group: WatchGroup
@@ -48,11 +38,10 @@ const GroupRow: FC<GroupRowProps> = ({ group, item, isBusy, onStart, onDetails }
     const { user } = useApi();
     const onStartClick = useCallback(() => onStart(group.Id, item), [ group.Id, item, onStart ]);
     const onDetailsClick = useCallback(() => onDetails(group.Id), [ group.Id, onDetails ]);
-    const isOthersLive = group.IsLive && getWatchingNames(group, user?.Id).length > 0;
 
     let action = 'WatchTogetherContinue';
     if (item) action = 'WatchTogetherStart';
-    else if (isOthersLive) action = 'WatchTogetherJoin';
+    else if (isOthersLive(group, user?.Id)) action = 'WatchTogetherJoin';
 
     return (
         <Stack direction='row' spacing={1.5} sx={{ alignItems: 'center', py: 1.25 }}>
@@ -63,7 +52,7 @@ const GroupRow: FC<GroupRowProps> = ({ group, item, isBusy, onStart, onDetails }
             </Stack>
             <Box sx={{ flexGrow: 1, minWidth: 0 }}>
                 <Typography noWrap sx={{ fontWeight: 700 }}>{getGroupName(group, user?.Id)}</Typography>
-                <Typography variant='body2' sx={{ color: 'text.secondary', overflowWrap: 'anywhere' }}>{describe(group, user?.Id)}</Typography>
+                <Typography variant='body2' sx={{ color: 'text.secondary', overflowWrap: 'anywhere' }}>{describeGroup(group, user?.Id)}</Typography>
             </Box>
             {(item || group.ItemId) && (
                 <Button variant='contained' onClick={onStartClick} disabled={isBusy} sx={{ flexShrink: 0, minHeight: 44 }}>

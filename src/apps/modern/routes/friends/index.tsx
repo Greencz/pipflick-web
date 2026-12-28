@@ -7,6 +7,7 @@ import React, { type FC, useCallback, useState } from 'react';
 import { addFriend, removeFriend, usePeople } from 'apps/modern/features/social/api';
 import type { FriendState, Person } from 'apps/modern/features/social/types';
 import PersonDot from 'apps/modern/features/watchTogether/PersonDot';
+import EmptyState from 'components/EmptyState';
 import LoadingComponent from 'components/loading/LoadingComponent';
 import Page from 'components/Page';
 import { useApi } from 'hooks/useApi';
@@ -102,7 +103,7 @@ const Friends: FC = () => {
                 <Typography sx={{ mb: 3, color: 'text.secondary' }}>{globalize.translate('FriendsHelp')}</Typography>
                 {hasFailed && <Alert severity='error' sx={{ mb: 2 }}>{globalize.translate('SocialFailed')}</Alert>}
                 {!people && <LoadingComponent />}
-                {people && !people.length && <Typography>{globalize.translate('FriendsNobody')}</Typography>}
+                {people && !people.length && <EmptyState kind='together'><p>{globalize.translate('FriendsNobody')}</p></EmptyState>}
                 {SECTIONS.map(section => <Section key={section.state} {...section} people={people} onError={onError} />)}
             </div>
         </Page>

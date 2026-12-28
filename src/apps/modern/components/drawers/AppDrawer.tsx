@@ -30,6 +30,7 @@ const AppDrawer: FC<ResponsiveDrawerProps> = ({
         open={open}
         onClose={onClose}
         onOpen={onOpen}
+        mobileAnchor='bottom'
     >
         <MainDrawerContent />
     </ResponsiveDrawer>

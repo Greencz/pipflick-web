@@ -19,7 +19,6 @@ import { useWebConfig } from 'hooks/useWebConfig';
 import globalize from 'lib/globalize';
 
 import LibraryIcon from '../LibraryIcon';
-import DrawerHeaderLink from './DrawerHeaderLink';
 
 const MainDrawerContent = () => {
     const { user } = useApi();
@@ -34,9 +33,6 @@ const MainDrawerContent = () => {
         <>
             {/* MAIN LINKS */}
             <List sx={{ paddingTop: 0 }}>
-                <ListItem disablePadding>
-                    <DrawerHeaderLink />
-                </ListItem>
                 <ListItem disablePadding>
                     <ListItemLink to='/home' selected={isHomeSelected}>
                         <ListItemIcon>

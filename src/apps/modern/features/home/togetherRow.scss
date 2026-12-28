@@ -1,0 +1,159 @@
+.togetherRow {
+    margin-bottom: 1.8em;
+}
+
+.togetherRow-cards {
+    display: flex;
+    gap: 0.9rem;
+    margin: 0.5rem 0 0;
+    overflow-x: auto;
+    list-style: none;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+        display: none;
+    }
+}
+
+.togetherCard {
+    position: relative;
+    display: flex;
+    flex: 0 0 min(21rem, 80vw);
+    flex-direction: column;
+    justify-content: flex-end;
+    min-height: 11.5rem;
+    padding: 1rem;
+    overflow: hidden;
+    border-radius: 1.2rem;
+    background: var(--pf-together);
+    color: #fff;
+    scroll-snap-align: center;
+    box-sizing: border-box;
+}
+
+.togetherCard-picture {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 20%;
+
+    & + .togetherCard-shade {
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(180deg, rgba(42, 16, 64, 0.15) 0%, rgba(42, 16, 64, 0.72) 48%, #2a1040 100%);
+    }
+}
+
+.togetherCard-posters {
+    position: absolute;
+    top: 0.9rem;
+    right: 1rem;
+    display: flex;
+
+    img {
+        width: 3.6rem;
+        aspect-ratio: 2 / 3;
+        border: 2px solid #5a27b0;
+        border-radius: 0.5rem;
+        object-fit: cover;
+    }
+
+    img + img {
+        margin-inline-start: -1.6rem;
+    }
+}
+
+.togetherCard-people {
+    position: absolute;
+    top: 0.9rem;
+    left: 1rem;
+    display: flex;
+
+    > * + * {
+        margin-inline-start: -0.5rem;
+    }
+}
+
+.togetherCard-body {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+
+    > div {
+        flex: 1;
+        min-width: 0;
+    }
+}
+
+.togetherCard-name {
+    margin: 0;
+    overflow: hidden;
+    color: #fff;
+    font-size: 1.2rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.togetherCard-about {
+    display: -webkit-box;
+    margin: 0.1rem 0 0;
+    overflow: hidden;
+    font-size: 0.95rem;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+}
+
+.togetherCard-action {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 1.15rem;
+    border: 0;
+    border-radius: 999px;
+    background: var(--pf-popcorn);
+    color: var(--pf-plum);
+    font: inherit;
+    font-weight: 700;
+    text-decoration: none;
+    cursor: pointer;
+
+    &:disabled {
+        opacity: 0.6;
+    }
+
+    &:focus-visible {
+        outline: 3px solid #fff;
+        outline-offset: 2px;
+    }
+}
+
+/* Nobody to watch with yet */
+.togetherCard-invite {
+    flex: 1 0 auto;
+    width: 100%;
+    max-width: 36rem;
+    min-height: 0;
+
+    .togetherCard-body {
+        gap: 1rem;
+    }
+
+    .togetherCard-name {
+        white-space: normal;
+    }
+
+    .togetherCard-about {
+        -webkit-line-clamp: 4;
+        line-clamp: 4;
+    }
+
+    .togetherCard-action {
+        margin-top: 0.75rem;
+    }
+}

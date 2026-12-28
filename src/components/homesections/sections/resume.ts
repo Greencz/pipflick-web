@@ -5,6 +5,7 @@ import type { MediaType } from '@jellyfin/sdk/lib/generated-client/models/media-
 import type { ApiClient } from 'jellyfin-apiclient';
 
 import { getResumeItemsQuery } from 'apps/legacy/features/libraries/api/useResumeItems';
+import { mergeContinueWatching } from 'apps/modern/features/home/utils';
 import cardBuilder from 'components/cardbuilder/cardBuilder';
 import { getBackdropShape, getPortraitShape } from 'components/cardbuilder/utils/shape';
 import globalize from 'lib/globalize';
@@ -12,6 +13,7 @@ import ServerConnections from 'lib/jellyfin-apiclient/ServerConnections';
 import { queryClient } from 'utils/query/queryClient';
 import type { UserSettings } from 'scripts/settings/userSettings';
 
+import { getNextUpFetchFn } from './nextUp';
 import type { SectionContainerElement, SectionOptions } from './section';
 
 const dataMonitorHints: Record<string, string> = {
@@ -77,13 +79,24 @@ function getItemsToResumeHtmlFn(
     };
 }
 
+/** One row for everything that goes on: what was started and the next episodes. */
+function getContinueWatchingFn(apiClient: ApiClient, userSettings: UserSettings, options: SectionOptions) {
+    const fetchStarted = getItemsToResumeFn(apiClient, 'Video', options);
+    const fetchNextUp = getNextUpFetchFn(apiClient, userSettings, options);
+    return async () => {
+        const [ started, nextUp ] = await Promise.all([ fetchStarted(), fetchNextUp() ]);
+        return mergeContinueWatching(started.Items ?? [], nextUp.Items ?? []);
+    };
+}
+
 export function loadResume(
     elem: HTMLElement,
     apiClient: ApiClient,
     titleLabel: string,
     mediaType: MediaType,
     userSettings: UserSettings,
-    options: SectionOptions
+    options: SectionOptions,
+    isWithNextUp = false
 ) {
     let html = '';
 
@@ -107,7 +120,9 @@ export function loadResume(
 
     const itemsContainer: SectionContainerElement | null = elem.querySelector('.itemsContainer');
     if (!itemsContainer) return;
-    itemsContainer.fetchData = getItemsToResumeFn(apiClient, mediaType, options);
+    itemsContainer.fetchData = isWithNextUp ?
+        getContinueWatchingFn(apiClient, userSettings, options) :
+        getItemsToResumeFn(apiClient, mediaType, options);
     itemsContainer.getItemsHtml = getItemsToResumeHtmlFn(userSettings.useEpisodeImagesInNextUpAndResume(), mediaType, options);
     itemsContainer.parentContainer = elem;
 }

@@ -12,8 +12,8 @@
     min-height: 48px;
     padding: 0 1.5em;
     border: 0;
-    border-radius: 10px;
-    background: rgba(70, 74, 86, 0.85);
+    border-radius: 999px;
+    background: rgba(63, 43, 92, 0.85);
     color: #fff;
     font: inherit;
     font-weight: 700;
@@ -33,8 +33,13 @@
 }
 
 .cinemaButton-primary {
-    background: #fff;
-    color: #000;
+    background: var(--pf-popcorn);
+    color: var(--pf-plum);
+}
+
+.cinemaButton-together {
+    padding-inline: 0.9em 1.4em;
+    background: var(--pf-together);
 }
 
 .cinemaHero {
@@ -48,16 +53,27 @@
     max-height: 60rem;
 
     /* Pull the picture up behind the transparent app bar */
-    margin-top: -48px;
+    margin-top: calc(-1 * var(--pf-app-bar, 48px));
     overflow: hidden;
     color: #fff;
 
     /* The rows slide over the picture */
-    & ~ .sections {
+    & ~ .homeRows {
         position: relative;
         z-index: 1;
-        padding-top: 1.5rem;
-        background: linear-gradient(180deg, transparent 0, var(--jf-palette-background-default) 5rem);
+        padding-top: 0.75rem;
+        background: linear-gradient(180deg, var(--pf-glow) 0, var(--jf-palette-background-default) 75rem);
+
+        &::before {
+            content: "";
+            position: absolute;
+            right: 0;
+            bottom: 100%;
+            left: 0;
+            height: 2.5rem;
+            background: linear-gradient(180deg, transparent, var(--pf-glow));
+            pointer-events: none;
+        }
     }
 }
 
@@ -79,17 +95,17 @@
     background:
         linear-gradient(
             180deg,
-            rgba(7, 8, 11, 0.55) 0,
-            rgba(7, 8, 11, 0) 25%,
-            rgba(7, 8, 11, 0.72) 66%,
-            var(--jf-palette-background-default) 100%
+            rgba(21, 10, 34, 0.72) 0,
+            rgba(21, 10, 34, 0) 25%,
+            rgba(34, 15, 66, 0.74) 66%,
+            var(--pf-glow) 100%
         );
 }
 
 .cinemaHero-content {
     position: absolute;
     right: 0;
-    bottom: 4.25rem;
+    bottom: 5rem;
     left: 0;
     max-width: 48rem;
     opacity: calc(1 - var(--hero-progress));
@@ -102,14 +118,15 @@
 .cinemaHero-title {
     margin: 0;
     font-size: clamp(2.4rem, 9vw, 4.5rem);
-    font-weight: 800;
+    font-weight: 700;
+    letter-spacing: -0.015em;
     line-height: 1.05;
     overflow-wrap: anywhere;
 }
 
 .cinemaHero-meta {
     margin: 0.5rem 0;
-    color: #e3e5ea;
+    color: #e6dcf5;
 }
 
 .cinemaHero-overview {
@@ -130,7 +147,7 @@
 .cinemaHero-dots {
     position: absolute;
     right: 0;
-    bottom: 0.75rem;
+    bottom: 1.6rem;
     left: 0;
     display: flex;
     justify-content: center;
@@ -167,6 +184,28 @@
     &:focus-visible {
         outline: 3px solid var(--jf-palette-primary-main);
         outline-offset: -4px;
+    }
+}
+
+/* Three buttons on one line */
+@media (max-width: 600px) {
+    .cinemaHero .cinemaButton {
+        padding-inline: 1.1em;
+    }
+
+    .cinemaHero .cinemaButton-info {
+        width: 48px;
+        padding: 0;
+
+        span:last-child {
+            display: none;
+        }
+    }
+}
+
+@media (min-width: 601px) {
+    .cinemaButton-info .material-icons {
+        display: none;
     }
 }
 

@@ -11,6 +11,7 @@ import ThemeCss from 'components/ThemeCss';
 import { useApi } from 'hooks/useApi';
 
 import AppToolbar from './components/AppToolbar';
+import BottomBar from './components/bottomBar/BottomBar';
 import AppDrawer, { isDrawerPath } from './components/drawers/AppDrawer';
 import LibraryToolbar from './features/libraries/components/LibraryToolbar';
 import { LibraryProvider } from './features/libraries/hooks/useLibrary';
@@ -19,6 +20,9 @@ import SocialHost from './features/social/SocialHost';
 import WatchTogetherHost from './features/watchTogether/WatchTogetherHost';
 
 import './AppOverrides.scss';
+
+/** The remote control has its own buttons at the bottom. */
+const BARLESS_PATHS = [ '/queue', '/video' ];
 
 export const Component = () => {
     const [ isDrawerActive, setIsDrawerActive ] = useState(false);
@@ -46,9 +50,7 @@ export const Component = () => {
                 <StrictMode>
                     <OffsetAppBar dense>
                         <AppToolbar
-                            isDrawerAvailable={!isMediumScreen && isDrawerAvailable}
-                            isDrawerOpen={isDrawerOpen}
-                            onDrawerButtonClick={onToggleDrawer}
+                            isPhone={isDrawerAvailable}
                         />
                         {isLibraryPath(location.pathname) && <LibraryToolbar />}
                     </OffsetAppBar>
@@ -62,6 +64,9 @@ export const Component = () => {
                             />
                         )
                     }
+                    {isDrawerAvailable && !BARLESS_PATHS.includes(location.pathname) && (
+                        <BottomBar isBrowsing={isDrawerOpen} onBrowse={onToggleDrawer} />
+                    )}
                 </StrictMode>
 
                 <Box

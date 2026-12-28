@@ -1,11 +1,43 @@
+.searchFields {
+    padding-top: 0.5rem;
+    padding-bottom: 1rem;
+}
+
 .searchFieldsInner {
-    max-width: 60em;
+    position: relative;
+    max-width: 44em;
     margin: 0 auto;
 }
 
 .searchfields-icon {
-    margin-bottom: 0.1em;
-    margin-right: 0.25em;
-    font-size: 2em;
-    align-self: flex-end;
+    position: absolute;
+    bottom: 0;
+    left: 1rem;
+    z-index: 1;
+    color: var(--jf-palette-text-secondary);
+    height: 52px !important;
+    font-size: 1.6rem;
+    line-height: 52px !important;
+    pointer-events: none;
+}
+
+.searchfields-txtSearch {
+    min-height: 52px;
+    padding-inline: 2.9rem 1rem !important;
+    border-radius: 999px !important;
+    font-size: 1.15rem;
+}
+
+/* Small, because what can be asked for comes right below */
+.searchEmpty {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin: 0.5rem 0 1.75rem;
+
+    h2 {
+        margin: 0;
+        font-size: 1.25rem;
+        overflow-wrap: anywhere;
+    }
 }

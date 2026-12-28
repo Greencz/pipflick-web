@@ -24,6 +24,7 @@ import 'elements/emby-button/emby-button';
 import './homesections.scss';
 
 const MAX_SECTIONS = 10;
+const RESUME_WITH_NEXT_UP = 'resumewithnextup';
 const MAX_SECTIONS_TV = MAX_SECTIONS + 1; // TV layout can have an extra section to ensure a library section is always visible
 
 export function getDefaultSection(index) {
@@ -57,6 +58,15 @@ function getAllSectionsToShow(userSettings) {
     return sections;
 }
 
+/** The next episodes are part of "Continue watching" when both are wanted. */
+function mergeSections(sections) {
+    if (!sections.includes(HomeSectionType.Resume) || !sections.includes(HomeSectionType.NextUp)) return sections;
+    return sections.map(section => {
+        if (section === HomeSectionType.Resume) return RESUME_WITH_NEXT_UP;
+        return section === HomeSectionType.NextUp ? HomeSectionType.None : section;
+    });
+}
+
 export function loadSections(elem, apiClient, user, userSettings) {
     const api = ServerConnections.getApi(apiClient.serverId());
     const userId = user.Id || apiClient.getCurrentUserId();
@@ -76,10 +86,9 @@ export function loadSections(elem, apiClient, user, userSettings) {
                 elem.innerHTML = html;
                 elem.classList.add('homeSectionsContainer');
 
-                const promises = getAllSectionsToShow(userSettings)
-                    .map((section, index) => (
-                        loadSection(elem, apiClient, user, userSettings, userViews, section, index)
-                    ));
+                const promises = mergeSections(getAllSectionsToShow(userSettings)).map((section, index) => (
+                    loadSection(elem, apiClient, user, userSettings, userViews, section, index)
+                ));
 
                 return Promise.all(promises)
                     // Timeout for polyfilled CustomElements (webOS 1.2)
@@ -163,6 +172,9 @@ function loadSection(page, apiClient, user, userSettings, userViews, section, in
             break;
         case HomeSectionType.Resume:
             loadResume(elem, apiClient, 'HeaderContinueWatching', 'Video', userSettings, options);
+            break;
+        case RESUME_WITH_NEXT_UP:
+            loadResume(elem, apiClient, 'HeaderContinueWatching', 'Video', userSettings, options, true);
             break;
         case HomeSectionType.ResumeAudio:
             loadResume(elem, apiClient, 'HeaderContinueListening', 'Audio', userSettings, options);

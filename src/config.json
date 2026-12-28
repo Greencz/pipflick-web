@@ -11,9 +11,9 @@
       "id": "blueradiance",
       "color": "#011432"
     }, {
-      "name": "Cinema",
+      "name": "PipFlick",
       "id": "cinema",
-      "color": "#07080b",
+      "color": "#1d1030",
       "default": true
     }, {
       "name": "Dark",

@@ -48,6 +48,8 @@ import './styles/dashboard.scss';
 import './styles/detailtable.scss';
 import './styles/librarybrowser.scss';
 import './styles/cinemaDetail.scss';
+import '@fontsource-variable/outfit';
+import './styles/pipflick.scss';
 
 async function init() {
     // Log current version to console to help out with issue triage and debugging

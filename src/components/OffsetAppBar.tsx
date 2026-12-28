@@ -62,6 +62,11 @@ const OffsetAppBar: FC<PropsWithChildren<OffsetAppBarProps>> = ({
         };
     }, []);
 
+    // Pictures that start behind the bar need to know how far up that is
+    useLayoutEffect(() => {
+        document.documentElement.style.setProperty('--pf-app-bar', `${height}px`);
+    }, [ height ]);
+
     return (
         <>
             <AppBar

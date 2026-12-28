@@ -1,4 +1,5 @@
 import React, { type FC } from 'react';
+import BrandMark from 'branding/BrandMark';
 import { useSearchItems } from '../api/useSearchItems';
 import globalize from 'lib/globalize';
 import Loading from 'components/loading/LoadingComponent';
@@ -28,8 +29,9 @@ const SearchResults: FC<SearchResultsProps> = ({
 
     if (!data?.length) {
         return (
-            <div className='noItemsMessage centerMessage'>
-                {globalize.translate('SearchResultsEmpty', query)}
+            <div className='searchEmpty padded-left padded-right'>
+                <BrandMark size={72} />
+                <h2>{globalize.translate('SearchEmptyTitle', query)}</h2>
                 {collectionType && (
                     <div>
                         <Link
@@ -62,7 +64,7 @@ const SearchResults: FC<SearchResultsProps> = ({
     };
 
     return (
-        <div className={'searchResults padded-top padded-bottom-page'}>
+        <div className={'searchResults padded-top'}>
             {data.map((section, index) => renderSection(section, index))}
         </div>
     );

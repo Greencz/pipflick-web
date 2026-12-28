@@ -11,6 +11,7 @@ import { approveRequest, declineRequest, markRequestsSeen, removeRequest, useReq
 import MediaPoster from 'apps/modern/features/requests/MediaPoster';
 import type { MediaRequest } from 'apps/modern/features/requests/types';
 import { getErrorText, getStateText } from 'apps/modern/features/requests/utils';
+import EmptyState from 'components/EmptyState';
 import LoadingComponent from 'components/loading/LoadingComponent';
 import Page from 'components/Page';
 import { useApi } from 'hooks/useApi';
@@ -104,6 +105,7 @@ const Requests: FC = () => {
                 )}
                 {error && <Alert severity='error' sx={{ mb: 2 }}>{error}</Alert>}
                 {!requests && <LoadingComponent />}
+                {requests?.IsAvailable && !requests.Items.length && <EmptyState title={globalize.translate('RequestsEmptyTitle')} />}
                 {SECTIONS.map(({ title, has }) => {
                     const some = requests?.Items.filter(has) ?? [];
                     if (!some.length) return null;

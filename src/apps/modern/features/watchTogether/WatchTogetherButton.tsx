@@ -32,12 +32,13 @@ const WatchTogetherButton: FC = () => {
             sx={{
                 gap: 0.75,
                 minWidth: 48,
-                minHeight: 48,
+                minHeight: 40,
                 px: { xs: 1, sm: 1.5 },
                 fontWeight: 700,
-                textTransform: 'none',
                 whiteSpace: 'nowrap',
-                bgcolor: group ? 'rgba(255, 255, 255, 0.14)' : undefined
+                color: '#fff',
+                background: 'var(--pf-together)',
+                '&:hover': { background: 'var(--pf-together)', filter: 'brightness(1.12)' }
             }}
         >
             {group ?

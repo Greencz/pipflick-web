@@ -1,4 +1,4 @@
-import IconButton from '@mui/material/IconButton';
+import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
 import React, { type FC } from 'react';
 import { Link, useLocation } from 'react-router-dom';
@@ -15,15 +15,12 @@ import SearchButton from './SearchButton';
 import UserViewNav from './userViews/UserViewNav';
 
 interface AppToolbarProps {
-    isDrawerAvailable: boolean
-    isDrawerOpen: boolean
-    onDrawerButtonClick: (event: React.MouseEvent<HTMLElement>) => void
+    /** Phones have most of this in the bar at the bottom. */
+    isPhone: boolean
 }
 
 const AppToolbar: FC<AppToolbarProps> = ({
-    isDrawerAvailable,
-    isDrawerOpen,
-    onDrawerButtonClick
+    isPhone
 }) => {
     const location = useLocation();
 
@@ -40,27 +37,32 @@ const AppToolbar: FC<AppToolbarProps> = ({
         <BaseToolbar
             buttons={!isPublicPath && (
                 <>
-                    <WatchTogetherButton />
+                    {!isPhone && <WatchTogetherButton />}
                     <RemotePlayButton />
-                    <SearchButton />
+                    {!isPhone && <SearchButton />}
                 </>
             )}
-            isDrawerAvailable={isDrawerAvailable}
-            isDrawerOpen={isDrawerOpen}
-            onDrawerButtonClick={onDrawerButtonClick}
+            isDrawerAvailable={false}
+            isDrawerOpen={false}
             isBackButtonAvailable={isBackButtonAvailable}
             isUserMenuAvailable={!isPublicPath}
             className='padded-left padded-right'
         >
-            {/* On a phone the name is in the drawer, so the bar only has room for the logo */}
-            {isDrawerAvailable && !isPublicPath && (
-                <IconButton component={Link} to='/' aria-label={BRAND_NAME} sx={{ p: 0.75 }}>
-                    <BrandMark size={36} />
-                </IconButton>
+            {isPhone && !isPublicPath && (
+                <Button
+                    variant='text'
+                    color='inherit'
+                    component={Link}
+                    to='/'
+                    startIcon={<BrandMark size={34} />}
+                    sx={{ minHeight: 48, px: 0.5, fontFamily: 'var(--pf-font-heading)', fontSize: '1.2rem', fontWeight: 700 }}
+                >
+                    {BRAND_NAME}
+                </Button>
             )}
 
             {/* The sign-in page shows the whole logo itself */}
-            {!isDrawerAvailable && location.pathname !== '/login' && (
+            {!isPhone && location.pathname !== '/login' && (
                 <Stack
                     direction='row'
                     spacing={0.5}

@@ -1,11 +1,60 @@
+#loginPage {
+    > div {
+        width: min(100%, 27rem);
+        margin-inline: auto;
+        box-sizing: border-box;
+    }
+
+    .loginTitle {
+        margin: 0 0 1.25rem;
+        font-size: 1.6rem;
+        text-align: center;
+    }
+
+    .manualLoginForm {
+        max-width: none;
+
+        /* As wide as the fields */
+        > .padded-left {
+            padding-inline: 0 !important;
+        }
+    }
+
+    .button-submit {
+        min-height: 52px;
+        font-size: 1.1em;
+    }
+
+    .raised.cancel,
+    .btnSelectServer {
+        min-height: 48px;
+    }
+}
+
+.loginRobins {
+    display: block;
+    width: 10.5rem;
+    height: 10.5rem;
+    margin: 0 auto 0.25rem;
+    background: url(../../../../../branding/images/icon-together.png) center / contain no-repeat;
+}
+
 .loginLogo {
-    width: 15em;
-    max-width: 100%;
-    aspect-ratio: 678 / 200;
-    margin: 0 auto 1em;
-    background-position: center;
-    background-repeat: no-repeat;
-    background-size: contain;
+    margin: 0 auto 1.75rem;
+    font-family: var(--pf-font-heading);
+    font-size: 2.6rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1;
+    text-align: center;
+
+    span:first-child {
+        color: #b794ff;
+    }
+
+    span:last-child {
+        color: #ff8fa3;
+    }
 }
 
 .loginDisclaimerContainer {
@@ -32,5 +81,12 @@
         margin-left: auto;
         margin-right: auto;
         width: fit-content;
+    }
+}
+
+@media (max-height: 760px) {
+    .loginRobins {
+        width: 7rem;
+        height: 7rem;
     }
 }

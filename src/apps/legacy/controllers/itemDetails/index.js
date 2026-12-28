@@ -1,5 +1,6 @@
 import { openSaveDialog } from 'apps/modern/features/social/saveStore';
 import { getSaveableItem } from 'apps/modern/features/social/utils';
+import { describeTrack } from 'apps/modern/features/subtitles/utils';
 import { watchTogether } from 'apps/modern/features/watchTogether/watchTogether';
 import { BaseItemKind } from '@jellyfin/sdk/lib/generated-client/models/base-item-kind';
 import { ItemFields } from '@jellyfin/sdk/lib/generated-client/models/item-fields';
@@ -298,6 +299,12 @@ function renderAudioSelections(page, mediaSources) {
     }
 }
 
+/** The language and what else tells it from others, without the names of formats. */
+function getSubtitleName(track) {
+    const { name, details } = describeTrack(track, globalize.getCurrentLocale(), key => globalize.translate(key));
+    return [ name, ...details ].join(', ');
+}
+
 /** Leaves out the subtitles of other films, except when they are chosen. They can still be found while watching. */
 function hideWrongSubtitles(select, sourceId) {
     select.dataset.sourceId = sourceId;
@@ -325,7 +332,7 @@ function renderSubtitleSelections(page, mediaSources) {
     let selected = selectedId === -1 ? ' selected' : '';
     select.innerHTML = '<option value="-1">' + globalize.translate('Off') + '</option>' + tracks.map(function (v) {
         selected = v.Index === selectedId ? ' selected' : '';
-        return `<option value="${v.Index}" ${selected}>${escapeHtml(v.DisplayTitle)}</option>`;
+        return `<option value="${v.Index}" ${selected}>${escapeHtml(getSubtitleName(v))}</option>`;
     }).join('');
 
     if (tracks.length > 0) {

@@ -17,6 +17,7 @@ import Poster from 'apps/modern/features/social/Poster';
 import type { SavedList } from 'apps/modern/features/social/types';
 import { getListName } from 'apps/modern/features/social/utils';
 import { listNames } from 'apps/modern/features/watchTogether/utils';
+import EmptyState from 'components/EmptyState';
 import LoadingComponent from 'components/loading/LoadingComponent';
 import Page from 'components/Page';
 import { useApi } from 'hooks/useApi';
@@ -115,7 +116,7 @@ const OneList: FC<{ list: SavedList }> = ({ list }) => {
                     </Button>
                 </Stack>
             )}
-            {list.ItemIds.length ? <Items ids={list.ItemIds} onRemove={isEditing ? onRemove : undefined} /> : <Typography>{globalize.translate('ListEmpty')}</Typography>}
+            {list.ItemIds.length ? <Items ids={list.ItemIds} onRemove={isEditing ? onRemove : undefined} /> : <EmptyState kind='together'><p>{globalize.translate('ListEmpty')}</p></EmptyState>}
         </>
     );
 };
@@ -146,7 +147,7 @@ const AllLists: FC<{ lists: SavedList[] }> = ({ lists }) => {
                 <Typography variant='h1' sx={{ flexGrow: 1, fontSize: '1.75rem', fontWeight: 700 }}>{globalize.translate('Lists')}</Typography>
                 <Button variant='contained' startIcon={<Add />} onClick={onMake} sx={{ minHeight: 44 }}>{globalize.translate('ListNew')}</Button>
             </Stack>
-            {!lists.length && <Typography sx={{ color: 'text.secondary' }}>{globalize.translate('ListsHelp')}</Typography>}
+            {!lists.length && <EmptyState kind='together' title={globalize.translate('ListsEmptyTitle')}><p>{globalize.translate('ListsHelp')}</p></EmptyState>}
             {lists.map(list => (
                 <Stack key={list.Id} component='section' sx={{ mb: 5 }}>
                     <Typography variant='h2' sx={{ mb: 1.5, fontSize: '1.25rem', fontWeight: 700 }}>

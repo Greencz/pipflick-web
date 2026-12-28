@@ -13,13 +13,16 @@ export interface ResponsiveDrawerProps {
     open: boolean
     onClose: () => void
     onOpen: () => void
+    /** Where it comes from on a phone. */
+    mobileAnchor?: 'left' | 'bottom'
 }
 
 const ResponsiveDrawer: FC<PropsWithChildren<ResponsiveDrawerProps>> = ({
     children,
     open = false,
     onClose,
-    onOpen
+    onOpen,
+    mobileAnchor = 'left'
 }) => {
     const isMediumScreen = useMediaQuery((theme: Theme) => theme.breakpoints.up('md'));
 
@@ -43,18 +46,20 @@ const ResponsiveDrawer: FC<PropsWithChildren<ResponsiveDrawerProps>> = ({
     ) : (
         /* MOBILE DRAWER */
         <SwipeableDrawer
-            anchor='left'
+            anchor={mobileAnchor}
             open={open}
             sx={{
                 '& .MuiDrawer-paper': {
-                    paddingBottom: '4.2rem', // Padding for now playing bar
-                    boxSizing: 'border-box'
+                    paddingBottom: mobileAnchor === 'left' ? '4.2rem' : 'env(safe-area-inset-bottom)', // Padding for now playing bar
+                    boxSizing: 'border-box',
+                    ...(mobileAnchor === 'bottom' && { maxHeight: '80%', pt: 1, borderRadius: '20px 20px 0 0' })
                 }
             }}
             onClose={onClose}
             onOpen={onOpen}
-            // Disable swipe to open on iOS since it interferes with back navigation
-            disableDiscovery={browser.iOS}
+            // Disable swipe to open on iOS since it interferes with back navigation. From below it is the gesture to go home
+            disableDiscovery={browser.iOS || mobileAnchor === 'bottom'}
+            disableSwipeToOpen={browser.iOS || mobileAnchor === 'bottom'}
             ModalProps={{
                 keepMounted: true // Better open performance on mobile.
             }}
