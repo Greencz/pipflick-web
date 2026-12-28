@@ -5,6 +5,7 @@ import { useApi } from 'hooks/useApi';
 import globalize from 'lib/globalize';
 
 import { refreshRequests } from '../requests/api';
+import AskHost from '../requests/AskHost';
 import { getNoticeText } from '../requests/utils';
 import { useHiddenTitles } from '../statistics/api';
 
@@ -36,7 +37,7 @@ const SocialHost: FC = () => {
         });
     }, [ apiClient, user ]);
 
-    return user ? <SaveDialog /> : null;
+    return user ? <><SaveDialog /><AskHost /></> : null;
 };
 
 export default SocialHost;

@@ -1,3 +1,5 @@
+import { canAskHere } from 'apps/modern/features/requests/api';
+import { getAskableSeries, openAskDialog } from 'apps/modern/features/requests/askStore';
 import { openSaveDialog } from 'apps/modern/features/social/saveStore';
 import { getSaveableItem } from 'apps/modern/features/social/utils';
 import { describeTrack } from 'apps/modern/features/subtitles/utils';
@@ -352,6 +354,20 @@ function renderSubtitleSelections(page, mediaSources) {
 
 const WATCH_TOGETHER_TYPES = [ 'Movie', 'Episode', 'Series', 'Season', 'Video', 'MusicVideo' ];
 
+/** Asks for the seasons that are not here, when the server can get them. */
+function showAskButton(page, item) {
+    const button = page.querySelector('.btnAskForMore');
+    button.classList.add('hide');
+    button.dataset.itemId = item.Id;
+    if (!getAskableSeries(item)) return;
+    canAskHere(ServerConnections.getApi(item.ServerId), ServerConnections.getApiClient(item.ServerId).getCurrentUserId()).then(isPossible => {
+        // Another title may have been opened in the meantime
+        if (isPossible && button.dataset.itemId === item.Id) button.classList.remove('hide');
+    }).catch(err => {
+        console.warn('[itemDetails] could not see whether more can be asked for', err);
+    });
+}
+
 function reloadPlayButtons(page, item) {
     let canPlay = false;
 
@@ -400,6 +416,7 @@ function reloadPlayButtons(page, item) {
     }
 
     hideAll(page, 'btnSaveToList', !!getSaveableItem(item));
+    showAskButton(page, item);
     hideAll(page, 'btnWatchTogether', canPlay && WATCH_TOGETHER_TYPES.includes(item.Type));
 
     return canPlay;
@@ -2076,6 +2093,10 @@ export default function (view, params) {
         openSaveDialog(getSaveableItem(currentItem));
     }
 
+    function onAskForMoreClick() {
+        openAskDialog(getAskableSeries(currentItem));
+    }
+
     function onWatchTogetherClick() {
         watchTogether.openPanel({
             id: currentItem.Id,
@@ -2192,6 +2213,7 @@ export default function (view, params) {
 
         bindAll(view, '.btnPlay', 'click', onPlayClick);
         bindAll(view, '.btnSaveToList', 'click', onSaveToListClick);
+        bindAll(view, '.btnAskForMore', 'click', onAskForMoreClick);
         bindAll(view, '.btnWatchTogether', 'click', onWatchTogetherClick);
         bindAll(view, '.btnReplay', 'click', onPlayClick);
         bindAll(view, '.btnInstantMix', 'click', onInstantMixClick);

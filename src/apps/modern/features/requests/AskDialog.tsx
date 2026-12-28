@@ -3,55 +3,58 @@ import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
 import Dialog from '@mui/material/Dialog';
 import DialogContent from '@mui/material/DialogContent';
-import FormControlLabel from '@mui/material/FormControlLabel';
 import IconButton from '@mui/material/IconButton';
-import Radio from '@mui/material/Radio';
-import RadioGroup from '@mui/material/RadioGroup';
+import Skeleton from '@mui/material/Skeleton';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import React, { type ChangeEvent, type FC, useCallback, useState } from 'react';
+import React, { type FC, useCallback, useState } from 'react';
 
 import { useApi } from 'hooks/useApi';
 import globalize from 'lib/globalize';
 
-import { askFor } from './api';
+import { askFor, useRequests, useSeasons } from './api';
 import MediaPoster from './MediaPoster';
-import type { FoundMedia, MediaSeasons } from './types';
-import { getErrorText, getStateText } from './utils';
-
-const SEASONS: { value: MediaSeasons, text: string }[] = [
-    { value: 'All', text: 'RequestSeasonsAll' },
-    { value: 'First', text: 'RequestSeasonsFirst' },
-    { value: 'Latest', text: 'RequestSeasonsLatest' }
-];
+import SeasonPicker from './SeasonPicker';
+import type { AskOutcome, FoundMedia, MediaTitle } from './types';
+import { getErrorText, getOutcomeText, getStateText } from './utils';
 
 interface AskDialogProps {
-    media: FoundMedia
+    media: MediaTitle & Partial<Pick<FoundMedia, 'State' | 'Progress'>>
     onClose: () => void
 }
 
 /** What a film or series is about, and the button to ask for it. */
 const AskDialog: FC<AskDialogProps> = ({ media, onClose }) => {
     const { api, user } = useApi();
-    const [ seasons, setSeasons ] = useState<MediaSeasons>('All');
+    const { data: requests } = useRequests();
+    const isSeries = media.Kind === 'Series';
+    const { data: series, isError } = useSeasons(isSeries ? media.ExternalId : undefined);
+    const [ picked, setPicked ] = useState<number[]>();
+    const [ wantsNew, setWantsNew ] = useState(false);
     const [ isBusy, setIsBusy ] = useState(false);
-    const [ isDone, setIsDone ] = useState(false);
+    const [ outcome, setOutcome ] = useState<AskOutcome>();
     const [ error, setError ] = useState<string>();
-    const isAdministrator = !!user?.Policy?.IsAdministrator;
 
-    const onSeasons = useCallback((_: ChangeEvent, value: string) => setSeasons(value as MediaSeasons), []);
+    // Most people start with the first season they don't have
+    const open = series?.Seasons.filter(i => i.State === 'None').map(i => i.Number) ?? [];
+    const chosen = picked ?? open.slice(0, 1);
+
     const onAsk = useCallback(() => {
         if (!api) return;
         setIsBusy(true);
         setError(undefined);
-        askFor(api, media.Kind, media.ExternalId, seasons).then(() => setIsDone(true)).catch((err: unknown) => {
+        askFor(api, media.Kind, media.ExternalId, chosen, wantsNew).then(setOutcome).catch((err: unknown) => {
             console.error('[AskDialog] could not ask', err);
             setError(getErrorText(err));
         }).finally(() => setIsBusy(false));
-    }, [ api, media.ExternalId, media.Kind, seasons ]);
+    }, [ api, chosen, media.ExternalId, media.Kind, wantsNew ]);
 
-    const canAsk = !isDone && (media.State === 'None' || media.State === 'Declined');
-    const kind = globalize.translate(media.Kind === 'Movie' ? 'RequestFilm' : 'RequestSeries');
+    const hasToWait = !!requests?.NeedsApproval && !user?.Policy?.IsAdministrator;
+    const isOpen = isSeries ? open.length > 0 || (!!series && !series.IsEnded && !series.WantsNewEpisodes) : !media.State || media.State === 'None' || media.State === 'Declined';
+    const canAsk = !outcome && isOpen && !(isSeries && isError);
+    const isNothing = isSeries && !chosen.length && !wantsNew;
+    const kind = globalize.translate(isSeries ? 'RequestSeries' : 'RequestFilm');
+    const poster = media.PosterUrl ?? series?.PosterUrl;
 
     return (
         <Dialog open onClose={onClose} fullWidth maxWidth='sm' aria-labelledby='ask-dialog-title'>
@@ -63,26 +66,30 @@ const AskDialog: FC<AskDialogProps> = ({ media, onClose }) => {
                 <IconButton onClick={onClose} aria-label={globalize.translate('ButtonClose')} sx={{ width: 44, height: 44 }}><Close /></IconButton>
             </Stack>
             <DialogContent>
-                <Stack direction='row' spacing={2} sx={{ mb: 2 }}>
-                    <div style={{ width: '7.5em', flexShrink: 0 }}><MediaPoster title={media.Title} url={media.PosterUrl} /></div>
-                    <Typography sx={{ maxHeight: '14em', overflowY: 'auto' }}>{media.Overview || globalize.translate('RequestNoOverview')}</Typography>
-                </Stack>
-                {canAsk && media.SeasonCount > 1 && (
-                    <RadioGroup value={seasons} onChange={onSeasons} aria-label={globalize.translate('RequestSeasons')} sx={{ mb: 2 }}>
-                        {SEASONS.map(({ value, text }) => (
-                            <FormControlLabel key={value} value={value} control={<Radio />} label={globalize.translate(text, media.SeasonCount)} sx={{ minHeight: 44 }} />
-                        ))}
-                    </RadioGroup>
+                {!outcome && (
+                    <Stack direction='row' spacing={2} sx={{ mb: 2 }}>
+                        <div style={{ width: isSeries ? '5em' : '7.5em', flexShrink: 0 }}><MediaPoster key={poster} title={media.Title} url={poster} /></div>
+                        <Typography sx={{ maxHeight: isSeries ? '7.5em' : '14em', overflowY: 'auto' }}>{media.Overview || series?.Overview || globalize.translate('RequestNoOverview')}</Typography>
+                    </Stack>
                 )}
-                {error && <Alert severity='error' sx={{ mb: 2 }}>{error}</Alert>}
-                {canAsk && (
-                    <Button variant='contained' fullWidth disabled={isBusy} onClick={onAsk} sx={{ minHeight: 48 }}>
-                        {globalize.translate(isAdministrator ? 'RequestGet' : 'RequestAsk')}
-                    </Button>
-                )}
-                {isDone && <Alert severity='success'>{globalize.translate(isAdministrator ? 'RequestGetDone' : 'RequestAskDone')}</Alert>}
-                {!isDone && !canAsk && <Alert severity='info'>{getStateText(media.State, media.Progress)}</Alert>}
+                {isSeries && !series && !isError && <Skeleton variant='rounded' height={160} sx={{ mb: 2 }} aria-label={globalize.translate('RequestSeasons')} />}
+                {isSeries && isError && <Alert severity='warning'>{globalize.translate('RequestSeasonsFailed')}</Alert>}
+                {!outcome && series && <SeasonPicker series={series} chosen={chosen} onChoose={setPicked} wantsNew={wantsNew} onWantsNew={setWantsNew} />}
+                {outcome && <Alert severity={outcome === 'WaitsForSpace' ? 'warning' : 'success'}>{getOutcomeText(outcome)}</Alert>}
+                {!outcome && series && !canAsk && <Alert severity='info'>{globalize.translate('RequestNothingMore')}</Alert>}
+                {!outcome && !isSeries && !canAsk && <Alert severity='info'>{getStateText(media.State ?? 'None', media.Progress)}</Alert>}
             </DialogContent>
+            {/* Outside of what scrolls, so that it is in sight below many seasons too */}
+            {(canAsk || outcome) && (
+                <Stack spacing={1.5} sx={{ px: 3, pt: 1.5, pb: 2.5 }}>
+                    {error && <Alert severity='error'>{error}</Alert>}
+                    {outcome ? (
+                        <Button variant='contained' fullWidth onClick={onClose} sx={{ minHeight: 48 }}>{globalize.translate('ButtonClose')}</Button>
+                    ) : (
+                        <Button variant='contained' fullWidth disabled={isBusy || isNothing} onClick={onAsk} sx={{ minHeight: 48 }}>{globalize.translate(hasToWait ? 'RequestAsk' : 'RequestGet')}</Button>
+                    )}
+                </Stack>
+            )}
         </Dialog>
     );
 };

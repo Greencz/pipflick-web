@@ -11,7 +11,7 @@ import { useMediaSearch } from './api';
 import AskDialog from './AskDialog';
 import MediaPoster from './MediaPoster';
 import type { FoundMedia } from './types';
-import { getStateText } from './utils';
+import { getFoundText } from './utils';
 
 const FEW = 12;
 /** What is shown until the answer is here. */
@@ -19,7 +19,7 @@ const PLACES = [ 0, 1, 2, 3, 4, 5 ];
 
 const FoundPoster: FC<{ media: FoundMedia, onOpen: (media: FoundMedia) => void }> = ({ media, onOpen }) => {
     const onClick = useCallback(() => onOpen(media), [ media, onOpen ]);
-    const state = getStateText(media.State, media.Progress);
+    const state = getFoundText(media);
 
     return (
         <ButtonBase className='poster' onClick={onClick} sx={{ display: 'block', width: '100%', textAlign: 'left', font: 'inherit', borderRadius: 2 }}>

@@ -1,4 +1,4 @@
-import type { RequestState } from '../requests/types';
+import type { RequestNews, RequestProblem } from '../requests/types';
 
 export type FriendState = 'None' | 'Friend' | 'YouAsked' | 'AskedYou';
 
@@ -33,7 +33,14 @@ export interface SocialUpdate {
     AskedBy?: string | null
     /** The film or series this is about. */
     Title?: string | null
-    RequestState?: RequestState
+    /** What happened to it. */
+    News?: RequestNews
+    /** Why an administrator said no. */
+    Reason?: string | null
+    /** Why it does not get any further. */
+    Problem?: RequestProblem
+    EpisodesHere?: number | null
+    EpisodesWanted?: number | null
 }
 
 /** What somebody is about to save. */

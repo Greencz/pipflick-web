@@ -1,0 +1,89 @@
+import Button from '@mui/material/Button';
+import Checkbox from '@mui/material/Checkbox';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogTitle from '@mui/material/DialogTitle';
+import FormControlLabel from '@mui/material/FormControlLabel';
+import Radio from '@mui/material/Radio';
+import RadioGroup from '@mui/material/RadioGroup';
+import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
+import React, { type ChangeEvent, type FC, type FormEvent, useCallback, useState } from 'react';
+
+import globalize from 'lib/globalize';
+
+import type { MediaRequest } from './types';
+
+export interface StopAnswer {
+    /** Nobody gets it, not only the one who changed their mind. */
+    isForEverybody: boolean
+    reason?: string
+    deleteFiles: boolean
+}
+
+interface StopDialogProps {
+    request: MediaRequest
+    isMine: boolean
+    hasOthers: boolean
+    onKeep: () => void
+    onStop: (answer: StopAnswer) => void
+}
+
+/** Asks before something is stopped, and says what happens to what already came. */
+const StopDialog: FC<StopDialogProps> = ({ request, isMine, hasOthers, onKeep, onStop }) => {
+    // Only an administrator ever sees what others asked for
+    const canChoose = isMine && hasOthers;
+    const [ isForMe, setIsForMe ] = useState(isMine);
+    const [ reason, setReason ] = useState('');
+    const [ deleteFiles, setDeleteFiles ] = useState(false);
+    const isForEverybody = !isForMe;
+    const isWaiting = request.State === 'Waiting';
+    const canDelete = request.CanDeleteFiles && !(canChoose && isForMe);
+
+    const onWho = useCallback((_: ChangeEvent, value: string) => setIsForMe(value === 'me'), []);
+    const onReason = useCallback((event: ChangeEvent<HTMLInputElement>) => setReason(event.target.value), []);
+    const onFiles = useCallback((_: ChangeEvent, isOn: boolean) => setDeleteFiles(isOn), []);
+    const onSubmit = useCallback((event: FormEvent) => {
+        event.preventDefault();
+        onStop({ isForEverybody, reason, deleteFiles: canDelete && deleteFiles });
+    }, [ canDelete, deleteFiles, isForEverybody, onStop, reason ]);
+
+    let help = isWaiting ? 'RequestCancelWaitingHelp' : 'RequestCancelHelp';
+    if (isForEverybody) help = isWaiting ? 'RequestDeclineHelp' : 'RequestStopHelp';
+
+    return (
+        <Dialog open onClose={onKeep} fullWidth maxWidth='xs' aria-labelledby='stop-dialog-title'>
+            <form onSubmit={onSubmit}>
+                <DialogTitle id='stop-dialog-title' sx={{ overflowWrap: 'anywhere' }}>{globalize.translate(isForEverybody && isWaiting ? 'RequestDeclineTitle' : 'RequestCancelTitle', request.Title)}</DialogTitle>
+                <DialogContent>
+                    {canChoose && (
+                        <RadioGroup value={isForMe ? 'me' : 'all'} onChange={onWho} aria-labelledby='stop-dialog-title' sx={{ mb: 1 }}>
+                            <FormControlLabel value='me' control={<Radio />} label={globalize.translate('RequestCancelForMe')} sx={{ minHeight: 44 }} />
+                            <FormControlLabel value='all' control={<Radio />} label={globalize.translate('RequestCancelForAll')} sx={{ minHeight: 44 }} />
+                        </RadioGroup>
+                    )}
+                    <Typography sx={{ color: 'text.secondary' }}>{globalize.translate(help)}</Typography>
+                    {isForEverybody && (
+                        <TextField
+                            fullWidth
+                            label={globalize.translate('RequestReason')}
+                            helperText={globalize.translate('RequestReasonHelp')}
+                            value={reason}
+                            onChange={onReason}
+                            slotProps={{ htmlInput: { maxLength: 300 } }}
+                            sx={{ mt: 2.5 }}
+                        />
+                    )}
+                    {canDelete && <FormControlLabel control={<Checkbox checked={deleteFiles} onChange={onFiles} />} label={globalize.translate('RequestDeleteFiles')} sx={{ mt: 1, minHeight: 44 }} />}
+                </DialogContent>
+                <DialogActions sx={{ px: 3, pb: 2 }}>
+                    <Button variant='text' color='inherit' onClick={onKeep} sx={{ minHeight: 44 }}>{globalize.translate('RequestKeep')}</Button>
+                    <Button type='submit' variant='contained' color={canDelete && deleteFiles ? 'error' : 'primary'} sx={{ minHeight: 44 }}>{globalize.translate(isForEverybody && isWaiting ? 'RequestDeclineDo' : 'RequestCancelDo')}</Button>
+                </DialogActions>
+            </form>
+        </Dialog>
+    );
+};
+
+export default StopDialog;

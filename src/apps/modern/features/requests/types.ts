@@ -1,23 +1,30 @@
 export type MediaKind = 'Movie' | 'Series';
-export type MediaSeasons = 'All' | 'First' | 'Latest';
 export type RequestState = 'None' | 'Waiting' | 'Declined' | 'OnItsWay' | 'Arrived';
+export type RequestStep = 'None' | 'NotOutYet' | 'Searching' | 'Queued' | 'Downloading' | 'Importing';
+export type RequestProblem = 'None' | 'NothingFound' | 'NoSpace' | 'DownloadFailed' | 'ImportFailed' | 'Stalled' | 'Paused' | 'DownloaderNotAnswering' | 'NotAnswering' | 'Removed';
+export type RequestNews = 'None' | 'Asked' | 'Started' | 'Approved' | 'Declined' | 'PartlyHere' | 'Here' | 'Stuck' | 'DiskFull';
+export type AskOutcome = 'AlreadyHere' | 'WaitsForAnswer' | 'WaitsForSpace' | 'OnItsWay';
 
-interface Media {
+/** What is needed to ask for a film or series. */
+export interface MediaTitle {
     Kind: MediaKind
     /** Its number at TMDB for a film, at TheTVDB for a series. */
     ExternalId: number
     Title: string
     Year?: number | null
+    Overview?: string | null
     PosterUrl?: string | null
+}
+
+/** A film or series that is not in the library, or a series of which something is missing. */
+export interface FoundMedia extends MediaTitle {
+    SeasonCount: number
+    SeasonsHere: number
+    /** The series in the library, when there is something of it. */
+    ItemId?: string | null
     State: RequestState
     /** How much of it is downloaded, from 0 to 100. */
     Progress?: number | null
-}
-
-/** A film or series that is not in the library. */
-export interface FoundMedia extends Media {
-    Overview?: string | null
-    SeasonCount: number
 }
 
 export interface MediaSearch {
@@ -28,18 +35,70 @@ export interface MediaSearch {
     IsIncomplete: boolean
 }
 
-export interface MediaRequest extends Media {
+export interface Season {
+    Number: number
+    /** Unknown for series nobody has the details of. */
+    EpisodeCount?: number | null
+    EpisodesHere: number
+    DateOut?: string | null
+    State: RequestState
+}
+
+export interface SeriesSeasons extends Omit<MediaTitle, 'Kind'> {
+    /** No new episodes are to be expected. */
+    IsEnded: boolean
+    WantsNewEpisodes: boolean
+    ItemId?: string | null
+    Seasons: Season[]
+}
+
+export interface MediaRequest extends MediaTitle {
     Id: string
     UserId: string
     UserName: string
-    Seasons: MediaSeasons
-    /** Its place in the library once it arrived. */
+    /** Nothing in here means all of them. */
+    Seasons: number[]
+    WantsNewEpisodes: boolean
+    State: RequestState
+    Step: RequestStep
+    /** How much of it is downloaded, from 0 to 100. */
+    Progress?: number | null
+    MinutesLeft?: number | null
+    Problem: RequestProblem
+    /** What Radarr or Sonarr itself says. Only administrators get this. */
+    ProblemDetail?: string | null
+    /** When it, or the next part of it, comes out. */
+    DateOut?: string | null
+    EpisodesHere?: number | null
+    EpisodesWanted?: number | null
+    DeclineReason?: string | null
+    /** Its place in the library, once something of it is there. */
     ItemId?: string | null
     /** Something happened the one who asked has not looked at. */
     IsNews: boolean
+    /** Whether cancelling could also delete what already came. Only for administrators. */
+    CanDeleteFiles: boolean
 }
 
 export interface MediaRequests {
     IsAvailable: boolean
+    /** Whether an administrator has to say yes before anything is downloaded. */
+    NeedsApproval: boolean
     Items: MediaRequest[]
+}
+
+export interface Disk {
+    App: 'Radarr' | 'Sonarr'
+    Folder?: string | null
+    FreeBytes?: number | null
+    /** What is being downloaded still needs this much. */
+    ComingBytes: number
+    IsAnswering: boolean
+    IsNearlyFull: boolean
+}
+
+export interface RequestSettings {
+    NeedsApproval: boolean
+    KeepFreeGigabytes: number
+    Disks: Disk[]
 }
