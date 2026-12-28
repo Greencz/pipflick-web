@@ -1071,6 +1071,9 @@ export default function (view) {
     }
 
     function onKeyDown(e) {
+        // What is typed is not meant for the player, and neither are the keys of a dialog over it
+        if (keyboardnavigation.isTextField(e.target) || e.target.closest?.('.MuiDialog-root')) return;
+
         clickedElement = e.target;
 
         const isKeyModified = e.ctrlKey || e.altKey || e.metaKey;
@@ -1283,7 +1286,7 @@ export default function (view) {
     }
 
     function onWheel(e) {
-        if (getOpenedDialog()) return;
+        if (getOpenedDialog() || e.target.closest?.('.MuiDialog-root')) return;
         if (e.deltaY < 0) {
             playbackManager.volumeUp(currentPlayer);
         }

@@ -1,0 +1,76 @@
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Stack from '@mui/material/Stack';
+import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
+import React, { type ChangeEvent, type FC, type FormEvent, useCallback, useState } from 'react';
+
+import { useApi } from 'hooks/useApi';
+import globalize from 'lib/globalize';
+
+import { MAX_NAME } from './GroupName';
+import PeoplePicker from './PeoplePicker';
+import type { WatchGroup, WatchItem, WatchPerson } from './types';
+import { findGroupOf, getGroupName, listNames } from './utils';
+
+interface NewGroupProps {
+    groups: WatchGroup[]
+    people: WatchPerson[]
+    item?: WatchItem
+    isBusy: boolean
+    onCreate: (userIds: string[], name: string) => void
+    /** They have a group already, so go on with that one. */
+    onUse: (groupId: string) => void
+}
+
+/** Choose people, give it a name, create it. */
+const NewGroup: FC<NewGroupProps> = ({ groups, people, item, isBusy, onCreate, onUse }) => {
+    const { user } = useApi();
+    const [ selected, setSelected ] = useState<string[]>([]);
+    const [ name, setName ] = useState('');
+    const existing = findGroupOf(groups, selected, user?.Id);
+
+    const onNameChange = useCallback((e: ChangeEvent<HTMLInputElement>) => setName(e.target.value), []);
+    const onSubmit = useCallback((e: FormEvent) => {
+        e.preventDefault();
+        if (!selected.length || isBusy) return;
+        if (existing) onUse(existing.Id);
+        else onCreate(selected, name.trim());
+    }, [ existing, isBusy, name, onCreate, onUse, selected ]);
+
+    let label = item ? 'WatchTogetherCreateStart' : 'WatchTogetherMakeGroup';
+    if (existing) label = item ? 'WatchTogetherStart' : 'WatchTogetherOpenGroup';
+
+    return (
+        <Stack component='form' spacing={2} onSubmit={onSubmit}>
+            <Box>
+                <Typography variant='h3' sx={{ mb: 1, fontSize: '1rem', color: 'text.secondary' }}>
+                    {globalize.translate(groups.length ? 'WatchTogetherNewPeople' : 'WatchTogetherWho')}
+                </Typography>
+                <PeoplePicker people={people} selected={selected} onChange={setSelected} />
+            </Box>
+            {existing && <Typography>{globalize.translate('WatchTogetherHaveGroup', getGroupName(existing, user?.Id))}</Typography>}
+            {selected.length > 0 && !existing && (
+                <TextField
+                    label={globalize.translate('WatchTogetherName')}
+                    value={name}
+                    onChange={onNameChange}
+                    helperText={globalize.translate('WatchTogetherNameHelp', listNames(people.filter(i => selected.includes(i.Id)).map(i => i.Name)))}
+                    slotProps={{ htmlInput: { maxLength: MAX_NAME } }}
+                />
+            )}
+            {people.length > 0 && (
+                <Box>
+                    <Button type='submit' fullWidth variant='contained' size='large' disabled={isBusy || !selected.length} sx={{ minHeight: 52 }}>
+                        {globalize.translate(label)}
+                    </Button>
+                    {!selected.length && (
+                        <Typography variant='body2' sx={{ mt: 1, color: 'text.secondary', textAlign: 'center' }}>{globalize.translate('WatchTogetherPickFirst')}</Typography>
+                    )}
+                </Box>
+            )}
+        </Stack>
+    );
+};
+
+export default NewGroup;

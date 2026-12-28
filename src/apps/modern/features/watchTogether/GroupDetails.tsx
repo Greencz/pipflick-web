@@ -1,3 +1,4 @@
+import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
 import FormControl from '@mui/material/FormControl';
 import FormControlLabel from '@mui/material/FormControlLabel';
@@ -5,7 +6,6 @@ import FormLabel from '@mui/material/FormLabel';
 import Radio from '@mui/material/Radio';
 import RadioGroup from '@mui/material/RadioGroup';
 import Stack from '@mui/material/Stack';
-import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import React, { type ChangeEvent, type FC, useCallback, useState } from 'react';
 
@@ -13,9 +13,11 @@ import { useApi } from 'hooks/useApi';
 import globalize from 'lib/globalize';
 
 import { inviteToGroup, leaveGroup, refreshGroups, updateGroup, useWatchPeople } from './api';
+import GroupName from './GroupName';
 import PeoplePicker from './PeoplePicker';
 import PersonDot from './PersonDot';
-import type { BehindMode, WatchGroup, WatchGroupMember } from './types';
+import type { BehindMode, WatchGroup, WatchGroupMember, WatchItem } from './types';
+import { getStartLabel, listNames } from './utils';
 
 const BEHIND_MODES: { mode: BehindMode, label: string, help: string }[] = [
     { mode: 'PauseEveryone', label: 'WatchTogetherPauseEveryone', help: 'WatchTogetherPauseEveryoneHelp' },
@@ -30,17 +32,23 @@ const getStatus = (member: WatchGroupMember) => {
 
 interface GroupDetailsProps {
     group: WatchGroup
+    item?: WatchItem
+    /** It was created a moment ago. */
+    isNew: boolean
+    isConnected: boolean
+    isBusy: boolean
+    onStart: (groupId: string, item?: WatchItem) => void
+    onChooseFilm: () => void
     onLeft: () => void
     onError: () => void
 }
 
 /** Who is in a group, its settings, and the way out. */
-const GroupDetails: FC<GroupDetailsProps> = ({ group, onLeft, onError }) => {
+const GroupDetails: FC<GroupDetailsProps> = ({ group, item, isNew, isConnected, isBusy, onStart, onChooseFilm, onLeft, onError }) => {
     const { api, user } = useApi();
     const [ isInviting, setIsInviting ] = useState(false);
     const [ selected, setSelected ] = useState<string[]>([]);
     const [ isLeaving, setIsLeaving ] = useState(false);
-    const [ name, setName ] = useState(group.Name ?? '');
     const { data: people = [] } = useWatchPeople(isInviting);
 
     const run = useCallback((action: Promise<unknown>) => (
@@ -53,10 +61,8 @@ const GroupDetails: FC<GroupDetailsProps> = ({ group, onLeft, onError }) => {
     const onModeChange = useCallback((e: ChangeEvent<HTMLInputElement>) => {
         void run(updateGroup(api!, group.Id, group.Name ?? null, e.target.value as BehindMode));
     }, [ api, group, run ]);
-    const onNameChange = useCallback((e: ChangeEvent<HTMLInputElement>) => setName(e.target.value), []);
-    const onNameBlur = useCallback(() => {
-        if (name.trim() !== (group.Name ?? '')) void run(updateGroup(api!, group.Id, name.trim() || null, group.BehindMode));
-    }, [ api, group, name, run ]);
+    const onNameSave = useCallback((name: string | null) => run(updateGroup(api!, group.Id, name, group.BehindMode)), [ api, group, run ]);
+    const onStartClick = useCallback(() => onStart(group.Id, item), [ group.Id, item, onStart ]);
     const onInviteClick = useCallback(() => {
         if (!isInviting) {
             setIsInviting(true);
@@ -75,8 +81,25 @@ const GroupDetails: FC<GroupDetailsProps> = ({ group, onLeft, onError }) => {
         void run(leaveGroup(api!, group.Id)).then(onLeft);
     }, [ api, group.Id, isLeaving, onLeft, run ]);
 
+    const startLabel = getStartLabel(group, item, user?.Id);
+    const invited = group.Members.filter(member => !member.IsJoined).map(member => member.Name);
+
     return (
         <Stack spacing={3}>
+            {isNew && (
+                <Alert severity='success'>
+                    {globalize.translate('WatchTogetherCreated')}
+                    {invited.length > 0 && ` ${globalize.translate('WatchTogetherInvitationSent', listNames(invited))}`}
+                </Alert>
+            )}
+            {!isConnected && (startLabel ? (
+                <Button variant='contained' size='large' onClick={onStartClick} disabled={isBusy} sx={{ minHeight: 52 }}>{globalize.translate(startLabel)}</Button>
+            ) : (
+                <Stack spacing={1}>
+                    <Button variant='contained' size='large' onClick={onChooseFilm} sx={{ minHeight: 52 }}>{globalize.translate('WatchTogetherChooseFilm')}</Button>
+                    <Typography variant='body2' sx={{ color: 'text.secondary', textAlign: 'center' }}>{globalize.translate('WatchTogetherChooseFilmHelp')}</Typography>
+                </Stack>
+            ))}
             <Stack spacing={1.5}>
                 {group.Members.map(member => (
                     <Stack key={member.UserId} direction='row' spacing={1.5} sx={{ alignItems: 'center' }}>
@@ -90,6 +113,8 @@ const GroupDetails: FC<GroupDetailsProps> = ({ group, onLeft, onError }) => {
                     </Stack>
                 ))}
             </Stack>
+
+            <GroupName group={group} onSave={onNameSave} />
 
             {isInviting && (
                 <PeoplePicker
@@ -121,14 +146,6 @@ const GroupDetails: FC<GroupDetailsProps> = ({ group, onLeft, onError }) => {
                     ))}
                 </RadioGroup>
             </FormControl>
-
-            <TextField
-                label={globalize.translate('WatchTogetherName')}
-                value={name}
-                onChange={onNameChange}
-                onBlur={onNameBlur}
-                slotProps={{ htmlInput: { maxLength: 100 } }}
-            />
 
             <Button color='error' variant={isLeaving ? 'contained' : 'text'} size='large' onClick={onLeaveClick} sx={{ minHeight: 48, ...(isLeaving ? {} : { color: '#ff9a92' }) }}>
                 {globalize.translate(isLeaving ? 'WatchTogetherLeaveSure' : 'WatchTogetherLeave')}

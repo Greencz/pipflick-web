@@ -152,6 +152,21 @@ export function isInteractiveElement(element) {
     return false;
 }
 
+/** Types of INPUT element that take no text. A slider keeps the focus after it was moved. */
+const TextlessInputTypes = [...NonInteractiveInputElements, 'range'];
+
+/**
+ * Returns _true_ if somebody types into the element, so its keys are not for the player.
+ *
+ * @param {Element} element - Element.
+ * @return {boolean} _true_ if the element takes text.
+ */
+export function isTextField(element) {
+    if (!element) return false;
+    if (element.tagName === 'INPUT') return !TextlessInputTypes.includes(element.type);
+    return element.tagName === 'TEXTAREA' || !!element.isContentEditable;
+}
+
 export function enable() {
     const hasMediaSession = 'mediaSession' in navigator;
     window.addEventListener('keydown', function (e) {
@@ -285,5 +300,6 @@ export default {
     enable: enable,
     getKeyName: getKeyName,
     isNavigationKey,
+    isTextField,
     canEnableGamepad
 };

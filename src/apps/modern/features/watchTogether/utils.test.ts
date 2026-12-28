@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import type { WatchGroup } from './types';
-import { findNewlyLive, getGroupName, mergeMessages } from './utils';
+import { findGroupOf, findNewlyLive, getGroupName, getStartLabel, mergeMessages } from './utils';
 
 vi.mock('lib/globalize', () => ({ default: { translate: (key: string) => key === 'WatchTogetherAnd' ? 'and' : key } }));
 
@@ -50,5 +50,27 @@ describe('mergeMessages', () => {
     it('returns the same list when nothing is new', () => {
         const messages = [ message(1) ];
         expect(mergeMessages(messages, [ message(1) ])).toBe(messages);
+    });
+});
+
+describe('findGroupOf', () => {
+    const three = group({ Id: 'three', Members: [ person('me'), person('Anna'), person('Ben') ] });
+
+    it('finds the group with exactly these people', () => {
+        expect(findGroupOf([ three, group() ], [ 'Anna' ], 'me')?.Id).toBe('g');
+        expect(findGroupOf([ group(), three ], [ 'Ben', 'Anna' ], 'me')?.Id).toBe('three');
+        expect(findGroupOf([ group(), three ], [ 'Ben' ], 'me')).toBeUndefined();
+        expect(findGroupOf([ group() ], [], 'me')).toBeUndefined();
+    });
+});
+
+describe('getStartLabel', () => {
+    const film = { id: 'film', name: 'Charade', serverId: 's', startPositionTicks: 0 };
+
+    it('says what the button does', () => {
+        expect(getStartLabel(group(), film, 'me')).toBe('WatchTogetherStart');
+        expect(getStartLabel(group({ ItemId: 'film' }), undefined, 'me')).toBe('WatchTogetherContinue');
+        expect(getStartLabel(group(live), undefined, 'me')).toBe('WatchTogetherJoin');
+        expect(getStartLabel(group(), undefined, 'me')).toBeUndefined();
     });
 });

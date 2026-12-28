@@ -1,7 +1,7 @@
 import globalize from 'lib/globalize';
 import datetime from 'scripts/datetime';
 
-import type { WatchGroup, WatchMessage } from './types';
+import type { WatchGroup, WatchItem, WatchMessage } from './types';
 
 /** One colour per person, used for the dot, the time bar and the chat. */
 export const MEMBER_COLORS = [
@@ -15,12 +15,22 @@ export const listNames = (names: string[]) => {
     return `${names.slice(0, -1).join(', ')} ${globalize.translate('WatchTogetherAnd')} ${names[names.length - 1]}`;
 };
 
-/** The group's own name, or the names of the others in it. */
-export const getGroupName = (group: WatchGroup, userId?: string) => {
-    if (group.Name) return group.Name;
+/** What a group is called without a name of its own: the names of the others in it. */
+export const getDefaultName = (group: WatchGroup, userId?: string) => {
     const others = group.Members.filter(member => member.UserId !== userId).map(member => member.Name);
     return others.length ? listNames(others) : globalize.translate('WatchTogetherJustYou');
 };
+
+/** The group's own name, or the names of the others in it. */
+export const getGroupName = (group: WatchGroup, userId?: string) => group.Name || getDefaultName(group, userId);
+
+/** The joined group with exactly these people, if there is one. The server keeps only one of them. */
+export const findGroupOf = (groups: WatchGroup[], userIds: string[], userId?: string) => (
+    userIds.length ? groups.find(group => {
+        const others = group.Members.filter(member => member.UserId !== userId);
+        return others.length === userIds.length && others.every(member => userIds.includes(member.UserId));
+    }) : undefined
+);
 
 /** Who is watching with the group right now, except this user. */
 export const getWatchingNames = (group: WatchGroup, userId?: string) => (
@@ -32,12 +42,19 @@ export const isOthersLive = (group: WatchGroup, userId?: string) => group.IsLive
 
 /** "Anna is watching Charade" or "Charade, stopped at 1:20". */
 export const describeGroup = (group: WatchGroup, userId?: string) => {
-    if (!group.ItemName) return '';
+    if (!group.ItemName) return globalize.translate('WatchTogetherNoFilm');
     const watching = getWatchingNames(group, userId);
     if (group.IsLive && watching.length) {
         return globalize.translate(watching.length > 1 ? 'WatchTogetherAreWatching' : 'WatchTogetherIsWatching', listNames(watching), group.ItemName);
     }
     return globalize.translate('WatchTogetherStoppedAt', group.ItemName, datetime.getDisplayRunningTime(group.PositionTicks));
+};
+
+/** What the button of a group does: start this film, join the others, or go on. Nothing without a film. */
+export const getStartLabel = (group: WatchGroup, item?: WatchItem, userId?: string) => {
+    if (item) return 'WatchTogetherStart';
+    if (!group.ItemId) return undefined;
+    return isOthersLive(group, userId) ? 'WatchTogetherJoin' : 'WatchTogetherContinue';
 };
 
 /** Groups that others started to watch with since the last look. */

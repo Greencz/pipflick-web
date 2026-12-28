@@ -49,6 +49,20 @@ const waitUntil = async (condition: () => boolean, timeout: number) => {
 
 const getSyncPlay = () => pluginManager.firstOfType(PluginType.SyncPlay)?.instance;
 
+/** The film that is open on this device, and where it is. */
+const getPlayingItem = (): WatchItem | undefined => {
+    const player = playbackManager.getCurrentPlayer();
+    if (!player || !playbackManager.isPlayingVideo(player)) return undefined;
+    const item = playbackManager.currentItem(player);
+    if (!item?.Id || !item.ServerId) return undefined;
+    return {
+        id: item.Id,
+        name: item.SeriesName || item.Name || '',
+        serverId: item.ServerId,
+        startPositionTicks: Math.round(playbackManager.getCurrentTicks(player))
+    };
+};
+
 /** Browsers block sound until somebody clicked on the page, which includes every page that was just refreshed. */
 const canPlayWithoutClick = async () => {
     const audio = document.createElement('audio');
@@ -126,8 +140,9 @@ class WatchTogether {
         };
     }
 
+    /** Without a film, it is about the one that plays here alone. */
     openPanel(item?: WatchItem) {
-        this.setState({ isPanelOpen: true, item });
+        this.setState({ isPanelOpen: true, item: item ?? (this.state.connectedId ? undefined : getPlayingItem()) });
     }
 
     closePanel = () => {
@@ -155,6 +170,9 @@ class WatchTogether {
         const manager = getSyncPlay()?.Manager;
         if (!this.api || !this.apiClient || !manager) throw new Error('Not signed in');
 
+        // It went on playing while the people were chosen
+        const playing = getPlayingItem();
+        const startPositionTicks = playing && playing.id === item?.id ? playing.startPositionTicks : item?.startPositionTicks;
         const attempt = ++this.attempt;
         this.steppedAway.delete(groupId);
         this.setState({ needsClickId: undefined, isConnecting: true });
@@ -175,7 +193,7 @@ class WatchTogether {
                 await playbackManager.play({
                     ids: [ item.id ],
                     serverId: item.serverId,
-                    startPositionTicks: item.startPositionTicks
+                    startPositionTicks
                 });
             }
         } catch (err) {
