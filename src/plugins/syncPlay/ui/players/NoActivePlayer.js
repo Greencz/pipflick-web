@@ -95,7 +95,7 @@ class NoActivePlayer extends SyncPlay.Players.GenericPlayer {
 
         playbackManager.play = playbackManager._localPlay;
         playbackManager.setCurrentPlaylistItem = playbackManager._localSetCurrentPlaylistItem;
-        playbackManager.clearQueue = this._localClearQueue;
+        playbackManager.clearQueue = playbackManager._localClearQueue;
         playbackManager.removeFromPlaylist = playbackManager._localRemoveFromPlaylist;
         playbackManager.movePlaylistItem = playbackManager._localMovePlaylistItem;
         playbackManager.queue = playbackManager._localQueue;

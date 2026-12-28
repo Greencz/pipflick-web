@@ -35,6 +35,7 @@ import { OutboundWebSocketMessageType } from '@jellyfin/sdk/lib/websocket';
 import { MediaError } from 'types/mediaError';
 import { getMediaError } from 'utils/mediaError';
 import { bindSkipSegment } from './skipsegment.ts';
+import { findStream, getChosenTrack, rememberTrack } from './trackChoice';
 import * as bitrateTest from 'utils/bitrateTest';
 
 const UNLIMITED_ITEMS = -1;
@@ -1344,6 +1345,8 @@ export class PlaybackManager {
                 return player.setAudioStreamIndex(index);
             }
 
+            rememberTrack(self.currentMediaSource(player), 'Audio', index);
+
             if (self.playMethod(player) === 'Transcode' || !player.canSetAudioStreamIndex()) {
                 changeStream(player, getCurrentTicks(player), { AudioStreamIndex: index });
                 getPlayerData(player).audioStreamIndex = index;
@@ -1529,6 +1532,8 @@ export class PlaybackManager {
                 return player.setSubtitleStreamIndex(index);
             }
 
+            rememberTrack(self.currentMediaSource(player), 'Subtitle', index);
+
             const currentStream = getCurrentSubtitleStream(player);
 
             const newStream = self.getSubtitleStream(player, index);
@@ -1562,8 +1567,9 @@ export class PlaybackManager {
                     selectedTrackElementIndex = index;
 
                     // But in order to handle this client side, if the previous track is being added via transcoding, we'll have to remove it
+                    // Ask for the new track, not for none: the reloaded video turns on the track it was asked for.
                     if (getDeliveryMethod(currentStream) !== 'External' && getDeliveryMethod(currentStream) !== 'Embed') {
-                        changeStream(player, getCurrentTicks(player), { SubtitleStreamIndex: -1 });
+                        changeStream(player, getCurrentTicks(player), { SubtitleStreamIndex: index });
                     }
                 } else {
                     // Need to change the transcoded stream to add subs
@@ -2525,7 +2531,7 @@ export class PlaybackManager {
 
             let bestStreamIndex = null;
             let bestStreamScore = 0;
-            const prevStream = prevSource.MediaStreams[prevIndex];
+            const prevStream = findStream(prevSource, prevIndex);
 
             if (!prevStream) {
                 console.debug(`AutoSet ${streamType} - No prevStream`);
@@ -2695,8 +2701,10 @@ export class PlaybackManager {
 
                 const mediaStreams = versionSource?.MediaStreams || sourceItem?.MediaStreams || [];
 
-                const audioStreamIndex = playOptions.audioStreamIndex;
-                const subtitleStreamIndex = playOptions.subtitleStreamIndex;
+                // What someone picked wins over everything, however playback was started
+                const chosenSource = sourceItem?.MediaSources?.find(source => source.Id === (mediaSourceId || sourceItem.Id));
+                const audioStreamIndex = playOptions.audioStreamIndex ?? getChosenTrack(chosenSource, 'Audio');
+                const subtitleStreamIndex = playOptions.subtitleStreamIndex ?? getChosenTrack(chosenSource, 'Subtitle');
                 const options = {
                     aspectRatio: playOptions.aspectRatio,
                     maxBitrate,
@@ -2719,9 +2727,10 @@ export class PlaybackManager {
                 playOptions.items = null;
 
                 const trackOptions = {};
-                let isIdFallbackNeeded = false;
+                // The server only uses track numbers together with the file they belong to
+                let isIdFallbackNeeded = audioStreamIndex != null || subtitleStreamIndex != null;
 
-                autoSetNextTracks(prevSource, mediaStreams, trackOptions, user.Configuration.RememberAudioSelections, user.Configuration.RememberSubtitleSelections);
+                autoSetNextTracks(prevSource, mediaStreams, trackOptions, user.Configuration.RememberAudioSelections && audioStreamIndex == null, user.Configuration.RememberSubtitleSelections && subtitleStreamIndex == null);
                 if (trackOptions.DefaultAudioStreamIndex != null) {
                     options.audioStreamIndex = trackOptions.DefaultAudioStreamIndex;
                     isIdFallbackNeeded = true;
@@ -2747,8 +2756,8 @@ export class PlaybackManager {
                         mediaSource.DefaultSecondarySubtitleStreamIndex = -1;
                     }
 
-                    const subtitleTrack1 = mediaSource.MediaStreams[mediaSource.DefaultSubtitleStreamIndex];
-                    const subtitleTrack2 = mediaSource.MediaStreams[mediaSource.DefaultSecondarySubtitleStreamIndex];
+                    const subtitleTrack1 = findStream(mediaSource, mediaSource.DefaultSubtitleStreamIndex);
+                    const subtitleTrack2 = findStream(mediaSource, mediaSource.DefaultSecondarySubtitleStreamIndex);
 
                     if (!self.trackHasSecondarySubtitleSupport(subtitleTrack1, player)
                         || !self.trackHasSecondarySubtitleSupport(subtitleTrack2, player)) {

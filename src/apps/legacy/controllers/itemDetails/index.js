@@ -23,6 +23,7 @@ import listView from 'components/listview/listview';
 import loading from 'components/loading/loading';
 import ItemDetailsMetadataList from 'components/itemDetails/ItemDetailsMetadataList';
 import { playbackManager } from 'components/playback/playbackmanager';
+import { getChosenTrack, rememberTrack, TRACK_OFF } from 'components/playback/trackChoice';
 import { appRouter } from 'components/router/appRouter';
 import itemShortcuts from 'components/shortcuts';
 import { AppFeature } from 'constants/appFeature';
@@ -194,7 +195,7 @@ function renderSeriesTimerEditor(page, item, apiClient, user) {
     hideAll(page, 'btnCancelSeriesTimer');
 }
 
-function renderTrackSelections(page, instance, item, forceReload) {
+function renderTrackSelections(page, instance, item) {
     const select = page.querySelector('.selectSource');
 
     if (!item.MediaSources || !itemHelper.supportsMediaSourceSelection(item) || playbackManager.getSupportedCommands().indexOf('PlayMediaSource') === -1 || !playbackManager.canPlay(item)) {
@@ -226,11 +227,9 @@ function renderTrackSelections(page, instance, item, forceReload) {
         page.querySelector('.selectSourceContainer').classList.add('hide');
     }
 
-    if (select.value !== currentValue || forceReload) {
-        renderVideoSelections(page, mediaSources);
-        renderAudioSelections(page, mediaSources);
-        renderSubtitleSelections(page, mediaSources);
-    }
+    renderVideoSelections(page, mediaSources);
+    renderAudioSelections(page, mediaSources);
+    renderSubtitleSelections(page, mediaSources);
 }
 
 function renderVideoSelections(page, mediaSources) {
@@ -276,7 +275,7 @@ function renderAudioSelections(page, mediaSources) {
     tracks.sort(itemHelper.sortTracks);
     const select = page.querySelector('.selectAudio');
     select.setLabel(globalize.translate('Audio'));
-    const selectedId = mediaSource.DefaultAudioStreamIndex;
+    const selectedId = getChosenTrack(mediaSource, 'Audio') ?? mediaSource.DefaultAudioStreamIndex;
     select.innerHTML = tracks.map(function (v) {
         const selected = v.Index === selectedId ? ' selected' : '';
         return `<option value="${v.Index}" ${selected}>${escapeHtml(v.DisplayTitle)}</option>`;
@@ -304,7 +303,7 @@ function renderSubtitleSelections(page, mediaSources) {
     tracks.sort(itemHelper.sortTracks);
     const select = page.querySelector('.selectSubtitles');
     select.setLabel(globalize.translate('Subtitles'));
-    const selectedId = mediaSource.DefaultSubtitleStreamIndex == null ? -1 : mediaSource.DefaultSubtitleStreamIndex;
+    const selectedId = getChosenTrack(mediaSource, 'Subtitle') ?? mediaSource.DefaultSubtitleStreamIndex ?? TRACK_OFF;
 
     let selected = selectedId === -1 ? ' selected' : '';
     select.innerHTML = '<option value="-1">' + globalize.translate('Off') + '</option>' + tracks.map(function (v) {
@@ -1947,6 +1946,21 @@ export default function (view, params) {
         return params.serverId ? ServerConnections.getApiClient(params.serverId) : ServerConnections.currentApiClient();
     }
 
+    // Someone who stays on this page is likely to press play, so the subtitles can be taken out of the file already
+    function prepareSubtitles(apiClient, item) {
+        clearTimeout(prepareTimer);
+        if (item.MediaType !== 'Video' || !item.MediaSources?.some(source => source.MediaStreams?.some(i => i.Type === 'Subtitle' && !i.IsExternal))) return;
+
+        prepareTimer = setTimeout(() => {
+            apiClient.ajax({
+                type: 'POST',
+                url: apiClient.getUrl(`Videos/${item.Id}/Subtitles/Prepare`)
+            }).catch(err => {
+                console.debug('[itemDetails] could not prepare subtitles', err);
+            });
+        }, 3000);
+    }
+
     function reload(instance, page, pageParams) {
         loading.show();
 
@@ -1954,6 +1968,7 @@ export default function (view, params) {
 
         Promise.all([getPromise(apiClient, pageParams), apiClient.getCurrentUser()]).then(([item, user]) => {
             currentItem = item;
+            prepareSubtitles(apiClient, item);
             reloadFromItem(instance, page, pageParams, item, user);
         }).catch((error) => {
             console.error('failed to get item or current user: ', error);
@@ -1984,7 +1999,7 @@ export default function (view, params) {
             startPositionTicks: startPosition,
             mediaSourceId: view.querySelector('.selectSource').value,
             audioStreamIndex: audioStreamIndex,
-            subtitleStreamIndex: view.querySelector('.selectSubtitles').value
+            subtitleStreamIndex: view.querySelector('.selectSubtitles').value || null
         };
     }
 
@@ -2123,6 +2138,7 @@ export default function (view, params) {
     }
 
     let currentItem;
+    let prepareTimer;
     const self = this;
 
     function init() {
@@ -2149,6 +2165,11 @@ export default function (view, params) {
             renderSubtitleSelections(view, self._currentPlaybackMediaSources);
             refreshSelectedVersion();
         });
+        for (const [ selector, type ] of [ [ '.selectAudio', 'Audio' ], [ '.selectSubtitles', 'Subtitle' ] ]) {
+            view.querySelector(selector).addEventListener('change', function () {
+                rememberTrack(getSelectedMediaSource(view, self._currentPlaybackMediaSources), type, parseInt(this.value, 10));
+            });
+        }
         view.addEventListener('viewshow', function (e) {
             const page = this;
 
@@ -2157,7 +2178,7 @@ export default function (view, params) {
             if (e.detail.isRestored) {
                 if (currentItem) {
                     libraryMenu.setTitle('');
-                    renderTrackSelections(page, self, currentItem, true);
+                    renderTrackSelections(page, self, currentItem);
                     renderBackdrop(page, currentItem);
                     refreshSelectedVersion();
                 }
@@ -2174,6 +2195,7 @@ export default function (view, params) {
             itemShortcuts.on(view.querySelector('.nameContainer'));
         });
         view.addEventListener('viewbeforehide', function () {
+            clearTimeout(prepareTimer);
             itemShortcuts.off(view.querySelector('.nameContainer'));
             self._unsubscribeUserData?.();
             self._unsubscribeUserData = null;

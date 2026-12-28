@@ -16,7 +16,10 @@ import { appHost } from '../../components/apphost';
 import loading from '../../components/loading/loading';
 import dom from '../../utils/dom';
 import { playbackManager } from '../../components/playback/playbackmanager';
+import { findStream } from '../../components/playback/trackChoice';
 import { appRouter } from '../../components/router/appRouter';
+import { getActiveCues } from './activeCues';
+import { hideSubtitleNotice, showSubtitlesEmpty, showSubtitlesFailed, showSubtitlesPreparing } from './subtitleNotice';
 import {
     bindEventsToHlsPlayer,
     destroyHlsPlayer,
@@ -225,6 +228,12 @@ function getDefaultProfile() {
     return profileBuilder({});
 }
 
+/** Waits before asking for the same subtitles again, in milliseconds. */
+const SUBTITLE_RETRY_DELAYS = [ 1000, 3000 ];
+
+const sleep = ms => new Promise(resolve => {
+    setTimeout(resolve, ms);
+});
 const PRIMARY_TEXT_TRACK_INDEX = 0;
 const VOBSUB_DEBAND_THRESHOLD = 64;
 const VOBSUB_DEBAND_RANGE = 15;
@@ -281,6 +290,15 @@ export class HtmlVideoPlayer {
      * @type {number | undefined}
      */
     #customTrackIndex;
+    /**
+     * The newest subtitle request of each track slot. Older ones are ignored when they arrive.
+     * @type {Map<number, symbol>}
+     */
+    #trackEventLoads = new Map();
+    /**
+     * @type {number | undefined}
+     */
+    #cueTimer;
     /**
      * @type {number | undefined}
      */
@@ -458,7 +476,11 @@ export class HtmlVideoPlayer {
             ...(displaySettings ? { displaySettings } : {}),
             onLoading: () => this.beginPendingSubtitleLoad(targetTextTrackIndex, loadToken),
             onLoaded: () => this.endPendingSubtitleLoad(targetTextTrackIndex, loadToken),
-            onError: () => this.endPendingSubtitleLoad(targetTextTrackIndex, loadToken)
+            onError: () => {
+                const isCurrent = this.#pendingSubtitleLoads.get(targetTextTrackIndex)?.token === loadToken;
+                this.endPendingSubtitleLoad(targetTextTrackIndex, loadToken);
+                if (isCurrent && this.#mediaElement) this.onSubtitlesFailed(track, targetTextTrackIndex);
+            }
         };
     }
 
@@ -610,7 +632,7 @@ export class HtmlVideoPlayer {
 
         this.#subtitleTrackIndexToSetOnPlaying = options.mediaSource.DefaultSubtitleStreamIndex == null ? -1 : options.mediaSource.DefaultSubtitleStreamIndex;
         if (this.#subtitleTrackIndexToSetOnPlaying != null && this.#subtitleTrackIndexToSetOnPlaying >= 0) {
-            const initialSubtitleStream = options.mediaSource.MediaStreams[this.#subtitleTrackIndexToSetOnPlaying];
+            const initialSubtitleStream = findStream(options.mediaSource, this.#subtitleTrackIndexToSetOnPlaying);
             if (!initialSubtitleStream || initialSubtitleStream.DeliveryMethod === 'Encode') {
                 this.#subtitleTrackIndexToSetOnPlaying = -1;
                 secondaryTrackValid = false;
@@ -630,7 +652,7 @@ export class HtmlVideoPlayer {
         if (secondaryTrackValid) {
             this.#secondarySubtitleTrackIndexToSetOnPlaying = options.mediaSource.DefaultSecondarySubtitleStreamIndex == null ? -1 : options.mediaSource.DefaultSecondarySubtitleStreamIndex;
             if (this.#secondarySubtitleTrackIndexToSetOnPlaying != null && this.#secondarySubtitleTrackIndexToSetOnPlaying >= 0) {
-                const initialSecondarySubtitleStream = options.mediaSource.MediaStreams[this.#secondarySubtitleTrackIndexToSetOnPlaying];
+                const initialSecondarySubtitleStream = findStream(options.mediaSource, this.#secondarySubtitleTrackIndexToSetOnPlaying);
                 if (!initialSecondarySubtitleStream || !playbackManager.trackHasSecondarySubtitleSupport(initialSecondarySubtitleStream, this)) {
                     this.#secondarySubtitleTrackIndexToSetOnPlaying = -1;
                 }
@@ -1299,6 +1321,14 @@ export class HtmlVideoPlayer {
      * @private
      */
     destroyCustomTrack(videoElement, targetTrackIndex) {
+        hideSubtitleNotice();
+        clearTimeout(this.#cueTimer);
+        if (targetTrackIndex === undefined) {
+            this.#trackEventLoads.clear();
+        } else {
+            this.#trackEventLoads.delete(targetTrackIndex);
+        }
+
         if (targetTrackIndex === undefined) {
             this.endPendingSubtitleLoad(PRIMARY_TEXT_TRACK_INDEX);
             this.endPendingSubtitleLoad(SECONDARY_TEXT_TRACK_INDEX);
@@ -1344,16 +1374,63 @@ export class HtmlVideoPlayer {
 
         this.incrementFetchQueue();
         try {
-            const response = await fetch(getTextTrackUrl(track, item, '.js'));
+            for (let attempt = 0; ; attempt++) {
+                try {
+                    const response = await fetch(getTextTrackUrl(track, item, '.js'));
+                    if (!response.ok) {
+                        throw new Error(`Subtitle request failed with ${response.status}`);
+                    }
 
-            if (!response.ok) {
-                throw new Error(response);
+                    return await response.json();
+                } catch (err) {
+                    if (attempt >= SUBTITLE_RETRY_DELAYS.length) throw err;
+                    await sleep(SUBTITLE_RETRY_DELAYS[attempt]);
+                }
             }
-
-            return response.json();
         } finally {
             this.decrementFetchQueue();
         }
+    }
+
+    /**
+     * Loads the lines of a subtitle track and tells the viewer how it goes.
+     * @private
+     * @returns {Promise<Object|null>} The lines, or null when they failed or another track was picked meanwhile.
+     */
+    async loadTrackEvents(track, item, targetTextTrackIndex) {
+        const load = Symbol(track.Index);
+        this.#trackEventLoads.set(targetTextTrackIndex, load);
+        const isCurrent = () => !!this.#mediaElement && this.#trackEventLoads.get(targetTextTrackIndex) === load;
+
+        showSubtitlesPreparing();
+        try {
+            const data = await this.fetchSubtitles(track, item);
+            if (!isCurrent()) return null;
+
+            if (data.TrackEvents.length) {
+                hideSubtitleNotice();
+            } else {
+                showSubtitlesEmpty();
+            }
+            return data;
+        } catch (err) {
+            console.error('[htmlVideoPlayer] failed to load subtitles', err);
+            if (isCurrent()) this.onSubtitlesFailed(track, targetTextTrackIndex);
+            return null;
+        }
+    }
+
+    /**
+     * @private
+     */
+    onSubtitlesFailed(track, targetTextTrackIndex) {
+        showSubtitlesFailed(() => {
+            hideSubtitleNotice();
+            if (!this.#mediaElement) return;
+            // Forget the failed track, otherwise it counts as already playing
+            this.destroyCustomTrack(this.#mediaElement, targetTextTrackIndex);
+            this.setTrackForDisplay(this.#mediaElement, track, targetTextTrackIndex);
+        });
     }
 
     /**
@@ -1501,6 +1578,7 @@ export class HtmlVideoPlayer {
         }).catch((error) => {
             this.endPendingSubtitleLoad(targetTextTrackIndex);
             console.error(error);
+            if (this.#mediaElement) this.onSubtitlesFailed(track, targetTextTrackIndex);
         });
     }
 
@@ -1543,6 +1621,7 @@ export class HtmlVideoPlayer {
         }).catch((error) => {
             this.endPendingSubtitleLoad(targetTextTrackIndex);
             console.error(error);
+            if (this.#mediaElement) this.onSubtitlesFailed(track, targetTextTrackIndex);
         });
     }
 
@@ -1550,9 +1629,8 @@ export class HtmlVideoPlayer {
      * @private
      */
     renderSubtitlesWithCustomElement(videoElement, track, item, targetTextTrackIndex) {
-        this.fetchSubtitles(track, item).then((subtitleData) => {
-            // Exit if the video element was destroyed while fetching subtitles
-            if (!this.#mediaElement) return;
+        this.loadTrackEvents(track, item, targetTextTrackIndex).then((subtitleData) => {
+            if (!subtitleData) return;
 
             const subtitleAppearance = userSettings.getSubtitleAppearanceSettings();
             const subtitleVerticalPosition = parseInt(subtitleAppearance.verticalPosition, 10);
@@ -1671,9 +1749,8 @@ export class HtmlVideoPlayer {
         }
 
         // download the track json
-        this.fetchSubtitles(track, item).then(data => {
-            // Exit if the video element was destroyed while fetching subtitles
-            if (!this.#mediaElement) return;
+        this.loadTrackEvents(track, item, targetTextTrackIndex).then(data => {
+            if (!data) return;
 
             console.debug(`downloaded ${data.TrackEvents.length} track events`);
 
@@ -1709,30 +1786,44 @@ export class HtmlVideoPlayer {
     updateSubtitleText(timeMs) {
         const allTrackEvents = [this.#currentTrackEvents, this.#currentSecondaryTrackEvents];
         const subtitleTextElements = [this.#videoSubtitlesElem, this.#videoSecondarySubtitlesElem];
+        let nextChange = Infinity;
 
         for (let i = 0; i < allTrackEvents.length; i++) {
             const trackEvents = allTrackEvents[i];
             const subtitleTextElement = subtitleTextElements[i];
 
             if (trackEvents && subtitleTextElement) {
-                const ticks = timeMs * 10000;
-                let selectedTrackEvent;
-                for (const trackEvent of trackEvents) {
-                    if (trackEvent.StartPositionTicks <= ticks && trackEvent.EndPositionTicks >= ticks) {
-                        selectedTrackEvent = trackEvent;
-                        break;
-                    }
-                }
+                const { active, nextChange: trackChange } = getActiveCues(trackEvents, timeMs * 10000);
+                nextChange = Math.min(nextChange, trackChange);
 
-                if (selectedTrackEvent?.Text) {
-                    subtitleTextElement.innerHTML = DOMPurify.sanitize(
-                        normalizeTrackEventText(selectedTrackEvent.Text, true));
+                const text = active.filter(cue => cue.Text).map(cue => normalizeTrackEventText(cue.Text, true)).join('<br>');
+                if (text) {
+                    subtitleTextElement.innerHTML = DOMPurify.sanitize(text);
                     subtitleTextElement.classList.remove('hide');
                 } else {
                     subtitleTextElement.classList.add('hide');
                 }
             }
         }
+
+        this.scheduleSubtitleText(timeMs, nextChange / 10000);
+    }
+
+    /**
+     * The browser reports the time about four times a second, which makes lines up to a quarter of a second late.
+     * @private
+     */
+    scheduleSubtitleText(timeMs, nextChangeMs) {
+        clearTimeout(this.#cueTimer);
+        const video = this.#mediaElement;
+        if (!video || video.paused || nextChangeMs - timeMs > 1000) return;
+
+        this.#cueTimer = setTimeout(() => {
+            // While seeking or buffering the time stands still, and the next time update takes over
+            if (video === this.#mediaElement && !video.paused && video.readyState > 2) {
+                this.updateSubtitleText(Math.max(nextChangeMs, video.currentTime * 1000 + (this._currentPlayOptions?.transcodingOffsetTicks || 0) / 10000));
+            }
+        }, (nextChangeMs - timeMs) / (video.playbackRate || 1));
     }
 
     /**
