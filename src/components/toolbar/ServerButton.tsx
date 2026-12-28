@@ -1,9 +1,9 @@
-import icon from 'branding/images/icon-transparent.png';
 import Button from '@mui/material/Button/Button';
 import React, { FC } from 'react';
 import { Link } from 'react-router-dom';
 
 import { BRAND_NAME } from 'branding/brand';
+import BrandMark from 'branding/BrandMark';
 import { useSystemInfo } from 'hooks/useSystemInfo';
 
 const ServerButton: FC = () => {
@@ -17,17 +17,7 @@ const ServerButton: FC = () => {
             variant='text'
             size='large'
             color='inherit'
-            startIcon={
-                <img
-                    src={icon}
-                    alt=''
-                    aria-hidden
-                    style={{
-                        maxHeight: '1.25em',
-                        maxWidth: '1.25em'
-                    }}
-                />
-            }
+            startIcon={<BrandMark size={36} />}
             component={Link}
             to='/'
         >

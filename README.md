@@ -1,3 +1,5 @@
+<img src="src/branding/art/robin.svg" width="140" alt="A robin in a popcorn bucket">
+
 # PipFlick: web app
 
 PipFlick is a home film and series server for watching together.

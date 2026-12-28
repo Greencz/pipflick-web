@@ -2,6 +2,7 @@ import Box from '@mui/material/Box/Box';
 import Fade from '@mui/material/Fade/Fade';
 import React, { useRef, type FC, useEffect, useState } from 'react';
 
+import BrandMark from 'branding/BrandMark';
 import RemotePlayButton from 'apps/modern/components/AppToolbar/RemotePlayButton';
 import WatchTogetherButton from 'apps/modern/features/watchTogether/WatchTogetherButton';
 import AppToolbar from 'components/toolbar/AppToolbar';
@@ -72,7 +73,8 @@ const VideoPage: FC = () => {
                         }
                         className='videoOsd-appBar'
                     >
-                        <Typography>{videoTitle}</Typography>
+                        <BrandMark size={36} />
+                        <Typography sx={{ ml: 1 }}>{videoTitle}</Typography>
                     </AppToolbar>
                 </Box>
             </Fade>

@@ -1,3 +1,4 @@
+import { setTogether } from 'branding/together';
 import { playbackManager } from 'components/playback/playbackmanager';
 import { PluginType } from 'constants/pluginType';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
@@ -39,6 +40,9 @@ class SyncPlayPlugin implements Plugin {
         Events.on(playbackManager, 'playerchange', (_, newPlayer) => {
             SyncPlay.Manager.onPlayerChange(newPlayer);
         });
+
+        // Two robins instead of one while watching with a group.
+        Events.on(SyncPlay.Manager, 'enabled', (_, isEnabled) => setTogether(isEnabled));
 
         // Start SyncPlay.
         const apiClient = ServerConnections.currentApiClient();

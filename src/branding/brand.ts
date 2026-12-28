@@ -1,6 +1,7 @@
 /**
- * The name of this fork. To rename it, change it here, in `src/index.html` and in `src/manifest.json`,
- * then run `node scripts/brandImages.mjs` to redraw the images.
+ * The name of this fork. To rename it, change it here, in `src/index.html` and in `src/manifest.json`.
+ * The drawings are in `art`, the banners there have the name in them. After changing one, run
+ * `node scripts/brandImages.mjs` to make the images again.
  */
 export const BRAND_NAME = 'PipFlick';
 

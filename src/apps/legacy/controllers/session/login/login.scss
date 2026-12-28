@@ -1,3 +1,13 @@
+.loginLogo {
+    width: 15em;
+    max-width: 100%;
+    aspect-ratio: 678 / 200;
+    margin: 0 auto 1em;
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: contain;
+}
+
 .loginDisclaimerContainer {
     display: flex;
     margin-top: 2em;

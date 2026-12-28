@@ -1,8 +1,11 @@
+import IconButton from '@mui/material/IconButton';
 import Stack from '@mui/material/Stack';
 import React, { type FC } from 'react';
-import { useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 
 import WatchTogetherButton from 'apps/modern/features/watchTogether/WatchTogetherButton';
+import { BRAND_NAME } from 'branding/brand';
+import BrandMark from 'branding/BrandMark';
 import { appRouter, PUBLIC_PATHS } from 'components/router/appRouter';
 import BaseToolbar from 'components/toolbar/AppToolbar';
 import ServerButton from 'components/toolbar/ServerButton';
@@ -49,7 +52,15 @@ const AppToolbar: FC<AppToolbarProps> = ({
             isUserMenuAvailable={!isPublicPath}
             className='padded-left padded-right'
         >
-            {!isDrawerAvailable && (
+            {/* On a phone the name is in the drawer, so the bar only has room for the logo */}
+            {isDrawerAvailable && !isPublicPath && (
+                <IconButton component={Link} to='/' aria-label={BRAND_NAME} sx={{ p: 0.75 }}>
+                    <BrandMark size={36} />
+                </IconButton>
+            )}
+
+            {/* The sign-in page shows the whole logo itself */}
+            {!isDrawerAvailable && location.pathname !== '/login' && (
                 <Stack
                     direction='row'
                     spacing={0.5}
