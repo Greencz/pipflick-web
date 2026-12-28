@@ -1,3 +1,5 @@
+import { openSaveDialog } from 'apps/modern/features/social/saveStore';
+import { getSaveableItem } from 'apps/modern/features/social/utils';
 import { watchTogether } from 'apps/modern/features/watchTogether/watchTogether';
 import { BaseItemKind } from '@jellyfin/sdk/lib/generated-client/models/base-item-kind';
 import { ItemFields } from '@jellyfin/sdk/lib/generated-client/models/item-fields';
@@ -390,6 +392,7 @@ function reloadPlayButtons(page, item) {
         hideAll(page, 'btnShuffle');
     }
 
+    hideAll(page, 'btnSaveToList', !!getSaveableItem(item));
     hideAll(page, 'btnWatchTogether', canPlay && WATCH_TOGETHER_TYPES.includes(item.Type));
 
     return canPlay;
@@ -2062,6 +2065,10 @@ export default function (view, params) {
         playCurrentItem(actionElem, action);
     }
 
+    function onSaveToListClick() {
+        openSaveDialog(getSaveableItem(currentItem));
+    }
+
     function onWatchTogetherClick() {
         watchTogether.openPanel({
             id: currentItem.Id,
@@ -2177,6 +2184,7 @@ export default function (view, params) {
         self._unmount = [];
 
         bindAll(view, '.btnPlay', 'click', onPlayClick);
+        bindAll(view, '.btnSaveToList', 'click', onSaveToListClick);
         bindAll(view, '.btnWatchTogether', 'click', onWatchTogetherClick);
         bindAll(view, '.btnReplay', 'click', onPlayClick);
         bindAll(view, '.btnInstantMix', 'click', onInstantMixClick);

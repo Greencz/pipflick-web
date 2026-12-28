@@ -1,0 +1,38 @@
+export type FriendState = 'None' | 'Friend' | 'YouAsked' | 'AskedYou';
+
+export interface Person {
+    Id: string
+    Name: string
+    State: FriendState
+    /** Only friends show this. */
+    IsOnline: boolean
+}
+
+export interface SavedListMember {
+    UserId: string
+    Name: string
+    IsOwner: boolean
+}
+
+export interface SavedList {
+    Id: string
+    /** Without one it is called after the people in it. */
+    Name?: string | null
+    /** Whether this user decides about its name and people. */
+    IsOwner: boolean
+    Members: SavedListMember[]
+    /** The latest first. */
+    ItemIds: string[]
+}
+
+export interface SocialUpdate {
+    Part: 'Friends' | 'Lists'
+    /** Somebody who just asked to be friends. */
+    AskedBy?: string | null
+}
+
+/** What somebody is about to save. */
+export interface SaveableItem {
+    id: string
+    name: string
+}

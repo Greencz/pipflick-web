@@ -1,3 +1,5 @@
+import { openSaveDialog } from 'apps/modern/features/social/saveStore';
+import { getSaveableItem } from 'apps/modern/features/social/utils';
 import { BaseItemKind } from '@jellyfin/sdk/lib/generated-client/models/base-item-kind';
 import { getLibraryApi } from '@jellyfin/sdk/lib/utils/api/library-api';
 
@@ -137,6 +139,14 @@ export async function getCommands(options) {
                 name:  globalize.translate('Select'),
                 id: 'multiSelect',
                 icon: 'library_add_check'
+            });
+        }
+
+        if (getSaveableItem(item)) {
+            commands.push({
+                name: globalize.translate('ListSave'),
+                id: 'savetolist',
+                icon: 'bookmark_add'
             });
         }
 
@@ -403,6 +413,10 @@ function executeCommand(item, id, options) {
                         serverId: serverId
                     }).then(getResolveFunction(resolve, id, true), getResolveFunction(resolve, id));
                 });
+                break;
+            case 'savetolist':
+                openSaveDialog(getSaveableItem(item));
+                getResolveFunction(resolve, id)();
                 break;
             case 'addtoplaylist':
                 import('./playlisteditor/playlisteditor').then(({ default: PlaylistEditor }) => {

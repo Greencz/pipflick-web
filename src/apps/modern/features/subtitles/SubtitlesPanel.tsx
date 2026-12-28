@@ -169,7 +169,7 @@ const OpenPanel: FC = () => {
                             {isShowingWrong && wrong.map(renderTrack)}
                         </List>
                         {wrong.length > 0 && (
-                            <Button size='small' variant='text' color='inherit' onClick={onShowWrong} aria-expanded={isShowingWrong} sx={{ mx: 1, mb: 1, px: 1, minHeight: 44, textTransform: 'none', opacity: 0.75 }}>
+                            <Button size='small' variant='text' color='inherit' onClick={onShowWrong} aria-expanded={isShowingWrong} sx={{ mx: 1, mb: 1, px: 1, minHeight: 44, fontSize: '0.9rem', textTransform: 'none', opacity: 0.75 }}>
                                 {isShowingWrong ? globalize.translate('SubtitlesHideWrong') : globalize.translate('SubtitlesShowWrong', `${wrong.length}`)}
                             </Button>
                         )}

@@ -1,14 +1,19 @@
 import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
 import ButtonBase from '@mui/material/ButtonBase';
 import Checkbox from '@mui/material/Checkbox';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import React, { type FC, useCallback } from 'react';
+import { Link } from 'react-router-dom';
 
 import globalize from 'lib/globalize';
 
+import { closeSaveDialog } from '../social/saveStore';
+
 import PersonDot from './PersonDot';
 import type { WatchPerson } from './types';
+import { watchTogether } from './watchTogether';
 
 interface PersonRowProps {
     person: WatchPerson
@@ -37,6 +42,12 @@ const PersonRow: FC<PersonRowProps> = ({ person, isSelected, onToggle }) => {
     );
 };
 
+/** Closes the dialog this is in, because the friends are on a page of their own. */
+const onLeave = () => {
+    watchTogether.closePanel();
+    closeSaveDialog();
+};
+
 interface PeoplePickerProps {
     people: WatchPerson[]
     selected: string[]
@@ -49,7 +60,12 @@ const PeoplePicker: FC<PeoplePickerProps> = ({ people, selected, onChange }) => 
     }, [ onChange, selected ]);
 
     if (!people.length) {
-        return <Typography sx={{ color: 'text.secondary' }}>{globalize.translate('WatchTogetherNobody')}</Typography>;
+        return (
+            <Box>
+                <Typography sx={{ color: 'text.secondary' }}>{globalize.translate('WatchTogetherNobody')}</Typography>
+                <Button component={Link} to='/friends' onClick={onLeave} variant='outlined' sx={{ mt: 1.5, minHeight: 44 }}>{globalize.translate('FriendsAdd')}</Button>
+            </Box>
+        );
     }
 
     return (

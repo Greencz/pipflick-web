@@ -1,0 +1,80 @@
+.socialPage {
+    max-width: 75em;
+    margin: 0 auto;
+    padding: 0.5em 1.25em 6em;
+}
+
+.posterGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(9.5em, 1fr));
+    gap: 1.5em 1em;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.posterGrid > li {
+    position: relative;
+}
+
+.poster {
+    display: block;
+    color: inherit;
+    text-decoration: none;
+}
+
+.poster-image {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 2 / 3;
+    margin-bottom: 0.5em;
+    overflow: hidden;
+    border-radius: 0.6em;
+    background: rgba(255, 255, 255, 0.06);
+    transition: transform 160ms ease;
+}
+
+.poster-image img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.poster:hover .poster-image,
+.poster:focus-visible .poster-image {
+    transform: scale(1.03);
+}
+
+.poster-name {
+    padding: 0.5em;
+    text-align: center;
+}
+
+.poster-title {
+    display: -webkit-box;
+    overflow: hidden;
+    font-weight: 600;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
+.poster-year {
+    opacity: 0.7;
+}
+
+@media (max-width: 600px) {
+    .posterGrid {
+        grid-template-columns: repeat(auto-fill, minmax(6.5em, 1fr));
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .poster-image {
+        transition: none;
+    }
+
+    .poster:hover .poster-image,
+    .poster:focus-visible .poster-image {
+        transform: none;
+    }
+}

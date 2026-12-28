@@ -14,6 +14,7 @@ import { loadLiveTV } from './sections/liveTv';
 import { loadNextUp } from './sections/nextUp';
 import { loadRecentlyAdded } from './sections/recentlyAdded';
 import { loadResume } from './sections/resume';
+import { loadSavedLists } from './sections/savedLists';
 
 import 'elements/emby-button/paper-icon-button-light';
 import 'elements/emby-itemscontainer/emby-itemscontainer';
@@ -149,6 +150,7 @@ function loadSection(page, apiClient, user, userSettings, userViews, section, in
             break;
         case HomeSectionType.LatestMedia:
             loadRecentlyAdded(elem, apiClient, user, userViews, options);
+            loadSavedLists(elem, apiClient, user, options);
             loadBecauseYouWatched(elem, apiClient, user, options);
             break;
         case HomeSectionType.LibraryButtons:

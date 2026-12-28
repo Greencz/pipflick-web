@@ -15,6 +15,7 @@ import AppDrawer, { isDrawerPath } from './components/drawers/AppDrawer';
 import LibraryToolbar from './features/libraries/components/LibraryToolbar';
 import { LibraryProvider } from './features/libraries/hooks/useLibrary';
 import { isLibraryPath } from './features/libraries/utils/path';
+import SocialHost from './features/social/SocialHost';
 import WatchTogetherHost from './features/watchTogether/WatchTogetherHost';
 
 import './AppOverrides.scss';
@@ -77,6 +78,7 @@ export const Component = () => {
                 </Box>
             </Box>
             <WatchTogetherHost />
+            <SocialHost />
             <ThemeCss />
             <CustomCss />
         </LibraryProvider>
