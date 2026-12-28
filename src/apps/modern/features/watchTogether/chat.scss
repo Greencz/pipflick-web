@@ -17,7 +17,7 @@ body > .videoPlayerContainer,
 }
 
 .osdHeader {
-    right: var(--chat-side) !important;
+    margin-right: var(--chat-side);
 }
 
 .videoPlayerContainer .videoSubtitles {
