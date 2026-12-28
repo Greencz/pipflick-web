@@ -1,8 +1,9 @@
-import icon from '@jellyfin/ux-web/icon-transparent.png';
+import icon from 'branding/images/icon-transparent.png';
 import Button from '@mui/material/Button/Button';
 import React, { FC } from 'react';
 import { Link } from 'react-router-dom';
 
+import { BRAND_NAME } from 'branding/brand';
 import { useSystemInfo } from 'hooks/useSystemInfo';
 
 const ServerButton: FC = () => {
@@ -30,7 +31,7 @@ const ServerButton: FC = () => {
             component={Link}
             to='/'
         >
-            {isPending ? '' : (systemInfo?.ServerName || 'Jellyfin')}
+            {isPending ? '' : (systemInfo?.ServerName || BRAND_NAME)}
         </Button>
     );
 };

@@ -354,10 +354,16 @@ function reloadPlayButtons(page, item) {
 
         for (const btnPlay of page.querySelectorAll('.btnPlay')) {
             if (isResumable) {
-                btnPlay.title = globalize.translate('ButtonResume');
+                btnPlay.title = globalize.translate(
+                    'ResumeAt',
+                    datetime.getDisplayRunningTime(item.UserData.PlaybackPositionTicks)
+                );
             } else {
                 btnPlay.title = globalize.translate('Play');
             }
+
+            const label = btnPlay.querySelector('.detailButton-label');
+            if (label) label.textContent = btnPlay.title;
         }
     } else {
         hideAll(page, 'btnPlay');
@@ -513,6 +519,14 @@ function setTrailerButtonVisibility(page, item) {
     }
 }
 
+/** Item types that get the wide picture layout, as long as they have a wide picture. */
+const CINEMA_TYPES = [ 'Movie', 'Series', 'Season', 'Episode', 'Video', 'MusicVideo', 'Trailer', 'BoxSet' ];
+
+function setCinemaLayout(page, item) {
+    const hasPicture = item.BackdropImageTags?.length || item.ParentBackdropImageTags?.length;
+    page.classList.toggle('cinemaDetailPage', !!hasPicture && CINEMA_TYPES.includes(item.Type));
+}
+
 function renderBackdrop(page, item) {
     // Outside the mobile layout the details banner is a transparent window over the page backdrop, so render it at any width
     // (TV never enables the banner, so it only shows a backdrop when backdrops are enabled)
@@ -563,6 +577,8 @@ function reloadFromItem(instance, page, params, item, user) {
     renderImage(page, item, apiClient);
 
     renderLogo(page, item, apiClient);
+
+    setCinemaLayout(page, item);
 
     // Render the mobile header backdrop
     if (layoutManager.mobile) {

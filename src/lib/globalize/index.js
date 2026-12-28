@@ -1,5 +1,6 @@
 import isEmpty from 'lodash-es/isEmpty';
 
+import { applyBrand } from 'branding/brand';
 import { EventType } from 'constants/eventType';
 import { currentSettings as userSettings } from 'scripts/settings/userSettings';
 import Events from 'utils/events';
@@ -237,12 +238,12 @@ function translateKey(key) {
 function translateKeyFromModule(key, module) {
     let dictionary = getDictionary(module, getCurrentLocale());
     if (dictionary?.[key]) {
-        return dictionary[key];
+        return applyBrand(dictionary[key]);
     }
 
     dictionary = getDictionary(module, FALLBACK_CULTURE);
     if (dictionary?.[key]) {
-        return dictionary[key];
+        return applyBrand(dictionary[key]);
     }
 
     if (!dictionary || isEmpty(dictionary)) {

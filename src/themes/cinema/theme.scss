@@ -1,0 +1,34 @@
+/* Import the base theme with overrides */
+@use "../_base/theme" with (
+    // Color palette
+    $background-default: #07080b,
+    $background-paper: #17191f,
+    $primary-main: #ffb054,
+    $primary-dark: #c9812b,
+    $primary-light: #ffc988,
+    $primary-hover: rgba(255, 176, 84, 0.2),
+    // Components
+    $appBar-defaultBg: #0d0f14,
+    $card-borderRadius: 0.55em
+);
+
+/* Card background color variants */
+.defaultCardBackground1 {
+    background-color: #3b2a16;
+}
+
+.defaultCardBackground2 {
+    background-color: #1f3440;
+}
+
+.defaultCardBackground3 {
+    background-color: #3a1f2b;
+}
+
+.defaultCardBackground4 {
+    background-color: #26321c;
+}
+
+.defaultCardBackground5 {
+    background-color: #2b2440;
+}

@@ -1,0 +1,149 @@
+/*
+ * The wide picture layout of the film, series and episode pages.
+ * Everything here is scoped to .cinemaDetailPage, so people, books and music keep the original layout.
+ */
+.cinemaDetailPage {
+    /* The poster and the logo repeat what the wide picture and the title already show */
+    .detailImageContainer,
+    .detailLogo {
+        display: none !important;
+    }
+
+    .itemBackdrop::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(180deg, transparent 45%, var(--jf-palette-background-default) 100%);
+    }
+
+    .detailRibbon {
+        display: block;
+        height: auto;
+        background: none;
+    }
+
+    .infoWrapper {
+        padding: 0 !important;
+        text-align: start;
+    }
+
+    .itemName {
+        font-weight: 800;
+        line-height: 1.08;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    h1.itemName {
+        margin: 0 0 0.25em;
+        font-size: clamp(2.2rem, 8vw, 4rem);
+    }
+
+    .itemMiscInfo {
+        justify-content: flex-start;
+        flex-wrap: wrap;
+        white-space: normal;
+    }
+
+    .mainDetailButtons {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: flex-start;
+        gap: 0.25rem;
+        margin: 0.75rem 0 0;
+        font-size: 100%;
+    }
+
+    .detailButton {
+        min-width: 48px;
+        min-height: 48px;
+    }
+
+    .detailButton-main {
+        flex: 1 0 100%;
+        min-height: 52px;
+        border-radius: 10px;
+        background: #fff;
+        color: #000;
+
+        .detailButton-content {
+            flex-direction: row;
+            gap: 0.4em;
+        }
+
+        .detailButton-icon {
+            color: inherit;
+        }
+    }
+
+    .detailButton-label {
+        font-size: 1.05rem;
+        font-weight: 700;
+    }
+
+    .detailButton:focus-visible {
+        outline: 3px solid var(--jf-palette-primary-main);
+        outline-offset: 2px;
+    }
+
+    .trackSelections {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+        gap: 0.75rem;
+        max-width: 60rem;
+        margin: 0 0 1.25rem;
+
+        &.hide {
+            display: none !important;
+        }
+    }
+
+    .trackSelectionFieldContainer {
+        max-width: none;
+        margin: 0;
+    }
+
+    .detailSectionContent {
+        max-width: 60rem;
+    }
+
+    .overview {
+        font-size: 1.05rem;
+        line-height: 1.5;
+    }
+}
+
+.layout-mobile .cinemaDetailPage {
+    .itemBackdrop {
+        height: 52vh;
+        height: 52svh;
+        background-position: center 20%;
+    }
+
+    .detailRibbon {
+        margin-top: -5.5rem;
+    }
+}
+
+.layout-desktop .cinemaDetailPage {
+    .itemBackdrop {
+        height: 62vh;
+    }
+
+    .detailRibbon {
+        margin-top: -14rem;
+    }
+
+    .detailButton-main {
+        flex: 0 0 auto;
+        min-width: 16rem;
+        padding: 0 1.5rem !important;
+        margin-inline-end: 0.5rem !important;
+    }
+
+    .detailRibbon,
+    .detailPagePrimaryContent {
+        padding-inline: 3.3% !important;
+    }
+}

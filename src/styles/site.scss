@@ -18,7 +18,7 @@
     animation: fadein 0.5s;
     width: 30%;
     height: 30%;
-    background-image: url(@jellyfin/ux-web/icon-transparent.png);
+    background-image: url(../branding/images/icon-transparent.png);
     background-position: center center;
     background-repeat: no-repeat;
     background-size: contain;
@@ -31,7 +31,7 @@
 @media screen
     and (min-device-width: 992px) {
     .splashLogo {
-        background-image: url(@jellyfin/ux-web/banner-light.png);
+        background-image: url(../branding/images/banner-light.png);
     }
 }
 
@@ -86,6 +86,8 @@ body {
 }
 
 .mainAnimatedPage {
+    /* Poster rows are wider than the screen: cut them at the page edge, so the page never moves sideways */
+    overflow-x: clip;
     contain: style size !important;
 }
 

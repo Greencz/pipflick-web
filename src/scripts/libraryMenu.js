@@ -1,3 +1,4 @@
+import { BRAND_NAME } from 'branding/brand';
 import escapeHtml from 'escape-html';
 import Headroom from 'headroom.js';
 
@@ -689,7 +690,7 @@ let navDrawerInstance;
 let mainDrawerButton;
 let headerHomeButton;
 let currentDrawerType;
-let documentTitle = 'Jellyfin';
+let documentTitle = BRAND_NAME;
 let pageTitleElement;
 let headerBackButton;
 let headerUserButton;
