@@ -194,6 +194,7 @@ class Manager {
                 this.queueCore.updatePlayQueue(apiClient, cmd.Data);
                 break;
             case 'UserJoined':
+                if (!this.groupInfo) break;
                 toast(globalize.translate('MessageSyncPlayUserJoined', cmd.Data));
                 if (!this.groupInfo.Participants) {
                     this.groupInfo.Participants = [cmd.Data];
@@ -203,6 +204,7 @@ class Manager {
                 Events.trigger(this, 'group-update', [{ ...this.groupInfo }]);
                 break;
             case 'UserLeft':
+                if (!this.groupInfo) break;
                 toast(globalize.translate('MessageSyncPlayUserLeft', cmd.Data));
                 if (this.groupInfo.Participants) {
                     this.groupInfo.Participants = this.groupInfo.Participants.filter((user) => user !== cmd.Data);
@@ -211,7 +213,7 @@ class Manager {
                 break;
             case 'GroupJoined':
                 cmd.Data.LastUpdatedAt = new Date(cmd.Data.LastUpdatedAt);
-                this.enableSyncPlay(apiClient, cmd.Data, true);
+                this.enableSyncPlay(apiClient, cmd.Data);
                 Events.trigger(this, 'group-update', [ cmd.Data ]);
                 break;
             case 'SyncPlayIsDisabled':
@@ -219,7 +221,8 @@ class Manager {
                 break;
             case 'NotInGroup':
             case 'GroupLeft':
-                this.disableSyncPlay(true);
+                if (!this.isSyncPlayEnabled()) break;
+                this.disableSyncPlay();
                 Events.trigger(this, 'group-update', []);
                 break;
             case 'GroupUpdate':
@@ -404,6 +407,8 @@ class Manager {
      */
     disableSyncPlay(showMessage = false) {
         this.syncPlayEnabledAt = null;
+        this.groupInfo = null;
+        this.queueCore.reset();
         this.syncPlayReady = false;
         this.followingGroupPlayback = true;
         this.lastPlaybackCommand = null;

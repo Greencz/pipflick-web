@@ -4,6 +4,7 @@ import classNames from 'classnames';
 import React, { type FC, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 
+import { watchTogether } from 'apps/modern/features/watchTogether/watchTogether';
 import { playbackManager } from 'components/playback/playbackmanager';
 import { useApi } from 'hooks/useApi';
 import globalize from 'lib/globalize';
@@ -72,6 +73,16 @@ const CinemaHero: FC = () => {
         });
     }, [ item ]);
 
+    const onWatchTogether = useCallback(() => {
+        if (!item?.Id || !item.ServerId) return;
+        watchTogether.openPanel({
+            id: item.Id,
+            name: item.SeriesName || item.Name || '',
+            serverId: item.ServerId,
+            startPositionTicks: getPosition(item)
+        });
+    }, [ item ]);
+
     const hasItem = !!item;
     useEffect(() => {
         const elem = ref.current;
@@ -116,6 +127,10 @@ const CinemaHero: FC = () => {
                     <button type='button' className='cinemaButton cinemaButton-primary' onClick={onPlay}>
                         <span className='material-icons play_arrow' aria-hidden='true' />
                         {globalize.translate(getPosition(item) > 0 ? 'ButtonResume' : 'Play')}
+                    </button>
+                    <button type='button' className='cinemaButton' onClick={onWatchTogether}>
+                        <span className='material-icons groups' aria-hidden='true' />
+                        {globalize.translate('WatchTogether')}
                     </button>
                     <Link className='cinemaButton' to={`/details?id=${item.Id}&serverId=${item.ServerId}`}>
                         {globalize.translate('ButtonInfo')}

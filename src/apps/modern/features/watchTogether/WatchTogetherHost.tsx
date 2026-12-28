@@ -1,0 +1,166 @@
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Paper from '@mui/material/Paper';
+import Stack from '@mui/material/Stack';
+import Typography from '@mui/material/Typography';
+import React, { type FC, useCallback, useEffect, useRef, useState } from 'react';
+
+import { playbackManager } from 'components/playback/playbackmanager';
+import toast from 'components/toast/toast';
+import { useApi } from 'hooks/useApi';
+import globalize from 'lib/globalize';
+
+import { leaveGroup, refreshGroups, useWatchGroups } from './api';
+import PersonDot from './PersonDot';
+import type { WatchGroup } from './types';
+import { useWatchTogether } from './useWatchTogether';
+import { findNewlyLive, getGroupName, getWatchingNames, listNames } from './utils';
+import { watchTogether } from './watchTogether';
+import WatchTogetherPanel from './WatchTogetherPanel';
+
+const connect = (groupId: string) => {
+    watchTogether.connect(groupId).catch(err => {
+        console.error('[WatchTogether] could not join', err);
+        toast(globalize.translate('WatchTogetherFailed'));
+    });
+};
+
+const getMessage = (group: WatchGroup, userId?: string) => {
+    if (!group.IsJoined) {
+        return group.ItemName ?
+            globalize.translate('WatchTogetherInvitesItem', group.InvitedBy ?? '', group.ItemName) :
+            globalize.translate('WatchTogetherInvites', group.InvitedBy ?? '');
+    }
+    const watching = getWatchingNames(group, userId);
+    return globalize.translate(watching.length > 1 ? 'WatchTogetherAreWatching' : 'WatchTogetherIsWatching', listNames(watching), group.ItemName ?? '');
+};
+
+const Banner: FC<{ group: WatchGroup, onDismiss: (group: WatchGroup) => void }> = ({ group, onDismiss }) => {
+    const { user } = useApi();
+    const onJoin = useCallback(() => connect(group.Id), [ group.Id ]);
+    const onDismissClick = useCallback(() => onDismiss(group), [ group, onDismiss ]);
+    const people = group.IsJoined ?
+        group.Members.filter(member => member.IsConnected && member.UserId !== user?.Id) :
+        group.Members.filter(member => member.Name === group.InvitedBy);
+
+    return (
+        <Paper elevation={8} role='alert' sx={{ p: 2, borderRadius: 3, pointerEvents: 'auto' }}>
+            <Stack direction='row' spacing={1.5} sx={{ alignItems: 'center', mb: 1.5 }}>
+                {people.slice(0, 3).map(member => <PersonDot key={member.UserId} name={member.Name} color={member.Color} size={40} />)}
+                <Typography sx={{ fontWeight: 600 }}>{getMessage(group, user?.Id)}</Typography>
+            </Stack>
+            <Stack direction='row' spacing={1}>
+                <Button variant='contained' size='large' onClick={onJoin} sx={{ flexGrow: 1, minHeight: 48 }}>{globalize.translate('WatchTogetherJoin')}</Button>
+                <Button size='large' color='inherit' onClick={onDismissClick} sx={{ minHeight: 48 }}>
+                    {globalize.translate(group.IsJoined ? 'WatchTogetherNotNow' : 'WatchTogetherDecline')}
+                </Button>
+            </Stack>
+        </Paper>
+    );
+};
+
+/** Covers the page until there is a click, which the browser wants before it plays sound. */
+const JoinScreen: FC<{ group: WatchGroup }> = ({ group }) => {
+    const { user } = useApi();
+    const onJoin = useCallback(() => connect(group.Id), [ group.Id ]);
+    return (
+        <Box
+            role='dialog'
+            aria-modal='true'
+            sx={{ position: 'fixed', inset: 0, zIndex: 1250, display: 'grid', placeItems: 'center', p: 3, bgcolor: 'rgba(7, 8, 11, 0.92)', color: '#fff', textAlign: 'center' }}
+        >
+            <Stack spacing={3} sx={{ alignItems: 'center', maxWidth: 440 }}>
+                <Typography variant='h1' sx={{ fontSize: '1.8rem', fontWeight: 800, overflowWrap: 'anywhere' }}>
+                    {group.ItemName ?? globalize.translate('WatchTogether')}
+                </Typography>
+                <Button variant='contained' size='large' onClick={onJoin} sx={{ minWidth: 240, minHeight: 72, fontSize: '1.4rem', borderRadius: 4 }}>
+                    {globalize.translate('WatchTogetherJoinGroup', getGroupName(group, user?.Id))}
+                </Button>
+                <Button color='inherit' onClick={watchTogether.dismissClick}>{globalize.translate('WatchTogetherNotNow')}</Button>
+            </Stack>
+        </Box>
+    );
+};
+
+/** Invitations, groups that others started, and the panel. Present on every page. */
+const WatchTogetherHost: FC = () => {
+    const { api, __legacyApiClient__: apiClient, user } = useApi();
+    const { connectedId, isConnecting, needsClickId, isPanelOpen } = useWatchTogether();
+    const { data: groups } = useWatchGroups();
+    const [ dismissed, setDismissed ] = useState<string[]>([]);
+    const before = useRef<WatchGroup[] | null>(null);
+
+    useEffect(() => {
+        if (!api || !apiClient || !user) return;
+        const unsubscribe = apiClient.subscribe([ 'WatchTogether' ], () => {
+            void refreshGroups();
+        });
+        const stop = watchTogether.start(api, apiClient);
+        return () => {
+            unsubscribe();
+            stop();
+        };
+    }, [ api, apiClient, user ]);
+
+    useEffect(() => {
+        if (!groups) return;
+        const started = findNewlyLive(before.current ?? undefined, groups, user?.Id);
+        before.current = groups;
+        if (!started.length) return;
+
+        // Something new deserves a new question
+        setDismissed(ids => ids.filter(id => started.every(group => group.Id !== id)));
+
+        const group = started[0];
+        const { connectedId: current, isConnecting: isBusy } = watchTogether.getState();
+        // eslint-disable-next-line compat/compat -- where it is missing, the page counts as visible
+        const isFree = !current && !isBusy && !playbackManager.isPlaying() && !document.hidden;
+        if (isFree && !watchTogether.steppedAway.has(group.Id)) {
+            watchTogether.open(group.Id).catch(err => {
+                console.error('[WatchTogether] could not open the group', err);
+            });
+        }
+    }, [ groups, user?.Id ]);
+
+    const onDismiss = useCallback((group: WatchGroup) => {
+        setDismissed(ids => [ ...ids, group.Id ]);
+        if (group.IsJoined || !api) return;
+        leaveGroup(api, group.Id).then(refreshGroups).catch(err => {
+            console.error('[WatchTogether] could not decline', err);
+        });
+    }, [ api ]);
+
+    if (!user || !groups) return null;
+
+    const waiting = groups.find(group => group.Id === needsClickId);
+    const banners = groups.filter(group => (
+        group.Id !== connectedId
+        && !dismissed.includes(group.Id)
+        && (!group.IsJoined || (group.IsLive && getWatchingNames(group, user.Id).length > 0))
+    ));
+
+    return (
+        <>
+            <WatchTogetherPanel />
+            {waiting && <JoinScreen group={waiting} />}
+            {!waiting && !isConnecting && !isPanelOpen && banners.length > 0 && (
+                <Stack
+                    spacing={1}
+                    sx={{
+                        position: 'fixed',
+                        right: { xs: 12, sm: 24 },
+                        bottom: 'calc(16px + env(safe-area-inset-bottom))',
+                        left: { xs: 12, sm: 'auto' },
+                        zIndex: 1200,
+                        width: { sm: 380 },
+                        pointerEvents: 'none'
+                    }}
+                >
+                    {banners.slice(0, 2).map(group => <Banner key={group.Id} group={group} onDismiss={onDismiss} />)}
+                </Stack>
+            )}
+        </>
+    );
+};
+
+export default WatchTogetherHost;

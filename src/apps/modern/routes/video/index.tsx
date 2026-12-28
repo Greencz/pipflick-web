@@ -3,7 +3,7 @@ import Fade from '@mui/material/Fade/Fade';
 import React, { useRef, type FC, useEffect, useState } from 'react';
 
 import RemotePlayButton from 'apps/modern/components/AppToolbar/RemotePlayButton';
-import SyncPlayButton from 'apps/modern/components/AppToolbar/SyncPlayButton';
+import WatchTogetherButton from 'apps/modern/features/watchTogether/WatchTogetherButton';
 import AppToolbar from 'components/toolbar/AppToolbar';
 import ViewManagerPage from 'components/viewManager/ViewManagerPage';
 import { EventType } from 'constants/eventType';
@@ -66,7 +66,7 @@ const VideoPage: FC = () => {
                         isUserMenuAvailable={false}
                         buttons={
                             <>
-                                <SyncPlayButton />
+                                <WatchTogetherButton />
                                 <RemotePlayButton />
                             </>
                         }

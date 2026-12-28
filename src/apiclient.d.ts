@@ -223,6 +223,8 @@ declare module 'jellyfin-apiclient' {
         isMessageChannelOpen(): boolean;
         isMinServerVersion(version: string): boolean;
         isWebSocketOpen(): boolean;
+        /** Listens to messages of the server. Returns how to stop. */
+        subscribe(messageTypes: string[], onReceive: (message: { MessageType: string, Data?: unknown }) => void): () => void;
         isWebSocketOpenOrConnecting(): boolean;
         isWebSocketSupported(): boolean;
         joinSyncPlayGroup(options?: any): Promise<void>;

@@ -15,6 +15,16 @@ class QueueCore {
         this.manager = null;
         this.lastPlayQueueUpdate = null;
         this.playlist = [];
+        /** Whether an item is being opened. */
+        this.isStarting = false;
+    }
+
+    /**
+     * Forgets the group's queue, so the same one is not taken for old news when joining again.
+     */
+    reset() {
+        this.lastPlayQueueUpdate = null;
+        this.playlist = [];
     }
 
     /**
@@ -162,31 +172,42 @@ class QueueCore {
     }
 
     /**
+     * Pauses and tells the server where this player is.
+     * @param {Object} apiClient The ApiClient.
+     */
+    async sendReady(apiClient) {
+        const playerWrapper = this.manager.getPlayerWrapper();
+        playerWrapper.localPause();
+
+        const currentTime = new Date();
+        const now = this.manager.timeSyncCore.localDateToRemote(currentTime);
+        const currentPosition = (playerWrapper.currentTimeAsync ?
+            await playerWrapper.currentTimeAsync() :
+            playerWrapper.currentTime());
+        const currentPositionTicks = Math.round(currentPosition * Helper.TicksPerMillisecond);
+        const isPlaying = playerWrapper.isPlaying();
+
+        apiClient.requestSyncPlayReady({
+            When: now.toISOString(),
+            PositionTicks: currentPositionTicks,
+            IsPlaying: isPlaying,
+            PlaylistItemId: this.getCurrentPlaylistItemId()
+        });
+    }
+
+    /**
      * Sends a SyncPlayBuffering request on playback start.
      * @param {Object} apiClient The ApiClient.
      * @param {string} origin The origin of the wait call, used for debug.
      */
     scheduleReadyRequestOnPlaybackStart(apiClient, origin) {
-        Helper.waitForEventOnce(this.manager, 'playbackstart', Helper.WaitForEventDefaultTimeout, ['playbackerror']).then(async () => {
+        this.isStarting = true;
+        Helper.waitForEventOnce(this.manager, 'playbackstart', Helper.WaitForEventDefaultTimeout, ['playbackerror']).then(() => {
+            this.isStarting = false;
             console.debug('SyncPlay scheduleReadyRequestOnPlaybackStart: local pause and notify server.');
-            const playerWrapper = this.manager.getPlayerWrapper();
-            playerWrapper.localPause();
-
-            const currentTime = new Date();
-            const now = this.manager.timeSyncCore.localDateToRemote(currentTime);
-            const currentPosition = (playerWrapper.currentTimeAsync ?
-                await playerWrapper.currentTimeAsync() :
-                playerWrapper.currentTime());
-            const currentPositionTicks = Math.round(currentPosition * Helper.TicksPerMillisecond);
-            const isPlaying = playerWrapper.isPlaying();
-
-            apiClient.requestSyncPlayReady({
-                When: now.toISOString(),
-                PositionTicks: currentPositionTicks,
-                IsPlaying: isPlaying,
-                PlaylistItemId: this.getCurrentPlaylistItemId()
-            });
+            return this.sendReady(apiClient);
         }).catch((error) => {
+            this.isStarting = false;
             console.error('Error while waiting for `playbackstart` event!', origin, error);
             if (!this.manager.isSyncPlayEnabled()) {
                 toast(globalize.translate('MessageSyncPlayErrorMedia'));
@@ -226,10 +247,17 @@ class QueueCore {
         }
 
         const serverId = apiClient.serverInfo().Id;
+        const playerWrapper = this.manager.getPlayerWrapper();
+
+        // After a lost connection the right film is still open
+        const currentItem = this.playlist[this.getCurrentPlaylistIndex()];
+        if (currentItem && playerWrapper.isPlaybackActive() && playerWrapper.getCurrentItemId() === currentItem.Id) {
+            this.sendReady(apiClient);
+            return;
+        }
 
         this.scheduleReadyRequestOnPlaybackStart(apiClient, 'startPlayback');
 
-        const playerWrapper = this.manager.getPlayerWrapper();
         playerWrapper.localPlay({
             ids: this.getPlaylistAsItemIds(),
             startPositionTicks: startPositionTicks,

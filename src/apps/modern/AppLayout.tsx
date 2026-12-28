@@ -15,6 +15,7 @@ import AppDrawer, { isDrawerPath } from './components/drawers/AppDrawer';
 import LibraryToolbar from './features/libraries/components/LibraryToolbar';
 import { LibraryProvider } from './features/libraries/hooks/useLibrary';
 import { isLibraryPath } from './features/libraries/utils/path';
+import WatchTogetherHost from './features/watchTogether/WatchTogetherHost';
 
 import './AppOverrides.scss';
 
@@ -75,6 +76,7 @@ export const Component = () => {
                     </AppBody>
                 </Box>
             </Box>
+            <WatchTogetherHost />
             <ThemeCss />
             <CustomCss />
         </LibraryProvider>

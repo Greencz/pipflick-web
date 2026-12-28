@@ -217,6 +217,16 @@ class NoActivePlayer extends SyncPlay.Players.GenericPlayer {
     }
 
     /**
+     * Gets the item that is open and can go on.
+     * @returns {string|undefined} The id of the item.
+     */
+    getCurrentItemId() {
+        // A player that lost its stream has to open it again
+        if (document.querySelector('.htmlvideoplayer')?.error) return undefined;
+        return playbackManager.currentItem(this.player)?.Id;
+    }
+
+    /**
      * Calls original PlaybackManager's stop method.
      */
     localStop() {

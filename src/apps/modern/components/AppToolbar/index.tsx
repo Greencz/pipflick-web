@@ -2,12 +2,12 @@ import Stack from '@mui/material/Stack';
 import React, { type FC } from 'react';
 import { useLocation } from 'react-router-dom';
 
+import WatchTogetherButton from 'apps/modern/features/watchTogether/WatchTogetherButton';
 import { appRouter, PUBLIC_PATHS } from 'components/router/appRouter';
 import BaseToolbar from 'components/toolbar/AppToolbar';
 import ServerButton from 'components/toolbar/ServerButton';
 
 import RemotePlayButton from './RemotePlayButton';
-import SyncPlayButton from './SyncPlayButton';
 import SearchButton from './SearchButton';
 import UserViewNav from './userViews/UserViewNav';
 
@@ -37,7 +37,7 @@ const AppToolbar: FC<AppToolbarProps> = ({
         <BaseToolbar
             buttons={!isPublicPath && (
                 <>
-                    <SyncPlayButton />
+                    <WatchTogetherButton />
                     <RemotePlayButton />
                     <SearchButton />
                 </>

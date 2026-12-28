@@ -1,3 +1,4 @@
+import { watchTogether } from 'apps/modern/features/watchTogether/watchTogether';
 import { BaseItemKind } from '@jellyfin/sdk/lib/generated-client/models/base-item-kind';
 import { ItemFields } from '@jellyfin/sdk/lib/generated-client/models/item-fields';
 import { PersonKind } from '@jellyfin/sdk/lib/generated-client/models/person-kind';
@@ -324,6 +325,8 @@ function renderSubtitleSelections(page, mediaSources) {
     }
 }
 
+const WATCH_TOGETHER_TYPES = [ 'Movie', 'Episode', 'Series', 'Season', 'Video', 'MusicVideo' ];
+
 function reloadPlayButtons(page, item) {
     let canPlay = false;
 
@@ -370,6 +373,8 @@ function reloadPlayButtons(page, item) {
         hideAll(page, 'btnInstantMix');
         hideAll(page, 'btnShuffle');
     }
+
+    hideAll(page, 'btnWatchTogether', canPlay && WATCH_TOGETHER_TYPES.includes(item.Type));
 
     return canPlay;
 }
@@ -2041,6 +2046,15 @@ export default function (view, params) {
         playCurrentItem(actionElem, action);
     }
 
+    function onWatchTogetherClick() {
+        watchTogether.openPanel({
+            id: currentItem.Id,
+            name: currentItem.Name,
+            serverId: currentItem.ServerId,
+            startPositionTicks: currentItem.UserData?.PlaybackPositionTicks || 0
+        });
+    }
+
     function onInstantMixClick() {
         playbackManager.instantMix(currentItem);
     }
@@ -2147,6 +2161,7 @@ export default function (view, params) {
         self._unmount = [];
 
         bindAll(view, '.btnPlay', 'click', onPlayClick);
+        bindAll(view, '.btnWatchTogether', 'click', onWatchTogetherClick);
         bindAll(view, '.btnReplay', 'click', onPlayClick);
         bindAll(view, '.btnInstantMix', 'click', onInstantMixClick);
         bindAll(view, '.btnShuffle', 'click', onShuffleClick);

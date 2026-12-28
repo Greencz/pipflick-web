@@ -1,0 +1,37 @@
+import globalize from 'lib/globalize';
+
+import type { WatchGroup } from './types';
+
+/** One colour per person, used for the dot, the time bar and the chat. */
+export const MEMBER_COLORS = [
+    '#ffb054', '#5cc8ff', '#ff6b8b', '#7ee081', '#c59bff', '#ffe066', '#4fd1c5', '#ff8f5c'
+];
+
+export const getMemberColor = (color: number) => MEMBER_COLORS[color % MEMBER_COLORS.length];
+
+export const listNames = (names: string[]) => {
+    if (names.length < 2) return names[0] ?? '';
+    return `${names.slice(0, -1).join(', ')} ${globalize.translate('WatchTogetherAnd')} ${names[names.length - 1]}`;
+};
+
+/** The group's own name, or the names of the others in it. */
+export const getGroupName = (group: WatchGroup, userId?: string) => {
+    if (group.Name) return group.Name;
+    const others = group.Members.filter(member => member.UserId !== userId).map(member => member.Name);
+    return others.length ? listNames(others) : globalize.translate('WatchTogetherJustYou');
+};
+
+/** Who is watching with the group right now, except this user. */
+export const getWatchingNames = (group: WatchGroup, userId?: string) => (
+    group.Members.filter(member => member.IsConnected && member.UserId !== userId).map(member => member.Name)
+);
+
+/** Groups that others started to watch with since the last look. */
+export const findNewlyLive = (before: WatchGroup[] | undefined, now: WatchGroup[], userId?: string) => {
+    if (!before) return [];
+    return now.filter(group => {
+        if (!group.IsJoined || !group.IsLive || !getWatchingNames(group, userId).length) return false;
+        const old = before.find(i => i.Id === group.Id);
+        return !old || !old.IsLive || old.ItemId !== group.ItemId || !getWatchingNames(old, userId).length;
+    });
+};
