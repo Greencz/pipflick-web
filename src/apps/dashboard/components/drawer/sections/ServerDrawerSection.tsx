@@ -1,3 +1,4 @@
+import CloudDownload from '@mui/icons-material/CloudDownload';
 import Dashboard from '@mui/icons-material/Dashboard';
 import ExpandLess from '@mui/icons-material/ExpandLess';
 import ExpandMore from '@mui/icons-material/ExpandMore';
@@ -140,6 +141,14 @@ const ServerDrawerSection = () => {
                     </ListItemLink>
                 </List>
             </Collapse>
+            <ListItem disablePadding>
+                <ListItemLink to='/dashboard/apps'>
+                    <ListItemIcon>
+                        <CloudDownload />
+                    </ListItemIcon>
+                    <ListItemText primary={globalize.translate('ConnectedAppsTitle')} />
+                </ListItemLink>
+            </ListItem>
         </List>
     );
 };

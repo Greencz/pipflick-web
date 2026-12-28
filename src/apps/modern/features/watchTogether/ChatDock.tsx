@@ -29,7 +29,7 @@ const isIn = (target: EventTarget | null, selector: string) => target instanceof
 
 /** Places where a finger or the wheel does something else. */
 const hasOwnScroll = (target: EventTarget | null) => (
-    isIn(target, '.dialogContainer, .MuiDialog-root, .MuiPopover-root, input, .upNextContainer')
+    isIn(target, '.dialogContainer, .MuiDialog-root, .MuiPopover-root, .subtitlesPanel, input, .upNextContainer')
     || (isIn(target, '.chatDock') && !isIn(target, '[data-chat-handle]'))
 );
 
@@ -48,7 +48,7 @@ const usePull = (isEnabled: boolean, height: number, sideOnly: boolean) => {
         };
 
         const onWheel = (e: WheelEvent) => {
-            if (isIn(e.target, '.dialogContainer, .MuiDialog-root')) return;
+            if (isIn(e.target, '.dialogContainer, .MuiDialog-root, .subtitlesPanel')) return;
             // The player would change the volume
             e.stopPropagation();
             if (hasOwnScroll(e.target) || e.ctrlKey || (getChat().place === 'side' && !sideOnly)) return;

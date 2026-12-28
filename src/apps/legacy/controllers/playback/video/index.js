@@ -1,5 +1,8 @@
 import escapeHtml from 'escape-html';
 
+import { setSubtitlesPanelOpen, toggleSubtitlesPanel } from 'apps/modern/features/subtitles/panel';
+import { moveSubtitles } from 'apps/modern/features/subtitles/usePlayerSubtitles';
+import { formatTiming } from 'apps/modern/features/subtitles/utils';
 import { PlayerEvent } from 'apps/legacy/features/playback/constants/playerEvent';
 import { AppFeature } from 'constants/appFeature';
 import { PluginType } from 'constants/pluginType';
@@ -7,6 +10,7 @@ import { TICKS_PER_MINUTE, TICKS_PER_SECOND } from 'constants/time';
 import { EventType } from 'constants/eventType';
 
 import { playbackManager } from 'components/playback/playbackmanager';
+import toast from 'components/toast/toast';
 import browser from 'scripts/browser';
 import dom from 'utils/dom';
 import inputManager from 'scripts/inputManager';
@@ -27,7 +31,6 @@ import 'elements/emby-button/paper-icon-button-light';
 import 'elements/emby-ratingbutton/emby-ratingbutton';
 import 'styles/videoosd.scss';
 import shell from 'scripts/shell';
-import SubtitleSync from 'components/subtitlesync/subtitlesync';
 import { appRouter } from 'components/router/appRouter';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 import LibraryMenu from 'scripts/libraryMenu';
@@ -211,13 +214,9 @@ export default function (view) {
         btnFastForward.disabled = false;
         btnRewind.disabled = false;
 
-        if (playbackManager.subtitleTracks(player).length) {
-            view.querySelector('.btnSubtitles').classList.remove('hide');
-            toggleSubtitleSync();
-        } else {
-            view.querySelector('.btnSubtitles').classList.add('hide');
-            toggleSubtitleSync('forceToHide');
-        }
+        // A film without subtitles can get some, live TV cannot
+        const canHaveSubtitles = playbackManager.subtitleTracks(player).length > 0 || (item.MediaType === 'Video' && !playbackManager.currentMediaSource(player)?.IsInfiniteStream);
+        view.querySelector('.btnSubtitles').classList.toggle('hide', !canHaveSubtitles);
 
         if (playbackManager.audioTracks(player).length > 1) {
             view.querySelector('.btnAudio').classList.remove('hide');
@@ -348,7 +347,6 @@ export default function (view) {
             if (!layoutManager.mobile) {
                 _focus(focusElement);
             }
-            toggleSubtitleSync();
         } else if (currentVisibleMenu === 'osd' && !layoutManager.mobile) {
             _focus(focusElement);
         }
@@ -362,7 +360,6 @@ export default function (view) {
 
             elem.addEventListener(transitionEndEventName, onHideAnimationComplete);
             currentVisibleMenu = null;
-            toggleSubtitleSync('hide');
 
             // Firefox does not blur by itself
             if (osdBottomElement.contains(document.activeElement)
@@ -608,7 +605,6 @@ export default function (view) {
 
     function releaseCurrentPlayer() {
         destroyStats();
-        destroySubtitleSync();
         resetUpNextDialog();
         const player = currentPlayer;
 
@@ -987,11 +983,7 @@ export default function (view) {
         if (selectedOption === 'stats') {
             toggleStats();
         } else if (selectedOption === 'suboffset') {
-            const player = currentPlayer;
-            if (player) {
-                playbackManager.enableShowingSubtitleOffset(player);
-                toggleSubtitleSync();
-            }
+            setSubtitlesPanelOpen(true);
         }
     }
 
@@ -1055,147 +1047,11 @@ export default function (view) {
         });
     }
 
-    function showSecondarySubtitlesMenu(actionsheet, positionTo) {
+    function nudgeSubtitles(milliseconds) {
         const player = currentPlayer;
-        if (!playbackManager.playerHasSecondarySubtitleSupport(player)) return;
-        let currentIndex = playbackManager.getSecondarySubtitleStreamIndex(player);
-        const streams = playbackManager.secondarySubtitleTracks(player);
-
-        if (currentIndex == null) {
-            currentIndex = -1;
-        }
-
-        streams.unshift({
-            Index: -1,
-            DisplayTitle: globalize.translate('Off')
-        });
-
-        const menuItems = streams.map(function (stream) {
-            const opt = {
-                name: stream.DisplayTitle,
-                id: stream.Index
-            };
-
-            if (stream.Index === currentIndex) {
-                opt.selected = true;
-            }
-
-            return opt;
-        });
-
-        actionsheet.show({
-            title: globalize.translate('SecondarySubtitles'),
-            items: menuItems,
-            positionTo
-        }).then(function (id) {
-            if (id) {
-                const index = parseInt(id, 10);
-                if (index !== currentIndex) {
-                    playbackManager.setSecondarySubtitleStreamIndex(index, player);
-                }
-            }
-        })
-            .finally(() => {
-                resetIdle();
-            });
-
-        setTimeout(resetIdle, 0);
-    }
-
-    function showSubtitleTrackSelection() {
-        const player = currentPlayer;
-        const streams = playbackManager.subtitleTracks(player);
-        const secondaryStreams = playbackManager.secondarySubtitleTracks(player);
-        let currentIndex = playbackManager.getSubtitleStreamIndex(player);
-
-        if (currentIndex == null) {
-            currentIndex = -1;
-        }
-
-        streams.unshift({
-            Index: -1,
-            DisplayTitle: globalize.translate('Off')
-        });
-        const menuItems = streams.map(function (stream) {
-            const opt = {
-                name: stream.DisplayTitle,
-                id: stream.Index
-            };
-
-            if (stream.Index === currentIndex) {
-                opt.selected = true;
-            }
-
-            return opt;
-        });
-
-        /**
-            * Only show option if:
-            * - player has support
-            * - has more than 1 subtitle track
-            * - has valid secondary tracks
-            * - primary subtitle is not off
-            * - primary subtitle has support
-            */
-        const currentTrackCanAddSecondarySubtitle = playbackManager.playerHasSecondarySubtitleSupport(player)
-                && streams.length > 1
-                && secondaryStreams.length > 0
-                && currentIndex !== -1
-                && playbackManager.trackHasSecondarySubtitleSupport(playbackManager.getSubtitleStream(player, currentIndex), player);
-
-        if (currentTrackCanAddSecondarySubtitle) {
-            const secondarySubtitleMenuItem = {
-                name: globalize.translate('SecondarySubtitles'),
-                id: 'secondarysubtitle'
-            };
-            menuItems.unshift(secondarySubtitleMenuItem);
-        }
-
-        const positionTo = this;
-
-        import('components/actionSheet/actionSheet').then(({ default: actionsheet }) => {
-            actionsheet.show({
-                title: globalize.translate('Subtitles'),
-                items: menuItems,
-                positionTo: positionTo
-            }).then(function (id) {
-                if (id === 'secondarysubtitle') {
-                    try {
-                        showSecondarySubtitlesMenu(actionsheet, positionTo);
-                    } catch (e) {
-                        console.error(e);
-                    }
-                } else {
-                    const index = parseInt(id, 10);
-
-                    if (index !== currentIndex) {
-                        playbackManager.setSubtitleStreamIndex(index, player);
-                    }
-                }
-
-                toggleSubtitleSync();
-            }).finally(() => {
-                resetIdle();
-            });
-
-            setTimeout(resetIdle, 0);
-        });
-    }
-
-    function toggleSubtitleSync(action) {
-        const player = currentPlayer;
-        if (subtitleSyncOverlay) {
-            subtitleSyncOverlay.toggle(action);
-        } else if (player) {
-            subtitleSyncOverlay = new SubtitleSync(player);
-        }
-    }
-
-    function destroySubtitleSync() {
-        if (subtitleSyncOverlay) {
-            subtitleSyncOverlay.destroy();
-            subtitleSyncOverlay = null;
-        }
+        if (!player || !playbackManager.canHandleOffsetOnCurrentSubtitle(player)) return;
+        const timing = moveSubtitles(Math.round(-1000 * (playbackManager.getPlayerSubtitleOffset(player) || 0)) + milliseconds);
+        if (timing !== null) toast(`${globalize.translate('Subtitles')}: ${formatTiming(timing)}`);
     }
 
     /**
@@ -1410,13 +1266,13 @@ export default function (view) {
             case 'KeyG':
                 if (!e.shiftKey) {
                     e.preventDefault();
-                    subtitleSyncOverlay?.decrementOffset();
+                    nudgeSubtitles(100);
                 }
                 break;
             case 'KeyH':
                 if (!e.shiftKey) {
                     e.preventDefault();
-                    subtitleSyncOverlay?.incrementOffset();
+                    nudgeSubtitles(-100);
                 }
                 break;
         }
@@ -1636,7 +1492,6 @@ export default function (view) {
     let programStartDateMs = 0;
     let programEndDateMs = 0;
     let playbackStartTimeTicks = 0;
-    let subtitleSyncOverlay;
     let trickplayResolution = null;
     const nowPlayingVolumeSlider = view.querySelector('.osdVolumeSlider');
     const nowPlayingVolumeSliderContainer = view.querySelector('.osdVolumeSliderContainer');
@@ -1788,7 +1643,6 @@ export default function (view) {
         }
 
         destroyStats();
-        destroySubtitleSync();
     });
     let lastPointerDown = 0;
     /* eslint-disable-next-line compat/compat */
@@ -1956,7 +1810,7 @@ export default function (view) {
         playbackManager.fastForward(currentPlayer);
     });
     view.querySelector('.btnAudio').addEventListener('click', showAudioTrackSelection);
-    view.querySelector('.btnSubtitles').addEventListener('click', showSubtitleTrackSelection);
+    view.querySelector('.btnSubtitles').addEventListener('click', toggleSubtitlesPanel);
 
     // HACK: Remove `emby-button` from the rating button to make it look like the other buttons
     view.querySelector('.btnUserRating').classList.remove('emby-button');

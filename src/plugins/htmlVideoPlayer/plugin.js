@@ -16,6 +16,7 @@ import { appHost } from '../../components/apphost';
 import loading from '../../components/loading/loading';
 import dom from '../../utils/dom';
 import { playbackManager } from '../../components/playback/playbackmanager';
+import { getTiming } from '../../components/playback/subtitleTimings';
 import { findStream } from '../../components/playback/trackChoice';
 import { appRouter } from '../../components/router/appRouter';
 import { getActiveCues } from './activeCues';
@@ -1412,6 +1413,15 @@ export class HtmlVideoPlayer {
             } else {
                 showSubtitlesEmpty();
             }
+
+            // They may have been moved while they were loading
+            const offset = (this.isSecondaryTrack(targetTextTrackIndex) ? this.#secondaryTrackOffset : this.#currentTrackOffset) * 1e7;
+            if (offset) {
+                for (const trackEvent of data.TrackEvents) {
+                    trackEvent.StartPositionTicks -= offset;
+                    trackEvent.EndPositionTicks -= offset;
+                }
+            }
             return data;
         } catch (err) {
             console.error('[htmlVideoPlayer] failed to load subtitles', err);
@@ -1464,6 +1474,24 @@ export class HtmlVideoPlayer {
             this.#customTrackIndex = track.Index;
         }
         this.renderTracksEvents(videoElement, track, item, targetTextTrackIndex);
+        if (!this.isSecondaryTrack(targetTextTrackIndex)) this.applySavedTiming(track);
+    }
+
+    /**
+     * Moves subtitles the way they were moved the last time.
+     * @private
+     */
+    applySavedTiming(track) {
+        const sourceId = this._currentPlayOptions.mediaSource?.Id;
+        if (!sourceId) return;
+
+        getTiming(sourceId, track.Index).then(milliseconds => {
+            if (!milliseconds || !this.#mediaElement || this.#customTrackIndex !== track.Index || this.#currentTrackOffset) return;
+            this._setSubtitleOffset(-milliseconds / 1000);
+            Events.trigger(this, 'subtitleoffsetchange');
+        }).catch(err => {
+            console.error('[htmlVideoPlayer] could not load the saved timing', err);
+        });
     }
 
     /**
@@ -1536,10 +1564,10 @@ export class HtmlVideoPlayer {
                             });
                             availableFonts.push(fontUrl);
                         });
-                        this.#currentAssRenderer = new SubtitlesOctopus(options);
+                        this.#currentAssRenderer = new SubtitlesOctopus({ ...options, timeOffset: getSubtitleTimeOffset(this._currentPlayOptions, this.#currentTrackOffset) });
                     });
                 } else {
-                    this.#currentAssRenderer = new SubtitlesOctopus(options);
+                    this.#currentAssRenderer = new SubtitlesOctopus({ ...options, timeOffset: getSubtitleTimeOffset(this._currentPlayOptions, this.#currentTrackOffset) });
                 }
             });
         });

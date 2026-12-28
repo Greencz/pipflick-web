@@ -35,6 +35,7 @@ import { OutboundWebSocketMessageType } from '@jellyfin/sdk/lib/websocket';
 import { MediaError } from 'types/mediaError';
 import { getMediaError } from 'utils/mediaError';
 import { bindSkipSegment } from './skipsegment.ts';
+import { reloadTimings } from './subtitleTimings';
 import { findStream, getChosenTrack, rememberTrack } from './trackChoice';
 import * as bitrateTest from 'utils/bitrateTest';
 
@@ -1586,6 +1587,34 @@ export class PlaybackManager {
             }
 
             getPlayerData(player).subtitleStreamIndex = index;
+        };
+
+        /**
+         * Looks whether the film has got new subtitles since it started, without interrupting it.
+         */
+        self.refreshSubtitleTracks = async function (player) {
+            player = player || self._currentPlayer;
+            const mediaSource = self.currentMediaSource(player);
+            const item = self.currentItem(player);
+            if (!mediaSource?.Id || mediaSource.LiveStreamId || !item?.ServerId || !enableLocalPlaylistManagement(player)) return;
+
+            const deviceProfile = await player.getDeviceProfile(item);
+            const result = await getPlaybackInfo(player, ServerConnections.getApiClient(item.ServerId), item, deviceProfile, mediaSource.Id, null, {
+                maxBitrate: self.getMaxStreamingBitrate(player),
+                isPlayback: false,
+                audioStreamIndex: self.getAudioStreamIndex(player)
+            });
+            const streams = result.MediaSources?.find(i => i.Id === mediaSource.Id)?.MediaStreams;
+            if (!streams || self.currentMediaSource(player) !== mediaSource) return;
+
+            const isSubtitle = i => i.Type === 'Subtitle';
+            const describe = i => `${i.Index} ${i.DisplayTitle} ${i.Path || ''}`;
+            const old = mediaSource.MediaStreams.filter(isSubtitle).map(describe).join();
+            if (old === streams.filter(isSubtitle).map(describe).join()) return;
+
+            reloadTimings(mediaSource.Id);
+            mediaSource.MediaStreams = mediaSource.MediaStreams.filter(i => !isSubtitle(i)).concat(streams.filter(isSubtitle));
+            Events.trigger(player, 'mediastreamschange');
         };
 
         self.setSecondarySubtitleStreamIndex = function (index, player) {
