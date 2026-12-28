@@ -1,8 +1,8 @@
-import Groups from '@mui/icons-material/Groups';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import React, { type FC, useCallback } from 'react';
 
+import BrandMark from 'branding/BrandMark';
 import { useApi } from 'hooks/useApi';
 import globalize from 'lib/globalize';
 
@@ -44,7 +44,7 @@ const WatchTogetherButton: FC = () => {
                 group.Members.filter(member => member.UserId !== user.Id).slice(0, 3).map(member => (
                     <PersonDot key={member.UserId} name={member.Name} color={member.Color} size={26} isDimmed={!member.IsConnected} />
                 )) :
-                <Groups />}
+                <BrandMark kind='together' size={32} />}
             {/* No room for the words in the bar of a phone, there they are on the home screen and the film page */}
             <Box component='span' sx={{ display: { xs: 'none', sm: 'inline' }, maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis' }}>{label}</Box>
         </Button>

@@ -13,6 +13,7 @@ import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import React, { type FC, useCallback, useEffect, useState } from 'react';
 
+import BrandMark from 'branding/BrandMark';
 import { useApi } from 'hooks/useApi';
 import globalize from 'lib/globalize';
 import datetime from 'scripts/datetime';
@@ -166,6 +167,7 @@ const WatchTogetherPanel: FC = () => {
                     <GroupDetails key={details.Id} group={details} onLeft={onBack} onError={onError} />
                 ) : (
                     <Stack spacing={3}>
+                        {!joined.length && <Box sx={{ alignSelf: 'center' }}><BrandMark kind='together' size={140} /></Box>}
                         {joined.length > 0 && (
                             <Box>
                                 <Typography variant='h3' sx={{ fontSize: '1rem', color: 'text.secondary' }}>{globalize.translate('WatchTogetherYourGroups')}</Typography>

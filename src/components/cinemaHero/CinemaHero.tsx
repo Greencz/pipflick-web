@@ -5,6 +5,7 @@ import React, { type FC, useCallback, useEffect, useMemo, useRef, useState } fro
 import { Link } from 'react-router-dom';
 
 import { watchTogether } from 'apps/modern/features/watchTogether/watchTogether';
+import BrandMark from 'branding/BrandMark';
 import { playbackManager } from 'components/playback/playbackmanager';
 import { useApi } from 'hooks/useApi';
 import globalize from 'lib/globalize';
@@ -129,7 +130,7 @@ const CinemaHero: FC = () => {
                         {globalize.translate(getPosition(item) > 0 ? 'ButtonResume' : 'Play')}
                     </button>
                     <button type='button' className='cinemaButton' onClick={onWatchTogether}>
-                        <span className='material-icons groups' aria-hidden='true' />
+                        <BrandMark kind='together' size='2rem' />
                         {globalize.translate('WatchTogether')}
                     </button>
                     <Link className='cinemaButton' to={`/details?id=${item.Id}&serverId=${item.ServerId}`}>

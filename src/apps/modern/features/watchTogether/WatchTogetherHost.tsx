@@ -5,13 +5,13 @@ import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import React, { type FC, useCallback, useEffect, useRef, useState } from 'react';
 
+import BrandMark from 'branding/BrandMark';
 import { playbackManager } from 'components/playback/playbackmanager';
 import toast from 'components/toast/toast';
 import { useApi } from 'hooks/useApi';
 import globalize from 'lib/globalize';
 
 import { leaveGroup, refreshGroups, useWatchGroups } from './api';
-import PersonDot from './PersonDot';
 import type { WatchGroup } from './types';
 import { useWatchTogether } from './useWatchTogether';
 import { findNewlyLive, getGroupName, getWatchingNames, listNames } from './utils';
@@ -39,14 +39,11 @@ const Banner: FC<{ group: WatchGroup, onDismiss: (group: WatchGroup) => void }> 
     const { user } = useApi();
     const onJoin = useCallback(() => connect(group.Id), [ group.Id ]);
     const onDismissClick = useCallback(() => onDismiss(group), [ group, onDismiss ]);
-    const people = group.IsJoined ?
-        group.Members.filter(member => member.IsConnected && member.UserId !== user?.Id) :
-        group.Members.filter(member => member.Name === group.InvitedBy);
 
     return (
         <Paper elevation={8} role='alert' sx={{ p: 2, borderRadius: 3, pointerEvents: 'auto' }}>
             <Stack direction='row' spacing={1.5} sx={{ alignItems: 'center', mb: 1.5 }}>
-                {people.slice(0, 3).map(member => <PersonDot key={member.UserId} name={member.Name} color={member.Color} size={40} />)}
+                <BrandMark kind='together' size={64} />
                 <Typography sx={{ fontWeight: 600 }}>{getMessage(group, user?.Id)}</Typography>
             </Stack>
             <Stack direction='row' spacing={1}>
@@ -70,6 +67,7 @@ const JoinScreen: FC<{ group: WatchGroup }> = ({ group }) => {
             sx={{ position: 'fixed', inset: 0, zIndex: 1250, display: 'grid', placeItems: 'center', p: 3, bgcolor: 'rgba(7, 8, 11, 0.92)', color: '#fff', textAlign: 'center' }}
         >
             <Stack spacing={3} sx={{ alignItems: 'center', maxWidth: 440 }}>
+                <BrandMark kind='together' size={150} />
                 <Typography variant='h1' sx={{ fontSize: '1.8rem', fontWeight: 800, overflowWrap: 'anywhere' }}>
                     {group.ItemName ?? globalize.translate('WatchTogether')}
                 </Typography>
