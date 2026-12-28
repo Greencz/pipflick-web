@@ -114,6 +114,8 @@ const WatchTogetherHost: FC = () => {
             else if (update?.Message) receiveMessage(update.GroupId, update.Message);
             else void refreshGroups();
         });
+        // The browser keeps the list over a refresh, and a group in it may be gone by now
+        void refreshGroups();
         const stop = watchTogether.start(api, apiClient);
         return () => {
             unsubscribe();
