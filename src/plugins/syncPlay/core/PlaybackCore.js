@@ -5,8 +5,16 @@
 
 import Events from '../../../utils/events.ts';
 import { toBoolean, toFloat } from '../../../utils/string.ts';
+import { getBufferedSeconds, getCatchUpRate } from './catchUp.ts';
 import * as Helper from './Helper';
 import { getSetting } from './Settings';
+
+/** A device this far away, in milliseconds, is not worth catching up slowly when the group waits for everyone. */
+const JUMP_DISTANCE = 10000;
+/** After a jump the player needs time to load. */
+const JUMP_PAUSE = 30000;
+/** Differences below this, in milliseconds, are made up by playing faster and not by a jump, which stops the film. */
+const LATE_START_DISTANCE = 3000;
 
 /**
  * Class that manages the playback of SyncPlay.
@@ -26,6 +34,14 @@ class PlaybackCore {
         this.lastCommand = null; // Last scheduled playback command, might not be the latest one.
         this.scheduledCommandTimeout = null;
         this.syncTimeout = null;
+
+        // What the group does when somebody falls behind.
+        this.behindMode = 'PauseEveryone';
+        // The item this player already played together with the group.
+        this.followedItemId = null;
+        // Where to pause, while this player still plays towards it.
+        this.pauseAtTicks = null;
+        this.lastJump = 0;
 
         this.loadPreferences();
     }
@@ -104,7 +120,11 @@ class PlaybackCore {
      * @param {Object} timeUpdateData The time update data.
      */
     onTimeUpdate(event, timeUpdateData) {
-        this.syncPlaybackTime(timeUpdateData);
+        if (this.pauseAtTicks === null) {
+            this.syncPlaybackTime(timeUpdateData);
+        } else {
+            this.playUntilPause(timeUpdateData.currentPosition);
+        }
         Events.trigger(this.manager, 'timeupdate', [event, timeUpdateData]);
     }
 
@@ -274,6 +294,9 @@ class PlaybackCore {
      */
     async scheduleUnpause(playAtTime, positionTicks) {
         this.clearScheduledCommand();
+        const itemId = this.manager.getQueueCore().getCurrentPlaylistItemId();
+        const hasFollowed = this.followedItemId === itemId;
+        this.followedItemId = itemId;
         const enableSyncTimeout = this.maxDelaySpeedToSync / 2.0;
         const currentTime = new Date();
         const playAtTimeLocal = this.timeSyncCore.remoteDateToLocal(playAtTime);
@@ -287,7 +310,8 @@ class PlaybackCore {
             const playTimeout = playAtTimeLocal - currentTime;
 
             // Seek only if delay is noticeable.
-            if ((currentPositionTicks - positionTicks) > this.minDelaySkipToSync * Helper.TicksPerMillisecond) {
+            const isOwnPace = hasFollowed && this.behindMode === 'ShowOnly';
+            if (!isOwnPace && (currentPositionTicks - positionTicks) > this.minDelaySkipToSync * Helper.TicksPerMillisecond) {
                 this.localSeek(positionTicks);
             }
 
@@ -304,9 +328,11 @@ class PlaybackCore {
         } else {
             // Group playback already started.
             const serverPositionTicks = this.estimateCurrentTicks(positionTicks, playAtTime);
-            Helper.waitForEventOnce(this.manager, 'unpause').then(() => {
-                this.localSeek(serverPositionTicks);
-            });
+            if (!hasFollowed || !this.canStayBehind(serverPositionTicks - currentPositionTicks)) {
+                Helper.waitForEventOnce(this.manager, 'unpause').then(() => {
+                    this.localSeek(serverPositionTicks);
+                });
+            }
             this.localUnpause();
             setTimeout(() => {
                 Events.trigger(this.manager, 'notify-osd', ['unpause']);
@@ -330,7 +356,25 @@ class PlaybackCore {
         const currentTime = new Date();
         const pauseAtTimeLocal = this.timeSyncCore.remoteDateToLocal(pauseAtTime);
 
-        const callback = () => {
+        const callback = async () => {
+            if (this.behindMode === 'ShowOnly') {
+                this.localPause();
+                return;
+            }
+
+            const playerWrapper = this.manager.getPlayerWrapper();
+            const currentPosition = playerWrapper.currentTimeAsync ?
+                await playerWrapper.currentTimeAsync() :
+                playerWrapper.currentTime();
+            if (this.behindMode === 'CatchUp'
+                && playerWrapper.isPlaying()
+                && positionTicks / Helper.TicksPerMillisecond - currentPosition > 1000
+            ) {
+                // A pause is the best moment to catch up without missing anything
+                this.pauseAtTicks = positionTicks;
+                return;
+            }
+
             Helper.waitForEventOnce(this.manager, 'pause', Helper.WaitForPlayerEventTimeout).then(() => {
                 this.localSeek(positionTicks);
             }).catch(() => {
@@ -417,6 +461,7 @@ class PlaybackCore {
         clearTimeout(this.syncTimeout);
 
         this.syncEnabled = false;
+        this.pauseAtTicks = null;
         const playerWrapper = this.manager.getPlayerWrapper();
         if (playerWrapper.hasPlaybackRate()) {
             playerWrapper.setPlaybackRate(1.0);
@@ -482,6 +527,93 @@ class PlaybackCore {
     }
 
     /**
+     * Whether to play on from here instead of jumping to the group.
+     * @param {number} behindTicks How far behind this player is.
+     * @returns {boolean} _true_ if nothing should be skipped.
+     */
+    canStayBehind(behindTicks) {
+        if (this.behindMode === 'ShowOnly') return true;
+        const behindMillis = behindTicks / Helper.TicksPerMillisecond;
+        if (this.behindMode === 'CatchUp') return behindMillis > -LATE_START_DISTANCE;
+        return Math.abs(behindMillis) < LATE_START_DISTANCE;
+    }
+
+    /**
+     * Plays a little faster or slower until this player is with the group again.
+     * @param {number} behindMillis How far behind this player is, in milliseconds.
+     */
+    keepUp(behindMillis) {
+        const playerWrapper = this.manager.getPlayerWrapper();
+        if (this.behindMode === 'ShowOnly') {
+            this.setRate(playerWrapper, 1);
+            return;
+        }
+
+        const isTooFar = behindMillis < -JUMP_DISTANCE || (this.behindMode === 'PauseEveryone' && behindMillis > JUMP_DISTANCE);
+        if (isTooFar && Date.now() - this.lastJump > JUMP_PAUSE) {
+            this.jumpToGroup();
+            return;
+        }
+
+        const video = document.querySelector('.htmlvideoplayer');
+        this.setRate(playerWrapper, getCatchUpRate(behindMillis, playerWrapper.getPlaybackRate(), getBufferedSeconds(video)));
+    }
+
+    /**
+     * Keeps playing after the group paused, until this player is there too.
+     * @param {number} currentPosition The position of this player, in milliseconds.
+     */
+    playUntilPause(currentPosition) {
+        const positionTicks = this.pauseAtTicks;
+        const behindMillis = positionTicks / Helper.TicksPerMillisecond - currentPosition;
+        if (behindMillis > 0) {
+            const video = document.querySelector('.htmlvideoplayer');
+            const playerWrapper = this.manager.getPlayerWrapper();
+            this.setRate(playerWrapper, getCatchUpRate(behindMillis, playerWrapper.getPlaybackRate(), getBufferedSeconds(video)));
+            return;
+        }
+
+        this.pauseAtTicks = null;
+        this.setRate(this.manager.getPlayerWrapper(), 1);
+        this.localPause();
+        this.localSeek(positionTicks);
+    }
+
+    /**
+     * Skips to where the group is.
+     */
+    jumpToGroup() {
+        const position = this.getGroupPosition();
+        if (position === null) return;
+        this.lastJump = Date.now();
+        this.setRate(this.manager.getPlayerWrapper(), 1);
+        this.localSeek(Math.round(position * Helper.TicksPerMillisecond));
+    }
+
+    /**
+     * Gets where the group is supposed to be right now.
+     * @returns {number|null} The position in milliseconds, or null when nothing is playing.
+     */
+    getGroupPosition() {
+        const { lastCommand } = this;
+        if (!lastCommand || lastCommand.PlaylistItemId !== this.manager.getQueueCore().getCurrentPlaylistItemId()) return null;
+        const start = lastCommand.PositionTicks / Helper.TicksPerMillisecond;
+        if (lastCommand.Command !== 'Unpause') return start;
+        return Math.max(this.estimateCurrentTicks(lastCommand.PositionTicks, lastCommand.When) / Helper.TicksPerMillisecond, start);
+    }
+
+    /**
+     * Sets the playback rate, only when it is a new one. Some players hiccup every time.
+     * @param {Object} playerWrapper The player.
+     * @param {number} rate The rate.
+     */
+    setRate(playerWrapper, rate) {
+        if (playerWrapper.hasPlaybackRate() && playerWrapper.getPlaybackRate() !== rate) {
+            playerWrapper.setPlaybackRate(rate);
+        }
+    }
+
+    /**
      * Estimates current value for ticks given a past state.
      * @param {number} ticks The value of the ticks.
      * @param {Date} when The point in time for the value of the ticks.
@@ -542,6 +674,11 @@ class PlaybackCore {
         // Notify update for playback sync.
         this.playbackDiffMillis = diffMillis;
         Events.trigger(this.manager, 'playback-diff', [this.playbackDiffMillis]);
+
+        if (!this.enableSyncCorrection) {
+            if (this.syncEnabled) this.keepUp(diffMillis);
+            return;
+        }
 
         // Avoid overloading the browser.
         const elapsed = currentTime - this.lastSyncTime;

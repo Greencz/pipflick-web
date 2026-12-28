@@ -7,12 +7,15 @@ import React, { type FC, useCallback, useEffect, useRef, useState } from 'react'
 
 import BrandMark from 'branding/BrandMark';
 import { playbackManager } from 'components/playback/playbackmanager';
+import { pluginManager } from 'components/pluginManager';
 import toast from 'components/toast/toast';
+import { PluginType } from 'constants/pluginType';
 import { useApi } from 'hooks/useApi';
 import globalize from 'lib/globalize';
 
-import { leaveGroup, refreshGroups, useWatchGroups } from './api';
-import type { WatchGroup } from './types';
+import { leaveGroup, refreshGroups, reportStatus, useWatchGroups } from './api';
+import { presence } from './presence';
+import type { WatchGroup, WatchStatus } from './types';
 import { useWatchTogether } from './useWatchTogether';
 import { findNewlyLive, getGroupName, getWatchingNames, listNames } from './utils';
 import { watchTogether } from './watchTogether';
@@ -90,8 +93,10 @@ const WatchTogetherHost: FC = () => {
 
     useEffect(() => {
         if (!api || !apiClient || !user) return;
-        const unsubscribe = apiClient.subscribe([ 'WatchTogether' ], () => {
-            void refreshGroups();
+        const unsubscribe = apiClient.subscribe([ 'WatchTogether' ], ({ Data }) => {
+            const status = (Data as { Status?: WatchStatus | null } | undefined)?.Status;
+            if (status) presence.receive(status);
+            else void refreshGroups();
         });
         const stop = watchTogether.start(api, apiClient);
         return () => {
@@ -99,6 +104,23 @@ const WatchTogetherHost: FC = () => {
             stop();
         };
     }, [ api, apiClient, user ]);
+
+    const behindMode = groups?.find(group => group.Id === connectedId)?.BehindMode;
+    useEffect(() => {
+        const manager = pluginManager.firstOfType(PluginType.SyncPlay)?.instance?.Manager;
+        if (manager && behindMode) manager.getPlaybackCore().behindMode = behindMode;
+    }, [ behindMode ]);
+
+    useEffect(() => {
+        const manager = pluginManager.firstOfType(PluginType.SyncPlay)?.instance?.Manager;
+        if (!api || !connectedId || !manager) return;
+        presence.start(manager, report => {
+            reportStatus(api, report).catch(err => {
+                console.debug('[WatchTogether] could not tell the others where this is', err);
+            });
+        });
+        return () => presence.stop();
+    }, [ api, connectedId ]);
 
     useEffect(() => {
         if (!groups) return;

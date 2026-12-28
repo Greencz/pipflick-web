@@ -164,7 +164,7 @@ EmbyScrollButtonsPrototype.attachedCallback = function () {
     });
 
     requestAnimationFrame(() => {
-        this.scrollHandler();
+        this.scrollHandler?.();
     });
 };
 

@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useApi } from 'hooks/useApi';
 import { queryClient } from 'utils/query/queryClient';
 
+import type { StatusReport } from './presence';
 import type { BehindMode, WatchGroup, WatchPerson } from './types';
 
 const GROUPS_KEY = [ 'WatchTogether', 'Groups' ];
@@ -35,6 +36,8 @@ export const connectToGroup = (api: Api, groupId: string, resume: boolean) => (
 );
 
 export const leaveGroup = (api: Api, groupId: string) => request<void>(api, 'POST', `Groups/${groupId}/Leave`);
+
+export const reportStatus = (api: Api, report: StatusReport) => request<void>(api, 'POST', 'Status', report);
 
 /** The groups and invitations of this user. The server says when to look again. */
 export const useWatchGroups = () => {

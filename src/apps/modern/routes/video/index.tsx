@@ -4,6 +4,7 @@ import React, { useRef, type FC, useEffect, useState } from 'react';
 
 import BrandMark from 'branding/BrandMark';
 import RemotePlayButton from 'apps/modern/components/AppToolbar/RemotePlayButton';
+import PresenceBar from 'apps/modern/features/watchTogether/PresenceBar';
 import WatchTogetherButton from 'apps/modern/features/watchTogether/WatchTogetherButton';
 import AppToolbar from 'components/toolbar/AppToolbar';
 import ViewManagerPage from 'components/viewManager/ViewManagerPage';
@@ -78,6 +79,8 @@ const VideoPage: FC = () => {
                     </AppToolbar>
                 </Box>
             </Fade>
+
+            <PresenceBar />
 
             <ViewManagerPage
                 controller='playback/video/index'

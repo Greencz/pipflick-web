@@ -1,4 +1,6 @@
-export type BehindMode = 'PauseEveryone' | 'CatchUp' | 'ShowOnly';
+import type { BehindMode } from 'plugins/syncPlay/core/catchUp';
+
+export type { BehindMode };
 
 export interface WatchGroupMember {
     UserId: string
@@ -35,4 +37,34 @@ export interface WatchItem {
     name: string
     serverId: string
     startPositionTicks: number
+}
+
+export type DelayReason = 'None' | 'Connection' | 'Server' | 'Device';
+
+/** Where one device of a group is in the film, as told by the server. */
+export interface WatchStatus {
+    Key: string
+    UserId: string
+    DeviceName?: string | null
+    PositionTicks: number
+    When: string
+    IsPlaying: boolean
+    IsStalled: boolean
+    Reason: DelayReason
+}
+
+/** A device in the film, ready to show. */
+export interface Presence {
+    key: string
+    userId: string
+    deviceName?: string | null
+    isMe: boolean
+    /** Negative when ahead. */
+    behindSeconds: number
+    /** Share of the film, from 0 to 1. */
+    progress: number
+    isStalled: boolean
+    /** Nothing was heard from it for a while. */
+    isSilent: boolean
+    reason: DelayReason
 }

@@ -35,3 +35,8 @@ export const findNewlyLive = (before: WatchGroup[] | undefined, now: WatchGroup[
         return !old || !old.IsLive || old.ItemId !== group.ItemId || !getWatchingNames(old, userId).length;
     });
 };
+
+/** How many seconds the close-up of the time bar covers, so that everybody fits on it. */
+export const getScaleSeconds = (behindSeconds: number) => (
+    [ 10, 30, 60, 300, 1800 ].find(scale => behindSeconds <= scale) ?? Math.ceil(behindSeconds)
+);

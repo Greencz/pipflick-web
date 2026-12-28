@@ -414,6 +414,8 @@ class Manager {
         this.lastPlaybackCommand = null;
         this.queuedCommand = null;
         this.playbackCore.syncEnabled = false;
+        this.playbackCore.followedItemId = null;
+        this.playbackCore.pauseAtTicks = null;
         Events.trigger(this, 'enabled', [false]);
         this.playerWrapper.unbindFromPlayer();
 
