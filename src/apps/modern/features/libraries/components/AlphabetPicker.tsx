@@ -4,6 +4,10 @@ import Box from '@mui/material/Box';
 import Paper from '@mui/material/Paper';
 import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
+import useMediaQuery from '@mui/material/useMediaQuery';
+import type { Theme } from '@mui/material/styles';
+
+import LetterButton from './LetterButton';
 
 import 'components/alphaPicker/style.scss';
 
@@ -28,23 +32,20 @@ const AlphabetPicker: React.FC<AlphabetPickerProps> = ({
         [onChange]
     );
 
+    const isSmallScreen = useMediaQuery((t: Theme) => t.breakpoints.down('sm'));
+    if (isSmallScreen) return <LetterButton letters={LETTER_VALUES} value={value} onChange={onChange} />;
+
     return (
         <Box
             className='alphaPicker-fixed-right'
             // eslint-disable-next-line react/jsx-no-bind
             sx={theme => ({
                 position: 'fixed',
-                top: {
-                    xs: '144px', // Extra small screens the AppBar wraps to 3 rows (128px) and we align top with 16px of spacing
-                    sm: '96px' // Small screens the AppBar is 2 rows (96px) and we align center (no extra spacing)
-                },
+                top: '96px', // The AppBar is 2 rows (96px) and we align center (no extra spacing)
                 bottom: 0,
                 fontSize: '80%',
                 display: 'flex',
-                alignItems: {
-                    xs: 'flex-start',
-                    sm: 'center'
-                },
+                alignItems: 'center',
                 // This should render under the main AppBar if overlapping
                 zIndex: theme.zIndex.appBar - 1
             })}
@@ -70,14 +71,8 @@ const AlphabetPicker: React.FC<AlphabetPickerProps> = ({
                             value={l}
                             sx={{
                                 borderWidth: 0,
-                                paddingTop: {
-                                    xs: 0,
-                                    md: 0.25
-                                },
-                                paddingBottom: {
-                                    xs: 0,
-                                    md: 0.25
-                                },
+                                paddingTop: { sm: 0, md: 0.25 },
+                                paddingBottom: { sm: 0, md: 0.25 },
                                 paddingLeft: 0.5,
                                 paddingRight: 0.5
                             }}

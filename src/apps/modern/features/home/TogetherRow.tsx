@@ -61,14 +61,16 @@ const GroupCard: FC<{ group: WatchGroup, item?: BaseItemDto }> = ({ group, item 
 
 const ListCard: FC<{ list: SavedList }> = ({ list }) => {
     const { api, user } = useApi();
-    const ids = useMemo(() => list.ItemIds.slice(0, POSTERS), [ list.ItemIds ]);
-    const { data: items } = useItems(ids);
+    // All of them, because films that were deleted are still in the list
+    const { data: items } = useItems(list.ItemIds);
+
+    if (items && !items.length) return null;
 
     return (
         <li className='togetherCard'>
             <span className='togetherCard-people'><BrandMark kind='together' size={56} /></span>
             <span className='togetherCard-posters'>
-                {api && items?.map(item => item.ImageTags?.Primary && (
+                {api && items?.slice(0, POSTERS).map(item => item.ImageTags?.Primary && (
                     <img
                         key={item.Id}
                         src={getImageApi(api).getItemImageUrlById(item.Id!, 'Primary', { fillWidth: 160, quality: 90, tag: item.ImageTags.Primary })}
@@ -80,7 +82,7 @@ const ListCard: FC<{ list: SavedList }> = ({ list }) => {
             <div className='togetherCard-body'>
                 <div>
                     <h3 className='togetherCard-name'>{getListName(list, user?.Id)}</h3>
-                    <p className='togetherCard-about'>{globalize.translate('HomeTogetherList', list.ItemIds.length)}</p>
+                    <p className='togetherCard-about'>{items && globalize.translate('HomeTogetherList', items.length)}</p>
                 </div>
                 <Link className='togetherCard-action' to={`/lists?id=${list.Id}`}>{globalize.translate('HomeTogetherPick')}</Link>
             </div>

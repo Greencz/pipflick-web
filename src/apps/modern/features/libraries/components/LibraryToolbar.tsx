@@ -97,7 +97,7 @@ const LibraryToolbar: FC = () => {
     return (
         <Toolbar
             variant='dense'
-            className='padded-left padded-right'
+            className='padded-left padded-right libraryToolbar'
             sx={{
                 display: 'flex',
                 flexWrap: 'wrap',

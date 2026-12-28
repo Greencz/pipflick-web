@@ -41,8 +41,8 @@ const ItemsView: FC = () => {
     const { isAlphabetPickerEnabled, noItemsMessage } = content ?? {};
     // Check if the alphabet picker will fit in the current viewport
     const isAlphabetPickerSupported = useMediaQuery(t => [
-        // Extra small screens have no padding around letters but larger AppBar
-        `${t.breakpoints.down('sm')} and (min-height: 575px)`,
+        // Extra small screens have one button for all letters
+        t.breakpoints.down('sm'),
         // Small screens have padding around letters but smaller AppBar
         // NOTE: Helper methods down/up add "@media" to the query string so use the value directly
         `(min-width: ${t.breakpoints.values.sm}px) and (min-height: 610px)`

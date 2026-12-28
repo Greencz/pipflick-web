@@ -198,6 +198,20 @@ h3,
     }
 }
 
+/* Large enough for a finger, the pictures inside stay as they are */
+@media (max-width: 599px) {
+    /* Twice, a group of buttons sets its own width */
+    .libraryToolbar .MuiButton-root.MuiButton-root {
+        min-width: 44px;
+        min-height: 44px;
+    }
+}
+
+.layout-mobile .cardOverlayButton-br .cardOverlayButton {
+    min-width: 44px;
+    min-height: 44px;
+}
+
 /* Whoever uses the keyboard has to see where it is. A television makes the button bigger instead */
 .layout-desktop,
 .layout-mobile {

@@ -49,7 +49,8 @@ const GroupDetails: FC<GroupDetailsProps> = ({ group, item, isNew, isConnected, 
     const [ isInviting, setIsInviting ] = useState(false);
     const [ selected, setSelected ] = useState<string[]>([]);
     const [ isLeaving, setIsLeaving ] = useState(false);
-    const { data: people = [] } = useWatchPeople(isInviting);
+    const { data: people } = useWatchPeople(isInviting);
+    const others = people?.filter(person => group.Members.every(member => member.UserId !== person.Id));
 
     const run = useCallback((action: Promise<unknown>) => (
         action.then(() => refreshGroups()).catch(err => {
@@ -116,16 +117,16 @@ const GroupDetails: FC<GroupDetailsProps> = ({ group, item, isNew, isConnected, 
 
             <GroupName group={group} onSave={onNameSave} />
 
-            {isInviting && (
-                <PeoplePicker
-                    people={people.filter(person => group.Members.every(member => member.UserId !== person.Id))}
-                    selected={selected}
-                    onChange={setSelected}
-                />
+            {isInviting && people?.length && !others?.length ? (
+                <Typography role='status' sx={{ color: 'text.secondary', textAlign: 'center' }}>{globalize.translate('WatchTogetherAllIn')}</Typography>
+            ) : (
+                <>
+                    {isInviting && others && <PeoplePicker people={others} selected={selected} onChange={setSelected} />}
+                    <Button variant='outlined' size='large' onClick={onInviteClick} disabled={isInviting && !selected.length} sx={{ minHeight: 48 }}>
+                        {globalize.translate(isInviting ? 'WatchTogetherSendInvite' : 'WatchTogetherInvite')}
+                    </Button>
+                </>
             )}
-            <Button variant='outlined' size='large' onClick={onInviteClick} disabled={isInviting && !selected.length} sx={{ minHeight: 48 }}>
-                {globalize.translate(isInviting ? 'WatchTogetherSendInvite' : 'WatchTogetherInvite')}
-            </Button>
 
             <FormControl>
                 <FormLabel id='watch-together-behind'>{globalize.translate('WatchTogetherBehind')}</FormLabel>

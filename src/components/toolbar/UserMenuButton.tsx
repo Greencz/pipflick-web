@@ -38,7 +38,7 @@ const UserMenuButton = () => {
                     aria-haspopup='true'
                     onClick={onUserButtonClick}
                     color='inherit'
-                    sx={{ padding: 0 }}
+                    sx={{ padding: 0, minWidth: 44, minHeight: 44 }}
                 >
                     <Badge badgeContent={news} color='primary' overlap='circular'>
                         <UserAvatar user={user} />

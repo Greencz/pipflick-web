@@ -77,3 +77,8 @@ html {
 .defaultCardBackground5 {
     background-color: #481e54;
 }
+
+/* The form scrolls below it, so nothing may show through */
+.formDialogFooter:not(.formDialogFooter-clear) {
+    background-color: var(--jf-palette-background-paper);
+}
