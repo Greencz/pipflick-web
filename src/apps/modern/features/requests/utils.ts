@@ -3,7 +3,6 @@ import { isAxiosError } from 'axios';
 import globalize from 'lib/globalize';
 import { toLocaleDateString } from 'scripts/datetime';
 
-import type { SocialUpdate } from '../social/types';
 import { formatMinutes } from '../statistics/utils';
 
 import type { AskOutcome, FoundMedia, Genre, MediaRequest, MediaTitle, RequestProblem, RequestState } from './types';
@@ -136,22 +135,6 @@ export const groupRequests = (requests: MediaRequest[]) => {
 
 /** What to say after asking. */
 export const getOutcomeText = (outcome: AskOutcome) => globalize.translate(`RequestOutcome${outcome}`);
-
-/** What to tell somebody the moment it happens. */
-export const getNoticeText = ({ AskedBy, Title, News, Reason, Problem, EpisodesHere, EpisodesWanted }: SocialUpdate) => {
-    if (!Title) return null;
-    switch (News) {
-        case 'Asked': return globalize.translate('RequestAskedToast', AskedBy, Title);
-        case 'Started': return globalize.translate('RequestStartedToast', AskedBy, Title);
-        case 'DiskFull': return globalize.translate('RequestDiskFullToast', AskedBy, Title);
-        case 'Approved': return globalize.translate('RequestApprovedToast', Title);
-        case 'Declined': return Reason ? globalize.translate('RequestDeclinedReasonToast', Title, Reason) : globalize.translate('RequestDeclinedToast', Title);
-        case 'PartlyHere': return globalize.translate('RequestPartlyHereToast', Title, EpisodesHere, EpisodesWanted);
-        case 'Here': return globalize.translate('RequestArrivedToast', Title);
-        case 'Stuck': return `${Title}: ${getProblemText(Problem ?? 'None')}`;
-        default: return null;
-    }
-};
 
 /** What Radarr or Sonarr had to say is only sent to administrators. */
 export const getErrorText = (err: unknown) => {

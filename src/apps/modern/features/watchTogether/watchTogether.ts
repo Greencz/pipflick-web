@@ -31,6 +31,8 @@ interface State {
     isPanelOpen: boolean
     /** What to watch, when the panel was opened from its page. */
     item?: WatchItem
+    /** The group the panel starts with. */
+    panelGroupId?: string
 }
 
 const sleep = (ms: number) => new Promise(resolve => {
@@ -143,12 +145,12 @@ class WatchTogether {
     }
 
     /** Without a film, it is about the one that plays here alone. */
-    openPanel(item?: WatchItem) {
-        this.setState({ isPanelOpen: true, item: item ?? (this.state.connectedId ? undefined : getPlayingItem()) });
+    openPanel(item?: WatchItem, groupId?: string) {
+        this.setState({ isPanelOpen: true, panelGroupId: groupId, item: item ?? (this.state.connectedId ? undefined : getPlayingItem()) });
     }
 
     closePanel = () => {
-        this.setState({ isPanelOpen: false, item: undefined });
+        this.setState({ isPanelOpen: false, item: undefined, panelGroupId: undefined });
     };
 
     /** Opens a group by itself. Asks for a click when the browser would keep the film silent. */

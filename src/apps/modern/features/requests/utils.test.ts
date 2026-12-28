@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import type { FoundMedia, MediaRequest } from './types';
-import { canRetry, countNews, describeWish, formatNumbers, formatSpace, getErrorText, getFoundText, getGenreName, getNoticeText, getProgressText, getSeasonsText, getStateText, groupRequests, isMeToo } from './utils';
+import { canRetry, countNews, describeWish, formatNumbers, formatSpace, getErrorText, getFoundText, getGenreName, getProgressText, getSeasonsText, getStateText, groupRequests, isMeToo } from './utils';
 
 vi.mock('lib/globalize', () => ({ default: { translate: (key: string, ...params: unknown[]) => [ key, ...params ].join('|'), getCurrentLocale: () => 'en-us' } }));
 vi.mock('scripts/datetime', () => ({ toLocaleDateString: (date: Date) => date.toISOString().slice(0, 10) }));
@@ -21,15 +21,6 @@ describe('requests', () => {
         expect(getStateText('OnItsWay', 0)).toBe('RequestDownloading|0');
         expect(getStateText('OnItsWay', null)).toBe('RequestLooking');
         expect(getStateText('None')).toBe('');
-    });
-
-    it('only speaks up when there is something to say', () => {
-        expect(getNoticeText({ Part: 'Requests' })).toBeNull();
-        expect(getNoticeText({ Part: 'Requests', AskedBy: 'anna', Title: 'Metropolis', News: 'Asked' })).toBe('RequestAskedToast|anna|Metropolis');
-        expect(getNoticeText({ Part: 'Requests', Title: 'Metropolis', News: 'Here' })).toBe('RequestArrivedToast|Metropolis');
-        expect(getNoticeText({ Part: 'Requests', Title: 'Metropolis', News: 'Declined', Reason: 'Too big' })).toBe('RequestDeclinedReasonToast|Metropolis|Too big');
-        expect(getNoticeText({ Part: 'Requests', Title: 'Metropolis', News: 'Stuck', Problem: 'NothingFound' })).toBe('Metropolis: RequestProblemNothingFound');
-        expect(getNoticeText({ Part: 'Requests', Title: 'Severance', News: 'PartlyHere', EpisodesHere: 6, EpisodesWanted: 10 })).toBe('RequestPartlyHereToast|Severance|6|10');
     });
 
     it('says what happens in plain words', () => {

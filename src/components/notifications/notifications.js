@@ -1,43 +1,9 @@
-import { playbackManager } from '../playback/playbackmanager';
 import Events from '../../utils/events.ts';
 import globalize from '../../lib/globalize';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
-import { getItems } from '../../utils/jellyfin-apiclient/getItems.ts';
 import { OutboundWebSocketMessageType } from '@jellyfin/sdk/lib/websocket';
 
 import NotificationIcon from './notificationicon.png';
-
-function onOneDocumentClick() {
-    document.removeEventListener('click', onOneDocumentClick);
-    document.removeEventListener('keydown', onOneDocumentClick);
-
-    // don't request notification permissions if they're already granted or denied
-    if (window.Notification && window.Notification.permission === 'default') {
-        Notification.requestPermission();
-    }
-}
-
-function registerOneDocumentClickHandler() {
-    Events.off(ServerConnections, 'localusersignedin', registerOneDocumentClickHandler);
-
-    document.addEventListener('click', onOneDocumentClick);
-    document.addEventListener('keydown', onOneDocumentClick);
-}
-
-function initPermissionRequest() {
-    const apiClient = ServerConnections.currentApiClient();
-    if (apiClient) {
-        apiClient.getCurrentUser()
-            .then(() => registerOneDocumentClickHandler())
-            .catch(() => {
-                Events.on(ServerConnections, 'localusersignedin', registerOneDocumentClickHandler);
-            });
-    } else {
-        registerOneDocumentClickHandler();
-    }
-}
-
-initPermissionRequest();
 
 let serviceWorkerRegistration;
 
@@ -89,6 +55,9 @@ function showNonPersistentNotification(title, options, timeoutMs) {
 }
 
 function showNotification(options, timeoutMs, apiClient) {
+    // Nobody is asked for it here. There is a button for that on the page about notifications.
+    if (window.Notification?.permission !== 'granted') return;
+
     const title = options.title;
 
     options.data = options.data || {};
@@ -104,70 +73,6 @@ function showNotification(options, timeoutMs, apiClient) {
     }
 
     showNonPersistentNotification(title, options, timeoutMs);
-}
-
-function showNewItemNotification(item, apiClient) {
-    if (playbackManager.isPlayingLocally(['Video'])) {
-        return;
-    }
-
-    let body = item.Name;
-
-    if (item.SeriesName) {
-        body = item.SeriesName + ' - ' + body;
-    }
-
-    const notification = {
-        title: 'New ' + item.Type,
-        body: body,
-        vibrate: true,
-        tag: 'newItem' + item.Id,
-        data: {}
-    };
-
-    const imageTags = item.ImageTags || {};
-
-    if (imageTags.Primary) {
-        notification.icon = apiClient.getScaledImageUrl(item.Id, {
-            width: 80,
-            tag: imageTags.Primary,
-            type: 'Primary'
-        });
-    }
-
-    showNotification(notification, 15000, apiClient);
-}
-
-function onLibraryChanged(data, apiClient) {
-    const newItems = data.ItemsAdded;
-
-    if (!newItems.length) {
-        return;
-    }
-
-    // Don't put a massive number of Id's onto the query string
-    if (newItems.length > 12) {
-        newItems.length = 12;
-    }
-
-    getItems(apiClient, apiClient.getCurrentUserId(), {
-
-        Recursive: true,
-        Limit: 3,
-        Filters: 'IsNotFolder',
-        SortBy: 'DateCreated',
-        SortOrder: 'Descending',
-        Ids: newItems.join(','),
-        MediaTypes: 'Audio,Video',
-        EnableTotalRecordCount: false
-
-    }).then(function (result) {
-        const items = result.Items;
-
-        for (const item of items) {
-            showNewItemNotification(item, apiClient);
-        }
-    });
 }
 
 function showPackageInstallNotification(apiClient, installation, status) {
@@ -220,9 +125,6 @@ const subscriptions = [];
 
 function subscribeToApiClient(apiClient) {
     const clientSubscriptions = [
-        apiClient.subscribe?.([OutboundWebSocketMessageType.LibraryChanged], ({ Data }) => {
-            onLibraryChanged(Data, apiClient);
-        }),
         apiClient.subscribe?.([OutboundWebSocketMessageType.PackageInstallationCompleted], ({ Data }) => {
             showPackageInstallNotification(apiClient, Data, 'completed');
         }),

@@ -6,6 +6,7 @@ import Toolbar from '@mui/material/Toolbar';
 import Tooltip from '@mui/material/Tooltip';
 import React, { type FC, type PropsWithChildren, ReactNode } from 'react';
 
+import NoticeButton from 'apps/modern/features/notifications/NoticeButton';
 import { appRouter } from 'components/router/appRouter';
 import { useApi } from 'hooks/useApi';
 import globalize from 'lib/globalize';
@@ -86,7 +87,8 @@ const AppToolbar: FC<PropsWithChildren<AppToolbarProps>> = ({
             </Box>
 
             {isUserLoggedIn && isUserMenuAvailable && (
-                <Box sx={{ flexGrow: 0 }}>
+                <Box sx={{ display: 'flex', flexGrow: 0 }}>
+                    <NoticeButton />
                     <UserMenuButton />
                 </Box>
             )}

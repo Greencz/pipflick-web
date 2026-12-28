@@ -71,10 +71,7 @@ const config = {
             template: 'index.html',
             // Append file hashes to bundle urls for cache busting
             hash: true,
-            chunks: [
-                'main.jellyfin',
-                'serviceworker'
-            ]
+            chunks: [ 'main.jellyfin' ]
         }),
         new CopyPlugin({
             patterns: [
@@ -140,7 +137,7 @@ const config = {
         removeAvailableModules: false,
         removeEmptyChunks: false,
         splitChunks: {
-            chunks: 'all',
+            chunks: chunk => chunk.name !== 'serviceworker',
             maxInitialRequests: Infinity,
             cacheGroups: {
                 node_modules: {

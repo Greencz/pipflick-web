@@ -75,12 +75,14 @@ export const useWatchMessages = (groupId?: string) => {
     });
 };
 
+export const fetchGroups = (api: Api) => request<WatchGroup[]>(api, 'GET', 'Groups');
+
 /** The groups and invitations of this user. The server says when to look again. */
 export const useWatchGroups = () => {
     const { api, user } = useApi();
     return useQuery({
         queryKey: [ ...GROUPS_KEY, user?.Id ],
-        queryFn: () => request<WatchGroup[]>(api!, 'GET', 'Groups'),
+        queryFn: () => fetchGroups(api!),
         refetchInterval: 60 * 1000,
         enabled: !!api && !!user
     });

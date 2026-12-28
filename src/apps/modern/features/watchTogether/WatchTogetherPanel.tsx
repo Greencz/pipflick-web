@@ -94,7 +94,7 @@ const InvitationRow: FC<InvitationRowProps> = ({ group, isBusy, onJoin, onDeclin
 /** Everything about watching together: pick people, start, and look after a group. */
 const WatchTogetherPanel: FC = () => {
     const { api, user } = useApi();
-    const { isPanelOpen, item, connectedId } = useWatchTogether();
+    const { isPanelOpen, item, connectedId, panelGroupId } = useWatchTogether();
     const { data: groups = [] } = useWatchGroups();
     const { data: people = [] } = useWatchPeople(isPanelOpen);
     const navigate = useNavigate();
@@ -109,7 +109,7 @@ const WatchTogetherPanel: FC = () => {
 
     useEffect(() => {
         if (!isPanelOpen) return;
-        setDetailsId(connectedId && !item ? connectedId : undefined);
+        setDetailsId(panelGroupId ?? (connectedId && !item ? connectedId : undefined));
         setIsFromList(false);
         setCreatedId(undefined);
         setHasFailed(false);

@@ -1,0 +1,75 @@
+import { type FC, useEffect } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+
+import toast from 'components/toast/toast';
+import { useApi } from 'hooks/useApi';
+
+import { useWatchTogether } from '../watchTogether/useWatchTogether';
+
+import { getUnreadCount, markRead, markShown, refreshNotices, useNotices } from './api';
+import { isAbout } from './describe';
+import { closeRead, refreshPush } from './push';
+import type { Notice, NoticeUpdate } from './types';
+import { getNoticeText } from './utils';
+
+/** A card in the corner asks about these already, with buttons to join. */
+const hasCard = ({ Event }: Notice) => Event === 'GroupInvited' || Event === 'GroupStarted';
+
+/** Says what just happened, and knows what was seen. Present on every page, also in the player. */
+const NoticeHost: FC = () => {
+    const { api, __legacyApiClient__: apiClient, user } = useApi();
+    const { pathname, search } = useLocation();
+    const navigate = useNavigate();
+    const { isPanelOpen } = useWatchTogether();
+    const { data } = useNotices();
+    const userId = user?.Id;
+
+    useEffect(() => {
+        if (!api || !apiClient || !userId) return;
+        return apiClient.subscribe([ 'Notifications' ], ({ Data }) => {
+            void refreshNotices();
+            const added = (Data as NoticeUpdate | undefined)?.Added;
+            // eslint-disable-next-line compat/compat -- where it is missing, the page counts as visible
+            if (!added || document.hidden) return;
+            // Somebody who writes a lot is announced once
+            if (!hasCard(added) && !(added.Kind === 'Chat' && added.Details.Count > 1)) toast(getNoticeText(added));
+            markShown(api, [ added.Id ]).catch((err: unknown) => console.debug('[Notifications] could not tell that it was seen', err));
+        });
+    }, [ api, apiClient, userId ]);
+
+    useEffect(() => {
+        if (!api || !userId) return;
+        refreshPush(api, userId).catch((err: unknown) => console.warn('[Notifications] could not refresh the address of this device', err));
+    }, [ api, userId ]);
+
+    // A message on the screen of the device was pressed while this page is open
+    useEffect(() => {
+        const onMessage = ({ data: message }: MessageEvent<{ type?: string, path?: string }>) => {
+            if (message?.type === 'OpenNotice' && message.path) navigate(message.path.replace('#', ''));
+        };
+        // eslint-disable-next-line compat/compat -- not there without https
+        const { serviceWorker } = navigator;
+        serviceWorker?.addEventListener('message', onMessage);
+        return () => serviceWorker?.removeEventListener('message', onMessage);
+    }, [ navigate ]);
+
+    // Whoever is on the page something is about has seen it
+    useEffect(() => {
+        if (!api || !data) return;
+        const unread = data.pages.flatMap(page => page.Items).filter(i => !i.IsRead);
+        const onLook = () => {
+            // eslint-disable-next-line compat/compat -- where it is missing, the page counts as visible
+            if (document.hidden) return;
+            const seen = unread.filter(i => isAbout(i, pathname, search) || (isPanelOpen && i.Kind === 'Group')).map(i => i.Id);
+            if (seen.length) markRead(api, seen).catch((err: unknown) => console.warn('[Notifications] could not mark them as read', err));
+        };
+        onLook();
+        closeRead(unread, getUnreadCount(data)).catch((err: unknown) => console.debug('[Notifications] could not tidy up the screen', err));
+        document.addEventListener('visibilitychange', onLook);
+        return () => document.removeEventListener('visibilitychange', onLook);
+    }, [ api, data, isPanelOpen, pathname, search ]);
+
+    return null;
+};
+
+export default NoticeHost;

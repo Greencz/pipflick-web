@@ -1,38 +1,71 @@
-function getApiClient(serverId) {
-    return Promise.resolve(window.connectionManager.getApiClient(serverId));
-}
+/* eslint-disable no-restricted-globals, @eslint-community/eslint-comments/disable-enable-pair -- self is valid in a serviceworker environment */
+import { getHeadline, TEXTS_CACHE, TEXTS_URL } from 'apps/modern/features/notifications/describe';
 
-function executeAction(action, data, serverId) {
-    return getApiClient(serverId).then(function (apiClient) {
-        switch (action) {
-            case 'cancel-install':
-                return apiClient.cancelPackageInstallation(data.id);
-            case 'restart':
-                return apiClient.restartServer();
-            default:
-                clients.openWindow('/');
-                return Promise.resolve();
-        }
-    });
-}
+/** Good news about these may come in quietly after the first one. */
+const QUIET_KINDS = [ 'Chat', 'List' ];
 
-/* eslint-disable-next-line no-restricted-globals -- self is valid in a serviceworker environment */
-self.addEventListener('notificationclick', function (event) {
-    const notification = event.notification;
-    notification.close();
+const getWindows = () => self.clients.matchAll({ type: 'window', includeUncontrolled: true });
 
-    const data = notification.data;
-    const serverId = data.serverId;
-    const action = event.action;
+/** The page keeps them, because only it knows the language. */
+const loadTexts = async () => {
+    try {
+        const cache = await self.caches.open(TEXTS_CACHE);
+        const saved = await cache.match(TEXTS_URL);
+        return saved ? await saved.json() : {};
+    } catch (err) {
+        console.warn('[serviceworker] could not load the texts', err);
+        return {};
+    }
+};
 
-    if (!action) {
-        clients.openWindow('/');
-        event.waitUntil(Promise.resolve());
+const onPush = async ({ Tag: tag, Notification: notice, IsInBell: isInBell }) => {
+    if (!notice) {
+        const shown = await self.registration.getNotifications({ tag });
+        for (const one of shown) one.close();
         return;
     }
 
-    event.waitUntil(executeAction(action, data, serverId));
-}, false);
+    // An open PipFlick says it itself
+    const isTest = notice.Event === 'Test';
+    if (isInBell && !isTest && (await getWindows()).some(i => i.visibilityState === 'visible')) return;
 
-/* eslint-disable-next-line no-restricted-globals -- self is valid in a serviceworker environment */
-self.addEventListener('activate', () => self.clients.claim());
+    const texts = await loadTexts();
+    const { title, body } = getHeadline(notice, key => texts[key] ?? texts.NoticeSomething ?? 'Something new in PipFlick');
+    await self.registration.showNotification(title, {
+        body,
+        tag,
+        renotify: !QUIET_KINDS.includes(notice.Kind),
+        icon: 'favicons/touchicon144.png',
+        badge: 'assets/img/notice-badge.png',
+        timestamp: Date.parse(notice.Date),
+        data: { id: notice.Id, isInBell }
+    });
+};
+
+const onClick = async ({ id }, action) => {
+    const windows = await getWindows();
+    const open = windows.find(i => i.visibilityState === 'visible') ?? windows[0];
+    let path = '';
+    if (id) path = `#/notifications?open=${id}`;
+    else if (action === 'restart') path = '#/dashboard';
+
+    if (!open) {
+        await self.clients.openWindow(new URL(path, self.registration.scope).href);
+        return;
+    }
+    await open.focus();
+    if (path) open.postMessage({ type: 'OpenNotice', id, path });
+};
+
+self.addEventListener('push', event => {
+    if (event.data) event.waitUntil(onPush(event.data.json()));
+});
+
+self.addEventListener('notificationclick', event => {
+    event.notification.close();
+    event.waitUntil(onClick(event.notification.data ?? {}, event.action));
+});
+
+// It keeps nothing of the page, so a new one can take over at once
+self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));

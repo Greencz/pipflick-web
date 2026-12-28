@@ -65,4 +65,7 @@ save('favicons/favicon.png', draw('tab-robin', 64));
 save('favicons/favicon-together.png', draw('tab-robins', 64));
 save('favicons/favicon.ico', wrapIco([ 16, 32, 48 ].map(size => ({ size, png: draw('tab-robin', size) }))));
 
+// Android takes only the shape of it, for the line at the top of the screen
+writeFileSync(join(SRC, '../assets/img/notice-badge.png'), draw('notice-badge', 96));
+
 rmSync(dir, { recursive: true });

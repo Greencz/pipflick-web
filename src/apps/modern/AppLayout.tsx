@@ -17,6 +17,7 @@ import AppDrawer, { isDrawerPath } from './components/drawers/AppDrawer';
 import LibraryToolbar from './features/libraries/components/LibraryToolbar';
 import { LibraryProvider } from './features/libraries/hooks/useLibrary';
 import { isLibraryPath } from './features/libraries/utils/path';
+import NoticeHost from './features/notifications/NoticeHost';
 import SocialHost from './features/social/SocialHost';
 import WatchTogetherHost from './features/watchTogether/WatchTogetherHost';
 
@@ -88,6 +89,7 @@ export const Component = () => {
             </Box>
             <WatchTogetherHost />
             <SocialHost />
+            <NoticeHost />
             <ThemeCss />
             <CustomCss />
         </LibraryProvider>

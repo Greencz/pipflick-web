@@ -104,7 +104,7 @@ const AppUserMenu: FC<AppUserMenuProps> = ({
             </MenuItem>
             <MenuItem component={Link} to='/friends' onClick={onMenuClose}>
                 <ListItemIcon>
-                    <Badge badgeContent={asking} color='primary'><Group /></Badge>
+                    <Badge variant='dot' invisible={!asking} color='primary'><Group /></Badge>
                 </ListItemIcon>
                 <ListItemText>
                     {globalize.translate('Friends')}
@@ -129,7 +129,7 @@ const AppUserMenu: FC<AppUserMenuProps> = ({
             {(requests?.IsAvailable || !!requests?.Items.length) && (
                 <MenuItem component={Link} to='/requests' onClick={onMenuClose}>
                     <ListItemIcon>
-                        <Badge badgeContent={requestNews} color='primary'><AddToQueue /></Badge>
+                        <Badge variant='dot' invisible={!requestNews} color='primary'><AddToQueue /></Badge>
                     </ListItemIcon>
                     <ListItemText>
                         {globalize.translate('Requests')}
