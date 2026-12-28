@@ -1,3 +1,5 @@
+import type { RequestState } from '../requests/types';
+
 export type FriendState = 'None' | 'Friend' | 'YouAsked' | 'AskedYou';
 
 export interface Person {
@@ -26,9 +28,12 @@ export interface SavedList {
 }
 
 export interface SocialUpdate {
-    Part: 'Friends' | 'Lists'
-    /** Somebody who just asked to be friends. */
+    Part: 'Friends' | 'Lists' | 'Requests'
+    /** Somebody who just asked to be friends, or for a film or series. */
     AskedBy?: string | null
+    /** The film or series this is about. */
+    Title?: string | null
+    RequestState?: RequestState
 }
 
 /** What somebody is about to save. */

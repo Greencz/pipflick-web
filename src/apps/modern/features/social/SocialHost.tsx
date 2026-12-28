@@ -4,6 +4,9 @@ import toast from 'components/toast/toast';
 import { useApi } from 'hooks/useApi';
 import globalize from 'lib/globalize';
 
+import { refreshRequests } from '../requests/api';
+import { getNoticeText } from '../requests/utils';
+
 import { refreshFriends, refreshLists } from './api';
 import SaveDialog from './SaveDialog';
 import type { SocialUpdate } from './types';
@@ -18,6 +21,12 @@ const SocialHost: FC = () => {
             const update = Data as SocialUpdate | undefined;
             if (update?.Part === 'Lists') {
                 void refreshLists();
+                return;
+            }
+            if (update?.Part === 'Requests') {
+                void refreshRequests();
+                const text = getNoticeText(update);
+                if (text) toast(text);
                 return;
             }
             void refreshFriends();

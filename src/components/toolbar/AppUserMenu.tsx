@@ -1,5 +1,6 @@
 import AccountCircle from '@mui/icons-material/AccountCircle';
 import AppSettingsAlt from '@mui/icons-material/AppSettingsAlt';
+import AddToQueue from '@mui/icons-material/AddToQueue';
 import Bookmarks from '@mui/icons-material/Bookmarks';
 import Close from '@mui/icons-material/Close';
 import DashboardIcon from '@mui/icons-material/Dashboard';
@@ -19,6 +20,7 @@ import MenuItem from '@mui/material/MenuItem';
 import React, { FC, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 
+import { useRequestNews, useRequests } from 'apps/modern/features/requests/api';
 import { usePeople } from 'apps/modern/features/social/api';
 import { appHost } from 'components/apphost';
 import { AppFeature } from 'constants/appFeature';
@@ -41,6 +43,8 @@ const AppUserMenu: FC<AppUserMenuProps> = ({
 }) => {
     const { user } = useApi();
     const { data: people } = usePeople();
+    const { data: requests } = useRequests();
+    const requestNews = useRequestNews();
     const asking = people?.filter(i => i.State === 'AskedYou').length;
     const { data: isQuickConnectEnabled } = useQuickConnectEnabled();
 
@@ -113,6 +117,16 @@ const AppUserMenu: FC<AppUserMenuProps> = ({
                     {globalize.translate('Lists')}
                 </ListItemText>
             </MenuItem>
+            {(requests?.IsAvailable || !!requests?.Items.length) && (
+                <MenuItem component={Link} to='/requests' onClick={onMenuClose}>
+                    <ListItemIcon>
+                        <Badge badgeContent={requestNews} color='primary'><AddToQueue /></Badge>
+                    </ListItemIcon>
+                    <ListItemText>
+                        {globalize.translate('Requests')}
+                    </ListItemText>
+                </MenuItem>
+            )}
             <MenuItem
                 component={Link}
                 to='/mypreferencesmenu'

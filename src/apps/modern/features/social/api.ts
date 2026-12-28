@@ -14,7 +14,7 @@ const LISTS_KEY = [ 'Social', 'Lists' ];
 /** Long lists of ids do not fit into an address. */
 const ITEMS_AT_ONCE = 50;
 
-const request = async <T>(api: Api, method: 'GET' | 'POST' | 'DELETE', path: string, data?: unknown) => {
+export const request = async <T>(api: Api, method: 'GET' | 'POST' | 'DELETE', path: string, data?: unknown) => {
     const response = await api.axiosInstance.request<T>({
         method,
         url: `${api.basePath}/${path}`,

@@ -3,6 +3,7 @@ import IconButton from '@mui/material/IconButton';
 import Tooltip from '@mui/material/Tooltip';
 import React, { useCallback, useState } from 'react';
 
+import { useRequestNews } from 'apps/modern/features/requests/api';
 import { usePeople } from 'apps/modern/features/social/api';
 import UserAvatar from 'components/UserAvatar';
 import { useApi } from 'hooks/useApi';
@@ -13,7 +14,8 @@ import AppUserMenu, { ID } from './AppUserMenu';
 const UserMenuButton = () => {
     const { user } = useApi();
     const { data: people } = usePeople();
-    const asking = people?.filter(i => i.State === 'AskedYou').length;
+    const requestNews = useRequestNews();
+    const news = (people?.filter(i => i.State === 'AskedYou').length ?? 0) + requestNews;
 
     const [ userMenuAnchorEl, setUserMenuAnchorEl ] = useState<null | HTMLElement>(null);
     const isUserMenuOpen = Boolean(userMenuAnchorEl);
@@ -38,7 +40,7 @@ const UserMenuButton = () => {
                     color='inherit'
                     sx={{ padding: 0 }}
                 >
-                    <Badge badgeContent={asking} color='primary' overlap='circular'>
+                    <Badge badgeContent={news} color='primary' overlap='circular'>
                         <UserAvatar user={user} />
                     </Badge>
                 </IconButton>
