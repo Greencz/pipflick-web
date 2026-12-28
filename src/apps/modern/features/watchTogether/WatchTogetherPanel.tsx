@@ -17,9 +17,10 @@ import { useNavigate } from 'react-router-dom';
 import BrandMark from 'branding/BrandMark';
 import toast from 'components/toast/toast';
 import { useApi } from 'hooks/useApi';
+import { useBackToClose } from 'hooks/useBackToClose';
 import globalize from 'lib/globalize';
 
-import { createGroup, refreshGroups, updateGroup, useWatchGroups, useWatchPeople } from './api';
+import { createGroup, leaveGroup, refreshGroups, updateGroup, useWatchGroups, useWatchPeople } from './api';
 import GroupDetails from './GroupDetails';
 import NewGroup from './NewGroup';
 import PersonDot from './PersonDot';
@@ -66,6 +67,30 @@ const GroupRow: FC<GroupRowProps> = ({ group, item, isBusy, onStart, onDetails }
     );
 };
 
+interface InvitationRowProps {
+    group: WatchGroup
+    isBusy: boolean
+    onJoin: (groupId: string) => void
+    onDecline: (groupId: string) => void
+}
+
+/** An invitation that was put aside. */
+const InvitationRow: FC<InvitationRowProps> = ({ group, isBusy, onJoin, onDecline }) => {
+    const onJoinClick = useCallback(() => onJoin(group.Id), [ group.Id, onJoin ]);
+    const onDeclineClick = useCallback(() => onDecline(group.Id), [ group.Id, onDecline ]);
+    return (
+        <Stack direction='row' spacing={1} sx={{ alignItems: 'center', py: 1.25 }}>
+            <Typography sx={{ flexGrow: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
+                {group.ItemName ?
+                    globalize.translate('WatchTogetherInvitesItem', group.InvitedBy ?? '', group.ItemName) :
+                    globalize.translate('WatchTogetherInvites', group.InvitedBy ?? '')}
+            </Typography>
+            <Button variant='contained' onClick={onJoinClick} disabled={isBusy} sx={{ flexShrink: 0, minHeight: 44 }}>{globalize.translate('WatchTogetherJoin')}</Button>
+            <IconButton onClick={onDeclineClick} disabled={isBusy} aria-label={globalize.translate('WatchTogetherDecline')} title={globalize.translate('WatchTogetherDecline')} sx={{ width: 44, height: 44 }}><Close /></IconButton>
+        </Stack>
+    );
+};
+
 /** Everything about watching together: pick people, start, and look after a group. */
 const WatchTogetherPanel: FC = () => {
     const { api, user } = useApi();
@@ -76,6 +101,8 @@ const WatchTogetherPanel: FC = () => {
     const isSmallScreen = useMediaQuery((t: Theme) => t.breakpoints.down('sm'));
 
     const [ detailsId, setDetailsId ] = useState<string>();
+    /** Whether the group was chosen from the list, so there is a way back to it. */
+    const [ isFromList, setIsFromList ] = useState(false);
     const [ createdId, setCreatedId ] = useState<string>();
     const [ isBusy, setIsBusy ] = useState(false);
     const [ hasFailed, setHasFailed ] = useState(false);
@@ -83,6 +110,7 @@ const WatchTogetherPanel: FC = () => {
     useEffect(() => {
         if (!isPanelOpen) return;
         setDetailsId(connectedId && !item ? connectedId : undefined);
+        setIsFromList(false);
         setCreatedId(undefined);
         setHasFailed(false);
         // Only where to start, connecting later must not switch the page
@@ -91,6 +119,7 @@ const WatchTogetherPanel: FC = () => {
 
     // A group everybody else left is only worth showing while it plays
     const joined = groups.filter(group => group.IsJoined && (group.Members.length > 1 || group.Id === connectedId || group.Id === detailsId));
+    const invitations = groups.filter(group => !group.IsJoined);
     const details = joined.find(group => group.Id === detailsId);
 
     const run = useCallback(async (action: () => Promise<void>) => {
@@ -113,6 +142,14 @@ const WatchTogetherPanel: FC = () => {
         });
     }, [ run ]);
 
+    const onJoin = useCallback((groupId: string) => onStart(groupId), [ onStart ]);
+    const onDecline = useCallback((groupId: string) => {
+        void run(async () => {
+            await leaveGroup(api!, groupId);
+            await refreshGroups();
+        });
+    }, [ api, run ]);
+
     const onCreate = useCallback((userIds: string[], name: string) => {
         void run(async () => {
             const group = await createGroup(api!, userIds);
@@ -128,18 +165,28 @@ const WatchTogetherPanel: FC = () => {
         });
     }, [ api, item, run ]);
 
+    const onDetails = useCallback((groupId: string) => {
+        setDetailsId(groupId);
+        setIsFromList(true);
+    }, []);
     const onUse = useCallback((groupId: string) => {
         if (item) onStart(groupId, item);
-        else setDetailsId(groupId);
-    }, [ item, onStart ]);
+        else onDetails(groupId);
+    }, [ item, onDetails, onStart ]);
 
     const onChooseFilm = useCallback(() => {
         watchTogether.closePanel();
         navigate('/home');
     }, [ navigate ]);
 
-    const onBack = useCallback(() => setDetailsId(undefined), []);
+    const onBack = useCallback(() => {
+        setDetailsId(undefined);
+        setIsFromList(false);
+    }, []);
     const onError = useCallback(() => setHasFailed(true), []);
+
+    useBackToClose(isPanelOpen, watchTogether.closePanel);
+    useBackToClose(isPanelOpen && !!details && isFromList, onBack);
 
     let title = globalize.translate('WatchTogether');
     if (details) title = getGroupName(details, user?.Id);
@@ -180,12 +227,18 @@ const WatchTogetherPanel: FC = () => {
                     />
                 ) : (
                     <Stack spacing={3}>
-                        {!joined.length && <Box sx={{ alignSelf: 'center' }}><BrandMark kind='together' size={140} /></Box>}
+                        {!joined.length && !invitations.length && <Box sx={{ alignSelf: 'center' }}><BrandMark kind='together' size={140} /></Box>}
+                        {invitations.length > 0 && (
+                            <Box>
+                                <Typography variant='h3' sx={{ fontSize: '1rem', color: 'text.secondary' }}>{globalize.translate('WatchTogetherInvitations')}</Typography>
+                                {invitations.map(group => <InvitationRow key={group.Id} group={group} isBusy={isBusy} onJoin={onJoin} onDecline={onDecline} />)}
+                            </Box>
+                        )}
                         {joined.length > 0 && (
                             <Box>
                                 <Typography variant='h3' sx={{ fontSize: '1rem', color: 'text.secondary' }}>{globalize.translate('WatchTogetherYourGroups')}</Typography>
                                 {joined.map(group => (
-                                    <GroupRow key={group.Id} group={group} item={item} isBusy={isBusy} onStart={onStart} onDetails={setDetailsId} />
+                                    <GroupRow key={group.Id} group={group} item={item} isBusy={isBusy} onStart={onStart} onDetails={onDetails} />
                                 ))}
                             </Box>
                         )}

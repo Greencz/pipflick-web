@@ -99,11 +99,11 @@ export function loadSections(elem, apiClient, user, userSettings) {
                 if (user.Policy?.IsAdministrator) {
                     noLibDescription = globalize.translate('NoCreatedLibraries', '<br><a id="button-createLibrary" class="button-link">', '</a>');
                 } else {
-                    noLibDescription = globalize.translate('AskAdminToCreateLibrary');
+                    noLibDescription = globalize.translate('HomeNoAccessHelp');
                 }
 
                 html += '<div class="centerMessage padded-left padded-right">';
-                html += '<h2>' + globalize.translate('MessageNothingHere') + '</h2>';
+                html += '<h2>' + globalize.translate(user.Policy?.IsAdministrator ? 'MessageNothingHere' : 'HomeNoAccess') + '</h2>';
                 html += '<p>' + noLibDescription + '</p>';
                 html += '</div>';
                 elem.innerHTML = html;

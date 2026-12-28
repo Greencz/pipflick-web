@@ -123,6 +123,7 @@ class WatchTogether {
         };
         const onPlaybackStop = (_e: Event, info?: { nextMediaType?: string }) => {
             clearTimeout(this.closedTimer);
+            this.closedTimer = undefined;
             if (!this.state.connectedId || info?.nextMediaType) return;
             this.closedTimer = setTimeout(() => this.onPlayerClosed(), CLOSED_DELAY);
         };
@@ -134,7 +135,8 @@ class WatchTogether {
 
         return () => {
             clearInterval(socketTimer);
-            clearTimeout(this.closedTimer);
+            // The dashboard opened before it was sure that the player is closed, and nobody would look again
+            if (this.closedTimer) this.onPlayerClosed();
             if (manager) Events.off(manager, 'enabled', onEnabled);
             Events.off(playbackManager, 'playbackstop', onPlaybackStop);
         };
@@ -228,6 +230,8 @@ class WatchTogether {
     }
 
     private onPlayerClosed() {
+        clearTimeout(this.closedTimer);
+        this.closedTimer = undefined;
         const syncPlay = getSyncPlay();
         if (syncPlay?.Manager.isPlaybackActive() || syncPlay?.Manager.getQueueCore().isStarting) return;
         if (!this.isSocketOpen() || Date.now() - this.socketLostAt < LOST_DELAY) {

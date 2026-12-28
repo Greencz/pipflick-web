@@ -2,6 +2,7 @@ import Bookmarks from '@mui/icons-material/Bookmarks';
 import GridView from '@mui/icons-material/GridView';
 import Home from '@mui/icons-material/Home';
 import Search from '@mui/icons-material/Search';
+import Badge from '@mui/material/Badge';
 import React, { type FC, type PropsWithChildren, type ReactNode, useCallback } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 
@@ -43,6 +44,7 @@ const BottomBar: FC<BottomBarProps> = ({ isBrowsing, onBrowse }) => {
 
     const current = (path: string) => pathname === path ? 'page' : undefined;
     const group = groups?.find(i => i.Id === connectedId);
+    const isInvited = !!groups?.some(i => !i.IsJoined);
     const other = group?.Members.find(member => member.UserId !== user?.Id);
 
     return (
@@ -60,7 +62,11 @@ const BottomBar: FC<BottomBarProps> = ({ isBrowsing, onBrowse }) => {
                     aria-label={group ? globalize.translate('WatchTogetherWith', getGroupName(group, user?.Id)) : globalize.translate('WatchTogether')}
                     onClick={onTogether}
                 >
-                    <Item icon={other ? <PersonDot name={other.Name} color={other.Color} size={ICON_SIZE} isDimmed={!other.IsConnected} /> : <BrandMark kind='together' size={34} />}>
+                    <Item icon={(
+                        <Badge color='primary' variant='dot' overlap='circular' invisible={!isInvited}>
+                            {other ? <PersonDot name={other.Name} color={other.Color} size={ICON_SIZE} isDimmed={!other.IsConnected} /> : <BrandMark kind='together' size={34} />}
+                        </Badge>
+                    )}>
                         {globalize.translate('BarTogether')}
                     </Item>
                 </button>

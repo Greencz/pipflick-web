@@ -9,9 +9,10 @@ import DialogContent from '@mui/material/DialogContent';
 import IconButton from '@mui/material/IconButton';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import React, { type FC, useCallback, useState, useSyncExternalStore } from 'react';
+import React, { type FC, useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 
 import { useApi } from 'hooks/useApi';
+import { useBackToClose } from 'hooks/useBackToClose';
 import globalize from 'lib/globalize';
 
 import { createList, setInList, useLists } from './api';
@@ -57,12 +58,21 @@ const ListRow: FC<ListRowProps> = ({ list, itemId, onError }) => {
 
 const OpenDialog: FC<{ item: SaveableItem }> = ({ item }) => {
     const { api } = useApi();
-    const { data: lists } = useLists();
+    const { data } = useLists();
+    // The server puts the list that changed first. The rows stay where they are, or a second press changes another list
+    const order = useRef<string[]>([]);
+    const lists = useMemo(() => {
+        for (const { Id } of data ?? []) if (!order.current.includes(Id)) order.current.push(Id);
+        return data && order.current.flatMap(id => data.find(list => list.Id === id) ?? []);
+    }, [ data ]);
     const [ isMaking, setIsMaking ] = useState(false);
     const [ hasFailed, setHasFailed ] = useState(false);
 
     const onError = useCallback(() => setHasFailed(true), []);
     const onMake = useCallback(() => setIsMaking(true), []);
+    const onBack = useCallback(() => setIsMaking(false), []);
+    useBackToClose(true, closeSaveDialog);
+    useBackToClose(isMaking && !!lists?.length, onBack);
     const onSave = useCallback(async (name: string, userIds: string[]) => {
         if (!api) return;
         setHasFailed(false);

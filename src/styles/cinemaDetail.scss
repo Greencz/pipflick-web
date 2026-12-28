@@ -12,7 +12,9 @@
     .itemBackdrop::after {
         content: "";
         position: absolute;
-        inset: 0;
+
+        /* Over the small gap below, where the picture behind the page would show as a thin line */
+        inset: 0 0 -3px;
         background: linear-gradient(180deg, transparent 25%, rgba(var(--pf-shade), 0.6) 65%, var(--pf-glow) 100%);
     }
 
@@ -113,11 +115,6 @@
         font-weight: 700;
     }
 
-    .detailButton:focus-visible {
-        outline: 3px solid var(--jf-palette-primary-main);
-        outline-offset: 2px;
-    }
-
     .trackSelections {
         display: grid;
         grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
@@ -213,6 +210,40 @@ body:has(.cinemaDetailPage:not(.hide)) .backgroundContainer.withBackdrop {
         flex: 0 0 auto;
         min-width: 5rem;
     }
+
+    .layout-desktop .cinemaDetailPage {
+        .detailButton-main,
+        .btnWatchTogether {
+            margin-inline-end: 0.6rem !important;
+        }
+
+        .detailButton-main {
+            min-width: 14rem;
+        }
+    }
+}
+
+/* The small buttons share one row evenly, a label of two words takes two lines */
+@media (max-width: 600px) {
+    .cinemaDetailPage {
+        .mainDetailButtons {
+            align-items: stretch;
+        }
+
+        .detailButton:not(.detailButton-main, .btnWatchTogether) {
+            flex: 1 1 0;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            padding-inline: 0 !important;
+        }
+
+        .detailButton-caption {
+            font-size: 0.76rem;
+            text-align: center;
+            white-space: normal;
+        }
+    }
 }
 
 .layout-desktop .cinemaDetailPage {
@@ -230,16 +261,6 @@ body:has(.cinemaDetailPage:not(.hide)) .backgroundContainer.withBackdrop {
 
     .detailRibbon {
         margin-top: -14rem;
-    }
-
-    .detailButton-main,
-    .btnWatchTogether {
-        flex: 0 0 auto;
-        margin-inline-end: 0.6rem !important;
-    }
-
-    .detailButton-main {
-        min-width: 14rem;
     }
 
     .detailRibbon,

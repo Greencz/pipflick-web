@@ -186,7 +186,31 @@ h3,
 }
 
 .toastContainer {
-    padding-bottom: calc(1em + env(safe-area-inset-bottom) + var(--pf-bar));
+    padding-bottom: calc(1em + env(safe-area-inset-bottom) + var(--pf-bar) + var(--chat-bottom, 0px));
+}
+
+/* An invitation takes the whole width of a phone, so messages go to the top */
+@media (max-width: 599px) {
+    :root:has(.watchTogetherCards) .toastContainer {
+        top: calc(4rem + env(safe-area-inset-top));
+        bottom: auto;
+        padding-bottom: 0;
+    }
+}
+
+/* Whoever uses the keyboard has to see where it is. A television makes the button bigger instead */
+.layout-desktop,
+.layout-mobile {
+    .emby-button:focus-visible,
+    .paper-icon-button-light:focus-visible,
+    .clearButton:focus-visible {
+        outline: 3px solid var(--jf-palette-primary-main) !important;
+        outline-offset: 2px;
+    }
+
+    .button-link:focus-visible {
+        border-radius: 0.2em;
+    }
 }
 
 .content-primary,

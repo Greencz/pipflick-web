@@ -11,6 +11,7 @@ import { pluginManager } from 'components/pluginManager';
 import toast from 'components/toast/toast';
 import { PluginType } from 'constants/pluginType';
 import { useApi } from 'hooks/useApi';
+import { useBackToClose } from 'hooks/useBackToClose';
 import globalize from 'lib/globalize';
 
 import { leaveGroup, refreshGroups, reportStatus, useWatchGroups } from './api';
@@ -39,22 +40,33 @@ const getMessage = (group: WatchGroup, userId?: string) => {
     return globalize.translate(watching.length > 1 ? 'WatchTogetherAreWatching' : 'WatchTogetherIsWatching', listNames(watching), group.ItemName ?? '');
 };
 
-const Banner: FC<{ group: WatchGroup, onDismiss: (group: WatchGroup) => void }> = ({ group, onDismiss }) => {
+interface BannerProps {
+    group: WatchGroup
+    /** Hides it for now. An invitation waits in the panel. */
+    onHide: (group: WatchGroup) => void
+    onDecline: (group: WatchGroup) => void
+}
+
+const Banner: FC<BannerProps> = ({ group, onHide, onDecline }) => {
     const { user } = useApi();
     const onJoin = useCallback(() => connect(group.Id), [ group.Id ]);
-    const onDismissClick = useCallback(() => onDismiss(group), [ group, onDismiss ]);
+    const onHideClick = useCallback(() => onHide(group), [ group, onHide ]);
+    const onDeclineClick = useCallback(() => onDecline(group), [ group, onDecline ]);
 
     return (
-        <Paper elevation={8} role='alert' sx={{ p: 2, borderRadius: 3, pointerEvents: 'auto' }}>
+        <Paper data-own-keys elevation={8} role='alert' sx={{ p: 2, borderRadius: 3, pointerEvents: 'auto' }}>
             <Stack direction='row' spacing={1.5} sx={{ alignItems: 'center', mb: 1.5 }}>
                 <BrandMark kind='together' size={64} />
                 <Typography sx={{ fontWeight: 600 }}>{getMessage(group, user?.Id)}</Typography>
             </Stack>
             <Stack direction='row' spacing={1}>
                 <Button variant='contained' size='large' onClick={onJoin} sx={{ flexGrow: 1, minHeight: 48 }}>{globalize.translate('WatchTogetherJoin')}</Button>
-                <Button size='large' color='inherit' onClick={onDismissClick} sx={{ minHeight: 48 }}>
-                    {globalize.translate(group.IsJoined ? 'WatchTogetherNotNow' : 'WatchTogetherDecline')}
+                <Button size='large' color='inherit' onClick={onHideClick} sx={{ minHeight: 48 }}>
+                    {globalize.translate(group.IsJoined ? 'WatchTogetherNotNow' : 'WatchTogetherLater')}
                 </Button>
+                {!group.IsJoined && (
+                    <Button size='large' color='inherit' onClick={onDeclineClick} sx={{ minHeight: 48 }}>{globalize.translate('WatchTogetherDecline')}</Button>
+                )}
             </Stack>
         </Paper>
     );
@@ -64,8 +76,10 @@ const Banner: FC<{ group: WatchGroup, onDismiss: (group: WatchGroup) => void }> 
 const JoinScreen: FC<{ group: WatchGroup }> = ({ group }) => {
     const { user } = useApi();
     const onJoin = useCallback(() => connect(group.Id), [ group.Id ]);
+    useBackToClose(true, watchTogether.dismissClick);
     return (
         <Box
+            data-own-keys
             role='dialog'
             aria-modal='true'
             sx={{ position: 'fixed', inset: 0, zIndex: 1250, display: 'grid', placeItems: 'center', p: 3, bgcolor: 'rgba(7, 8, 11, 0.92)', color: '#fff', textAlign: 'center' }}
@@ -144,13 +158,14 @@ const WatchTogetherHost: FC = () => {
         }
     }, [ groups, user?.Id ]);
 
-    const onDismiss = useCallback((group: WatchGroup) => {
-        setDismissed(ids => [ ...ids, group.Id ]);
-        if (group.IsJoined || !api) return;
+    const onHide = useCallback((group: WatchGroup) => setDismissed(ids => [ ...ids, group.Id ]), []);
+    const onDecline = useCallback((group: WatchGroup) => {
+        onHide(group);
+        if (!api) return;
         leaveGroup(api, group.Id).then(refreshGroups).catch(err => {
             console.error('[WatchTogether] could not decline', err);
         });
-    }, [ api ]);
+    }, [ api, onHide ]);
 
     if (!user || !groups) return null;
 
@@ -167,18 +182,20 @@ const WatchTogetherHost: FC = () => {
             {waiting && <JoinScreen group={waiting} />}
             {!waiting && !isConnecting && !isPanelOpen && banners.length > 0 && (
                 <Stack
+                    className='watchTogetherCards'
                     spacing={1}
                     sx={{
                         position: 'fixed',
-                        right: { xs: 12, sm: 24 },
-                        bottom: 'calc(16px + env(safe-area-inset-bottom))',
+                        // Above the bar of a phone, and never over the chat
+                        right: { xs: 'calc(12px + var(--chat-side, 0px))', sm: 'calc(24px + var(--chat-side, 0px))' },
+                        bottom: 'calc(16px + max(env(safe-area-inset-bottom), var(--pf-bar, 0px), var(--chat-bottom, 0px)))',
                         left: { xs: 12, sm: 'auto' },
                         zIndex: 1200,
                         width: { sm: 380 },
                         pointerEvents: 'none'
                     }}
                 >
-                    {banners.slice(0, 2).map(group => <Banner key={group.Id} group={group} onDismiss={onDismiss} />)}
+                    {banners.slice(0, 2).map(group => <Banner key={group.Id} group={group} onHide={onHide} onDecline={onDecline} />)}
                 </Stack>
             )}
         </>
