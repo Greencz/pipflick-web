@@ -30,7 +30,7 @@ const isIn = (target: EventTarget | null, selector: string) => target instanceof
 
 /** Places where a finger or the wheel does something else. */
 const hasOwnScroll = (target: EventTarget | null) => (
-    isIn(target, '.dialogContainer, .MuiDialog-root, .MuiPopover-root, .subtitlesPanel, input, .upNextContainer')
+    isIn(target, '.dialogContainer, .MuiDialog-root, .MuiPopover-root, .MuiSlider-root, .subtitlesPanel, .linkPage-aside, input, .upNextContainer')
     || (isIn(target, '.chatDock') && !isIn(target, '[data-chat-handle]'))
 );
 
@@ -108,8 +108,15 @@ const usePull = (isEnabled: boolean, height: number, sideOnly: boolean) => {
     }, [ height, isEnabled, sideOnly ]);
 };
 
+interface ChatDockProps {
+    /** Pixels that have to stay free above it. */
+    reserved?: number
+}
+
+const MIN_HEIGHT = 200;
+
 /** The chat of the group in the player: below the film after scrolling down, or as a window beside it. */
-const ChatDock: FC = () => {
+const ChatDock: FC<ChatDockProps> = ({ reserved = 0 }) => {
     const { user } = useApi();
     const { connectedId } = useWatchTogether();
     const { data: groups } = useWatchGroups();
@@ -120,7 +127,7 @@ const ChatDock: FC = () => {
     const isEnabled = !!group;
     const sideOnly = isSideOnly(width, windowHeight);
     const isSide = sideOnly || (place === 'side' && hasRoomForSide(width, windowHeight));
-    const height = getChatHeight(width, windowHeight);
+    const height = Math.min(getChatHeight(width, windowHeight), Math.max(windowHeight - reserved, MIN_HEIGHT));
     const sideWidth = getChatWidth(width);
     const share = pulled ?? (place === 'closed' ? 0 : 1);
     const isShown = isEnabled && share > 0;

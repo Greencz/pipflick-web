@@ -24,7 +24,7 @@ import WatchTogetherHost from './features/watchTogether/WatchTogetherHost';
 import './AppOverrides.scss';
 
 /** The remote control has its own buttons at the bottom. */
-const BARLESS_PATHS = [ '/queue', '/video' ];
+const BARLESS_PATHS = [ '/queue', '/video', '/watch' ];
 
 export const Component = () => {
     const [ isDrawerActive, setIsDrawerActive ] = useState(false);

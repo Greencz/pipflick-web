@@ -6,7 +6,9 @@ import { pluginManager } from 'components/pluginManager';
 import { PluginType } from 'constants/pluginType';
 import Events, { type Event } from 'utils/events';
 
-import { connectToGroup, refreshGroups } from './api';
+import { addLink, connectToGroup, getLinks, refreshGroups, setLinkRunTime } from './api';
+import { linkStage } from './links/linkStage';
+import type { CheckedLink } from './links/types';
 import type { WatchItem } from './types';
 
 /** Survives a refresh of this tab, but not closing it. */
@@ -21,6 +23,7 @@ const RECONNECT_DELAY = 2000;
 const LOST_DELAY = 20000;
 /** How long the player may be gone before it counts as closed, and not as moving on to the next film. */
 const CLOSED_DELAY = 1500;
+const TICKS_PER_MS = 10000;
 
 interface State {
     /** The group this device is watching with. */
@@ -33,6 +36,8 @@ interface State {
     item?: WatchItem
     /** The group the panel starts with. */
     panelGroupId?: string
+    /** The panel starts with the field for an address. */
+    isLinkWanted?: boolean
 }
 
 const sleep = (ms: number) => new Promise(resolve => {
@@ -131,7 +136,21 @@ class WatchTogether {
         };
         const socketTimer = setInterval(() => this.checkSocket(), 1000);
 
-        if (manager) Events.on(manager, 'enabled', onEnabled);
+        if (manager) {
+            Events.on(manager, 'enabled', onEnabled);
+            manager.getQueueCore().linkStage = linkStage;
+        }
+        linkStage.getLinks = async ids => {
+            const links = await getLinks(api, manager?.getGroupInfo()?.GroupId);
+            return links.filter(link => ids.includes(link.Id));
+        };
+        linkStage.onRunTime = (link, runTimeTicks) => {
+            const groupId = this.state.connectedId;
+            if (!groupId) return;
+            setLinkRunTime(api, groupId, link.Id, runTimeTicks).catch(err => {
+                console.debug('[WatchTogether] could not tell how long it is', err);
+            });
+        };
         Events.on(playbackManager, 'playbackstop', onPlaybackStop);
         void this.restore();
 
@@ -146,7 +165,28 @@ class WatchTogether {
 
     /** Without a film, it is about the one that plays here alone. */
     openPanel(item?: WatchItem, groupId?: string) {
-        this.setState({ isPanelOpen: true, panelGroupId: groupId, item: item ?? (this.state.connectedId ? undefined : getPlayingItem()) });
+        this.setState({ isPanelOpen: true, isLinkWanted: false, panelGroupId: groupId, item: item ?? (this.state.connectedId ? undefined : getPlayingItem()) });
+    }
+
+    /** Asks for an address first, and then for the people. */
+    openLinkPanel = () => {
+        this.setState({ isPanelOpen: true, isLinkWanted: true, panelGroupId: undefined, item: undefined });
+    };
+
+    /** Goes on to the people, with an address that plays. */
+    chooseLink(link: CheckedLink) {
+        this.setState({ item: this.getLinkItem(link), isLinkWanted: false });
+    }
+
+    /** An address as something to watch. */
+    getLinkItem(link: CheckedLink): WatchItem {
+        return {
+            id: '',
+            name: link.title,
+            serverId: this.apiClient?.serverId() ?? '',
+            startPositionTicks: link.startMs * TICKS_PER_MS,
+            link
+        };
     }
 
     closePanel = () => {
@@ -193,13 +233,7 @@ class WatchTogether {
             }
             if (!manager.isSyncPlayEnabled()) throw new Error('No answer from the group');
 
-            if (item) {
-                await playbackManager.play({
-                    ids: [ item.id ],
-                    serverId: item.serverId,
-                    startPositionTicks
-                });
-            }
+            if (item) await this.startItem(this.api, this.apiClient, groupId, item, startPositionTicks);
         } catch (err) {
             if (attempt === this.attempt && !this.isReconnecting) sessionStorage.removeItem(STORAGE_KEY);
             throw err;
@@ -209,11 +243,43 @@ class WatchTogether {
         }
     }
 
+    /** Starts something new for the whole group. */
+    private async startItem(api: Api, apiClient: ApiClient, groupId: string, item: WatchItem, startPositionTicks?: number) {
+        if (!item.link) {
+            await playbackManager.play({ ids: [ item.id ], serverId: item.serverId, startPositionTicks });
+            return;
+        }
+        const { Id } = await addLink(api, groupId, item.link);
+        await apiClient.requestSyncPlaySetNewQueue({ PlayingQueue: [ Id ], PlayingItemPosition: 0, StartPositionTicks: startPositionTicks });
+    }
+
+    /** Puts an address or a film into the queue of the group this device is watching with. Starts it when nothing else runs. */
+    async addToQueue(item: { link: CheckedLink } | { id: string }) {
+        const { connectedId } = this.state;
+        const manager = getSyncPlay()?.Manager;
+        if (!this.api || !this.apiClient || !connectedId || !manager) throw new Error('Not in a group');
+
+        const id = 'link' in item ? (await addLink(this.api, connectedId, item.link)).Id : item.id;
+        const queue = manager.getQueueCore();
+        const isIdle = queue.isPlaylistEmpty() || (!linkStage.isOpen() && !manager.isPlaybackActive() && !queue.isStarting);
+        if (isIdle) {
+            const startPositionTicks = 'link' in item ? item.link.startMs * TICKS_PER_MS : 0;
+            await this.apiClient.requestSyncPlaySetNewQueue({ PlayingQueue: [ id ], PlayingItemPosition: 0, StartPositionTicks: startPositionTicks });
+            return;
+        }
+
+        const isOver = linkStage.getState().phase === 'ended' && queue.getCurrentPlaylistIndex() >= queue.getPlaylist().length - 1;
+        const length = queue.getPlaylist().length;
+        await this.apiClient.requestSyncPlayQueue({ ItemIds: [ id ], Mode: 'Queue' });
+        if (isOver && await waitUntil(() => queue.getPlaylist().length > length, CONNECT_TIMEOUT)) manager.getController().nextItem();
+    }
+
     /** Stops watching with the group on this device. The others go on, and the group stays. */
     disconnect() {
         const groupId = this.state.connectedId;
         this.attempt++;
         sessionStorage.removeItem(STORAGE_KEY);
+        void linkStage.close();
         if (!groupId) return;
 
         this.steppedAway.add(groupId);
@@ -234,6 +300,7 @@ class WatchTogether {
     private onPlayerClosed() {
         clearTimeout(this.closedTimer);
         this.closedTimer = undefined;
+        if (linkStage.isOpen()) return;
         const syncPlay = getSyncPlay();
         if (syncPlay?.Manager.isPlaybackActive() || syncPlay?.Manager.getQueueCore().isStarting) return;
         if (!this.isSocketOpen() || Date.now() - this.socketLostAt < LOST_DELAY) {
@@ -261,7 +328,10 @@ class WatchTogether {
         try {
             for (;;) {
                 const groupId = sessionStorage.getItem(STORAGE_KEY);
-                if (!groupId) return;
+                if (!groupId) {
+                    void linkStage.close();
+                    return;
+                }
                 try {
                     await this.connect(groupId);
                     return;
@@ -271,6 +341,7 @@ class WatchTogether {
                     if (isGone || Date.now() > end) {
                         console.warn('[WatchTogether] could not reconnect', err);
                         sessionStorage.removeItem(STORAGE_KEY);
+                        void linkStage.close();
                         return;
                     }
                 }

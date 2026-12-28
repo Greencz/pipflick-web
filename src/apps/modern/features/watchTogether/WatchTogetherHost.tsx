@@ -4,6 +4,7 @@ import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import React, { type FC, useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 import BrandMark from 'branding/BrandMark';
 import { playbackManager } from 'components/playback/playbackmanager';
@@ -16,6 +17,7 @@ import globalize from 'lib/globalize';
 
 import { leaveGroup, refreshGroups, reportStatus, useWatchGroups } from './api';
 import { receiveMessage } from './chat';
+import { useSlots } from './links/slots';
 import { presence } from './presence';
 import type { WatchGroup, WatchUpdate } from './types';
 import { useWatchTogether } from './useWatchTogether';
@@ -103,6 +105,7 @@ const WatchTogetherHost: FC = () => {
     const { api, __legacyApiClient__: apiClient, user } = useApi();
     const { connectedId, isConnecting, needsClickId, isPanelOpen } = useWatchTogether();
     const { data: groups } = useWatchGroups();
+    const { notices } = useSlots();
     const [ dismissed, setDismissed ] = useState<string[]>([]);
     const before = useRef<WatchGroup[] | null>(null);
 
@@ -178,11 +181,15 @@ const WatchTogetherHost: FC = () => {
         && (!group.IsJoined || (group.IsLive && getWatchingNames(group, user.Id).length > 0))
     ));
 
+    const isShowingBanners = !waiting && !isConnecting && !isPanelOpen && banners.length > 0;
+    const cards = banners.slice(0, 2).map(group => <Banner key={group.Id} group={group} onHide={onHide} onDecline={onDecline} />);
+
     return (
         <>
             <WatchTogetherPanel />
             {waiting && <JoinScreen group={waiting} />}
-            {!waiting && !isConnecting && !isPanelOpen && banners.length > 0 && (
+            {isShowingBanners && notices && createPortal(<Stack spacing={1}>{cards}</Stack>, notices)}
+            {isShowingBanners && !notices && (
                 <Stack
                     className='watchTogetherCards'
                     spacing={1}
@@ -197,7 +204,7 @@ const WatchTogetherHost: FC = () => {
                         pointerEvents: 'none'
                     }}
                 >
-                    {banners.slice(0, 2).map(group => <Banner key={group.Id} group={group} onHide={onHide} onDecline={onDecline} />)}
+                    {cards}
                 </Stack>
             )}
         </>

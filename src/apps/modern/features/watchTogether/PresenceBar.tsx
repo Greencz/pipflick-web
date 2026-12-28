@@ -20,13 +20,16 @@ const REASONS: Record<DelayReason, string | null> = {
     None: null,
     Connection: 'WatchTogetherSlowConnection',
     Server: 'WatchTogetherSlowServer',
-    Device: 'WatchTogetherSlowDevice'
+    Device: 'WatchTogetherSlowDevice',
+    Ad: 'WatchTogetherPerhapsAd',
+    Error: 'WatchTogetherCannotPlay',
+    Blocked: 'WatchTogetherHasToTap'
 };
 
 /** Further behind than this, there is a button to skip to the others. */
 const JUMP_SECONDS = 3;
 
-interface Person extends Presence {
+export interface Person extends Presence {
     name: string
     color: number
 }
@@ -54,7 +57,7 @@ const describePerson = (person: Person) => {
     return parts.join(', ');
 };
 
-const jumpToGroup = () => {
+export const jumpToGroup = () => {
     pluginManager.firstOfType(PluginType.SyncPlay)?.instance?.Manager.getPlaybackCore().jumpToGroup();
 };
 
@@ -94,7 +97,7 @@ const Strip: FC<{ people: Person[] }> = ({ people }) => {
 };
 
 /** Who is where, above the time bar. */
-const PresenceRow: FC<{ people: Person[], onJump: () => void }> = ({ people, onJump }) => {
+export const PresenceRow: FC<{ people: Person[], onJump: () => void }> = ({ people, onJump }) => {
     const late = people.filter(person => person.isStalled || person.isSilent || person.behindSeconds !== 0);
     const me = people.find(person => person.isMe);
     return (
@@ -116,6 +119,26 @@ const PresenceRow: FC<{ people: Person[], onJump: () => void }> = ({ people, onJ
     );
 };
 
+/** The devices of the group this one is watching with. */
+export const useGroupPeople = () => {
+    const { user } = useApi();
+    const { connectedId } = useWatchTogether();
+    const { data: groups } = useWatchGroups();
+    const statuses = useSyncExternalStore(presence.subscribe, presence.getPeople);
+    const group = user ? groups?.find(i => i.Id === connectedId) : undefined;
+    return { group, people: group ? getPeople(statuses, group) : [] };
+};
+
+/** Says who holds up the group, and why. */
+export const WaitingText: FC<{ people: Person[] }> = ({ people }) => {
+    const others = people.filter(person => !person.isMe);
+    const reason = REASONS[(others[0] ?? people[0])?.reason ?? 'None'];
+    const text = others.length ?
+        globalize.translate('WatchTogetherWaitingFor', listNames(others.map(person => person.name))) :
+        globalize.translate('WatchTogetherOthersWait');
+    return <span>{text}{reason && <Box component='span' sx={{ color: 'rgba(255, 255, 255, 0.75)' }}>, {globalize.translate(reason)}</Box>}</span>;
+};
+
 /** Finds an element of the legacy player page, which appears some time after this component. */
 const useElement = (selector: string) => {
     const [ element, setElement ] = useState<Element | null>(null);
@@ -130,27 +153,16 @@ const useElement = (selector: string) => {
 
 /** Shows everybody's place in the film while watching together. */
 const PresenceBar: FC = () => {
-    const { user } = useApi();
-    const { connectedId } = useWatchTogether();
-    const { data: groups } = useWatchGroups();
-    const statuses = useSyncExternalStore(presence.subscribe, presence.getPeople);
+    const { group, people } = useGroupPeople();
     const bar = useElement('.watchTogetherBar');
     const markers = useElement('.watchTogetherMarkers');
     const onJump = useCallback(jumpToGroup, []);
 
-    const group = groups?.find(i => i.Id === connectedId);
-    if (!group || !user) return null;
-
-    const people = getPeople(statuses, group);
+    if (!group) return null;
     if (people.length < 2) return null;
 
     const holdingUp = people.filter(person => person.isStalled);
-    const others = holdingUp.filter(person => !person.isMe);
     const isWaiting = group.BehindMode === 'PauseEveryone' && holdingUp.length > 0;
-    const reason = REASONS[holdingUp[0]?.reason ?? 'None'];
-    const waitingText = others.length ?
-        globalize.translate('WatchTogetherWaitingFor', listNames(others.map(person => person.name))) :
-        globalize.translate('WatchTogetherOthersWait');
 
     return (
         <>
@@ -183,7 +195,7 @@ const PresenceBar: FC = () => {
                     }}
                 >
                     {holdingUp.slice(0, 3).map(person => <PersonDot key={person.key} name={person.name} color={person.color} size={26} />)}
-                    <span>{waitingText}{reason && <Box component='span' sx={{ color: 'rgba(255, 255, 255, 0.75)' }}>, {globalize.translate(reason)}</Box>}</span>
+                    <WaitingText people={holdingUp} />
                 </Box>
             )}
         </>

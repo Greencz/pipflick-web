@@ -1,3 +1,4 @@
+import AddLink from '@mui/icons-material/AddLink';
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
 import FormControl from '@mui/material/FormControl';
@@ -14,6 +15,8 @@ import globalize from 'lib/globalize';
 
 import { inviteToGroup, leaveGroup, refreshGroups, updateGroup, useWatchPeople } from './api';
 import GroupName from './GroupName';
+import { useSlots } from './links/slots';
+import UpNext from './links/UpNext';
 import PeoplePicker from './PeoplePicker';
 import PersonDot from './PersonDot';
 import type { BehindMode, WatchGroup, WatchGroupMember, WatchItem } from './types';
@@ -39,16 +42,19 @@ interface GroupDetailsProps {
     isBusy: boolean
     onStart: (groupId: string, item?: WatchItem) => void
     onChooseFilm: () => void
+    /** Asks for an address. */
+    onLink: () => void
     onLeft: () => void
     onError: () => void
 }
 
 /** Who is in a group, its settings, and the way out. */
-const GroupDetails: FC<GroupDetailsProps> = ({ group, item, isNew, isConnected, isBusy, onStart, onChooseFilm, onLeft, onError }) => {
+const GroupDetails: FC<GroupDetailsProps> = ({ group, item, isNew, isConnected, isBusy, onStart, onChooseFilm, onLink, onLeft, onError }) => {
     const { api, user } = useApi();
     const [ isInviting, setIsInviting ] = useState(false);
     const [ selected, setSelected ] = useState<string[]>([]);
     const [ isLeaving, setIsLeaving ] = useState(false);
+    const { panel } = useSlots();
     const { data: people } = useWatchPeople(isInviting);
     const others = people?.filter(person => group.Members.every(member => member.UserId !== person.Id));
 
@@ -101,6 +107,11 @@ const GroupDetails: FC<GroupDetailsProps> = ({ group, item, isNew, isConnected, 
                     <Typography variant='body2' sx={{ color: 'text.secondary', textAlign: 'center' }}>{globalize.translate('WatchTogetherChooseFilmHelp')}</Typography>
                 </Stack>
             ))}
+            {!isConnected && !item && (
+                <Button variant='outlined' size='large' startIcon={<AddLink />} onClick={onLink} disabled={isBusy} sx={{ minHeight: 48 }}>{globalize.translate('WatchLink')}</Button>
+            )}
+            {/* The page of links shows it anyway */}
+            {isConnected && !panel && <UpNext group={group} />}
             <Stack spacing={1.5}>
                 {group.Members.map(member => (
                     <Stack key={member.UserId} direction='row' spacing={1.5} sx={{ alignItems: 'center' }}>

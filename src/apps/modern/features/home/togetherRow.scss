@@ -133,6 +133,23 @@
     }
 }
 
+/* Two ways to begin, below the words */
+.togetherCard-start {
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.togetherCard-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+
+    > .togetherCard-action {
+        flex: 1 0 auto;
+        justify-content: center;
+    }
+}
+
 /* Nobody to watch with yet */
 .togetherCard-invite {
     flex: 1 0 auto;

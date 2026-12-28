@@ -1,0 +1,94 @@
+/* The picture lies free: nothing on this page is on top of it, as video sites want it */
+.linkPage {
+    position: fixed;
+    top: 0;
+    right: var(--chat-side);
+    bottom: var(--chat-bottom);
+    left: 0;
+    z-index: 1110;
+    display: grid;
+    grid-template: auto minmax(200px, 1fr) auto / minmax(0, 1fr);
+    grid-template-areas: "header" "picture" "below";
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    background: #000;
+    color: #fff;
+}
+
+.linkPage-header {
+    grid-area: header;
+    min-width: 0;
+
+    /* One line, a long title is cut short instead */
+    .linkPage-toolbar {
+        flex-wrap: nowrap;
+    }
+}
+
+.linkPage-picture {
+    grid-area: picture;
+    position: relative;
+    min-width: 200px;
+    min-height: 200px;
+    overflow: hidden;
+}
+
+.linkPage-below {
+    grid-area: below;
+    min-width: 0;
+}
+
+.linkPage-notices:not(:empty) {
+    padding: 0.75em;
+}
+
+.linkPage-aside {
+    grid-area: aside;
+    display: none;
+    min-width: 0;
+    padding: 1em;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    background: var(--jf-palette-background-paper, #17191f);
+}
+
+.linkPage-withAside .linkPage-aside {
+    display: block;
+}
+
+/* On a phone the rest of the height belongs to the queue */
+@media (max-width: 799px) and (orientation: portrait) {
+    .linkPage-withAside {
+        grid-template: auto max(200px, 56.25vw) auto minmax(0, 1fr) / minmax(0, 1fr);
+        grid-template-areas: "header" "picture" "below" "aside";
+    }
+}
+
+@media (min-width: 800px), (orientation: landscape) {
+    .linkPage-withAside {
+        grid-template: auto minmax(200px, 1fr) auto / minmax(0, 1fr) clamp(260px, 28vw, 380px);
+        grid-template-areas: "header header" "picture aside" "below aside";
+    }
+}
+
+/* A phone held sideways has hardly more height than the picture needs */
+@media (orientation: landscape) and (max-height: 499px) {
+    .linkPage {
+        overflow-y: auto;
+    }
+}
+
+/* More than one message at once would reach up to the picture */
+:root:has(.linkPage) .toastContainer > .toast:not(:last-child) {
+    display: none;
+}
+
+/* Beside the picture there is room for messages. The bottom is left to the field of the chat */
+@media (min-width: 800px) {
+    :root:has(.linkPage) .toastContainer {
+        right: 0;
+        bottom: 5em;
+        left: auto;
+        width: clamp(260px, 28vw, 380px);
+        box-sizing: border-box;
+    }
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { getBufferedSeconds, getCatchUpRate } from './catchUp';
+import { getBufferedSeconds, getCatchUpRate, getCoarseRate } from './catchUp';
 
 describe('getCatchUpRate', () => {
     it('leaves small differences alone, but finishes what it started', () => {
@@ -36,5 +36,25 @@ describe('getBufferedSeconds', () => {
         expect(getBufferedSeconds(video)).toBe(25);
         expect(getBufferedSeconds({ ...video, currentTime: 20 } as HTMLVideoElement)).toBe(0);
         expect(getBufferedSeconds(null)).toBe(0);
+    });
+});
+
+describe('getCoarseRate()', () => {
+    it('leaves small distances alone', () => {
+        expect(getCoarseRate(200, 1)).toBe(1);
+        expect(getCoarseRate(-300, 1)).toBe(1);
+    });
+
+    it('goes on until it is close', () => {
+        expect(getCoarseRate(500, 1)).toBe(1.25);
+        expect(getCoarseRate(200, 1.25)).toBe(1.25);
+        expect(getCoarseRate(50, 1.25)).toBe(1);
+        expect(getCoarseRate(-500, 1)).toBe(0.75);
+        expect(getCoarseRate(-200, 0.75)).toBe(0.75);
+    });
+
+    it('does not swing to the other side', () => {
+        expect(getCoarseRate(-150, 1.25)).toBe(1);
+        expect(getCoarseRate(150, 0.75)).toBe(1);
     });
 });

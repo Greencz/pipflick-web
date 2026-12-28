@@ -1,3 +1,4 @@
+import AddLink from '@mui/icons-material/AddLink';
 import ArrowBack from '@mui/icons-material/ArrowBack';
 import Close from '@mui/icons-material/Close';
 import Tune from '@mui/icons-material/Tune';
@@ -11,7 +12,8 @@ import Stack from '@mui/material/Stack';
 import { type Theme } from '@mui/material/styles';
 import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
-import React, { type FC, useCallback, useEffect, useState } from 'react';
+import React, { type FC, type PropsWithChildren, useCallback, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 
 import BrandMark from 'branding/BrandMark';
@@ -22,6 +24,9 @@ import globalize from 'lib/globalize';
 
 import { createGroup, leaveGroup, refreshGroups, updateGroup, useWatchGroups, useWatchPeople } from './api';
 import GroupDetails from './GroupDetails';
+import { useSlots } from './links/slots';
+import type { CheckedLink } from './links/types';
+import WatchLinkForm from './links/WatchLinkForm';
 import NewGroup from './NewGroup';
 import PersonDot from './PersonDot';
 import type { WatchGroup, WatchItem } from './types';
@@ -91,25 +96,49 @@ const InvitationRow: FC<InvitationRowProps> = ({ group, isBusy, onJoin, onDeclin
     );
 };
 
+/** A dialog, except where it would lie on top of the player of a video site. There it stands beside it. */
+const Frame: FC<PropsWithChildren<{ isOpen: boolean }>> = ({ isOpen, children }) => {
+    const isSmallScreen = useMediaQuery((t: Theme) => t.breakpoints.down('sm'));
+    const { panel } = useSlots();
+    if (panel) {
+        return isOpen ? createPortal(<section aria-labelledby='watch-together-title'>{children}</section>, panel) : null;
+    }
+    return (
+        <Dialog
+            open={isOpen}
+            onClose={watchTogether.closePanel}
+            fullWidth
+            maxWidth='xs'
+            fullScreen={isSmallScreen}
+            aria-labelledby='watch-together-title'
+            sx={{ zIndex: 1300 }}
+        >
+            {children}
+        </Dialog>
+    );
+};
+
 /** Everything about watching together: pick people, start, and look after a group. */
 const WatchTogetherPanel: FC = () => {
     const { api, user } = useApi();
-    const { isPanelOpen, item, connectedId, panelGroupId } = useWatchTogether();
+    const { isPanelOpen, isLinkWanted, item, connectedId, panelGroupId } = useWatchTogether();
     const { data: groups = [] } = useWatchGroups();
     const { data: people = [] } = useWatchPeople(isPanelOpen);
     const navigate = useNavigate();
-    const isSmallScreen = useMediaQuery((t: Theme) => t.breakpoints.down('sm'));
 
     const [ detailsId, setDetailsId ] = useState<string>();
     /** Whether the group was chosen from the list, so there is a way back to it. */
     const [ isFromList, setIsFromList ] = useState(false);
     const [ createdId, setCreatedId ] = useState<string>();
+    /** Asks for an address. */
+    const [ isLinkOpen, setIsLinkOpen ] = useState(false);
     const [ isBusy, setIsBusy ] = useState(false);
     const [ hasFailed, setHasFailed ] = useState(false);
 
     useEffect(() => {
         if (!isPanelOpen) return;
-        setDetailsId(panelGroupId ?? (connectedId && !item ? connectedId : undefined));
+        setDetailsId(panelGroupId ?? (connectedId && !item && !isLinkWanted ? connectedId : undefined));
+        setIsLinkOpen(!!isLinkWanted);
         setIsFromList(false);
         setCreatedId(undefined);
         setHasFailed(false);
@@ -174,6 +203,21 @@ const WatchTogetherPanel: FC = () => {
         else onDetails(groupId);
     }, [ item, onDetails, onStart ]);
 
+    const onOpenLink = useCallback(() => setIsLinkOpen(true), []);
+    const onCloseLink = useCallback(() => setIsLinkOpen(false), []);
+    const onLink = useCallback(async (link: CheckedLink) => {
+        const target = detailsId ?? connectedId;
+        if (!target) {
+            // Now the people. They are asked for on the page below this one
+            watchTogether.chooseLink(link);
+            setIsLinkOpen(false);
+            return;
+        }
+        if (target === connectedId) await watchTogether.addToQueue({ link });
+        else await watchTogether.connect(target, watchTogether.getLinkItem(link));
+        watchTogether.closePanel();
+    }, [ connectedId, detailsId ]);
+
     const onChooseFilm = useCallback(() => {
         watchTogether.closePanel();
         navigate('/home');
@@ -187,24 +231,18 @@ const WatchTogetherPanel: FC = () => {
 
     useBackToClose(isPanelOpen, watchTogether.closePanel);
     useBackToClose(isPanelOpen && !!details && isFromList, onBack);
+    useBackToClose(isPanelOpen && isLinkOpen, onCloseLink);
 
     let title = globalize.translate('WatchTogether');
-    if (details) title = getGroupName(details, user?.Id);
+    if (isLinkOpen) title = globalize.translate('WatchLink');
+    else if (details) title = getGroupName(details, user?.Id);
     else if (item) title = globalize.translate('WatchTogetherItem', item.name);
 
     return (
-        <Dialog
-            open={isPanelOpen}
-            onClose={watchTogether.closePanel}
-            fullWidth
-            maxWidth='xs'
-            fullScreen={isSmallScreen}
-            aria-labelledby='watch-together-title'
-            sx={{ zIndex: 1300 }}
-        >
-            <Stack direction='row' spacing={1} sx={{ alignItems: 'center', pl: details ? 1 : 3, pr: 1, pt: 1.5 }}>
-                {details && (
-                    <IconButton onClick={onBack} aria-label={globalize.translate('ButtonBack')} sx={{ width: 44, height: 44 }}><ArrowBack /></IconButton>
+        <Frame isOpen={isPanelOpen}>
+            <Stack direction='row' spacing={1} sx={{ alignItems: 'center', pl: details || isLinkOpen ? 1 : 3, pr: 1, pt: 1.5 }}>
+                {(details || isLinkOpen) && (
+                    <IconButton onClick={isLinkOpen ? onCloseLink : onBack} aria-label={globalize.translate('ButtonBack')} sx={{ width: 44, height: 44 }}><ArrowBack /></IconButton>
                 )}
                 <Typography id='watch-together-title' variant='h2' sx={{ flexGrow: 1, fontSize: '1.35rem', fontWeight: 700, overflowWrap: 'anywhere' }}>{title}</Typography>
                 <IconButton onClick={watchTogether.closePanel} aria-label={globalize.translate('ButtonClose')} sx={{ width: 44, height: 44 }}><Close /></IconButton>
@@ -212,7 +250,8 @@ const WatchTogetherPanel: FC = () => {
             <DialogContent>
                 {hasFailed && <Alert severity='error' sx={{ mb: 2 }}>{globalize.translate('WatchTogetherFailed')}</Alert>}
 
-                {details ? (
+                {isLinkOpen && <WatchLinkForm onLink={onLink} />}
+                {!isLinkOpen && details && (
                     <GroupDetails
                         key={details.Id}
                         group={details}
@@ -223,11 +262,16 @@ const WatchTogetherPanel: FC = () => {
                         onStart={onStart}
                         onChooseFilm={onChooseFilm}
                         onLeft={onBack}
+                        onLink={onOpenLink}
                         onError={onError}
                     />
-                ) : (
+                )}
+                {!isLinkOpen && !details && (
                     <Stack spacing={3}>
                         {!joined.length && !invitations.length && <Box sx={{ alignSelf: 'center' }}><BrandMark kind='together' size={140} /></Box>}
+                        {!item && (
+                            <Button variant='contained' size='large' startIcon={<AddLink />} onClick={onOpenLink} sx={{ minHeight: 52 }}>{globalize.translate('WatchLink')}</Button>
+                        )}
                         {invitations.length > 0 && (
                             <Box>
                                 <Typography variant='h3' sx={{ fontSize: '1rem', color: 'text.secondary' }}>{globalize.translate('WatchTogetherInvitations')}</Typography>
@@ -246,7 +290,7 @@ const WatchTogetherPanel: FC = () => {
                     </Stack>
                 )}
             </DialogContent>
-        </Dialog>
+        </Frame>
     );
 };
 

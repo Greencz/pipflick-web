@@ -3,6 +3,7 @@
  * @module components/syncPlay/core/QueueCore
  */
 
+import Events from '../../../utils/events.ts';
 import globalize from '../../../lib/globalize';
 import toast from '../../../components/toast/toast';
 import * as Helper from './Helper';
@@ -17,6 +18,9 @@ class QueueCore {
         this.playlist = [];
         /** Whether an item is being opened. */
         this.isStarting = false;
+        // Plays addresses from the internet, set by features/watchTogether.
+        this.linkStage = null;
+        this.receivedAt = 0;
     }
 
     /**
@@ -57,6 +61,8 @@ class QueueCore {
                 console.warn('SyncPlay updatePlayQueue: trying to apply old update.', newPlayQueue);
                 throw new Error('Trying to apply old update');
             }
+
+            Events.trigger(this.manager, 'queuechange');
 
             // Ignore if remote player is self-managed (has own SyncPlay manager running).
             if (this.manager.isRemote()) {
@@ -130,6 +136,7 @@ class QueueCore {
         const oldPlaylist = this.playlist;
 
         const itemIds = playQueueUpdate.Playlist.map(queueItem => queueItem.ItemId);
+        const receivedAt = Date.now();
 
         if (!itemIds.length) {
             if (this.lastPlayQueueUpdate && playQueueUpdate.LastUpdate.getTime() <= this.getLastUpdateTime()) {
@@ -143,6 +150,21 @@ class QueueCore {
                 playQueueUpdate: oldPlayQueueUpdate,
                 playlist: oldPlaylist
             });
+        }
+
+        const setMixedPlaylist = (items) => {
+            if (this.lastPlayQueueUpdate && playQueueUpdate.LastUpdate.getTime() <= this.getLastUpdateTime()) {
+                throw new Error('Trying to apply old update');
+            }
+
+            this.lastPlayQueueUpdate = playQueueUpdate;
+            this.receivedAt = receivedAt;
+            this.playlist = items;
+            return { playQueueUpdate: oldPlayQueueUpdate, playlist: oldPlaylist };
+        };
+
+        if (playQueueUpdate.Playlist.some(queueItem => queueItem.IsLink)) {
+            return this.getMixedItems(apiClient, playQueueUpdate.Playlist, serverId).then(setMixedPlaylist);
         }
 
         return Helper.getItemsForPlayback(apiClient, {
@@ -161,6 +183,7 @@ class QueueCore {
                 }
 
                 this.lastPlayQueueUpdate = playQueueUpdate;
+                this.receivedAt = receivedAt;
                 this.playlist = items;
 
                 return {
@@ -169,6 +192,94 @@ class QueueCore {
                 };
             });
         });
+    }
+
+    /**
+     * Gets the films and the addresses of a mixed queue, in its order.
+     * @param {Object} apiClient The ApiClient.
+     * @param {Array} queueItems The items as the server knows them.
+     * @param {string} serverId The server identifier.
+     * @returns {Promise<Array>} The items to play.
+     */
+    async getMixedItems(apiClient, queueItems, serverId) {
+        const filmIds = [...new Set(queueItems.filter(queueItem => !queueItem.IsLink).map(queueItem => queueItem.ItemId))];
+        const linkIds = queueItems.filter(queueItem => queueItem.IsLink).map(queueItem => queueItem.ItemId);
+        const [films, links] = await Promise.all([
+            filmIds.length ? Helper.getItemsForPlayback(apiClient, { Ids: filmIds.join(',') }).then(result => result.Items) : [],
+            this.linkStage?.getLinks(linkIds) ?? []
+        ]);
+
+        return queueItems.map(({ ItemId, PlaylistItemId, IsLink }) => {
+            const link = IsLink && links.find(i => i.Id === ItemId);
+            const film = !IsLink && films.find(i => i.Id === ItemId);
+            return {
+                Id: ItemId,
+                Name: link?.Title ?? '',
+                RunTimeTicks: link?.RunTimeTicks ?? undefined,
+                MediaType: 'Video',
+                Type: 'Video',
+                ServerId: serverId,
+                ...film,
+                IsLink,
+                Link: link || undefined,
+                PlaylistItemId
+            };
+        });
+    }
+
+    /**
+     * Gets where the group is right now, also before this device has started.
+     * @returns {number} The position, in milliseconds.
+     */
+    getGroupMillis() {
+        const command = this.manager.getLastPlaybackCommand();
+        let ticks;
+        if (command && command.PlaylistItemId === this.getCurrentPlaylistItemId() && command.EmittedAt.getTime() >= this.getLastUpdateTime()) {
+            ticks = command.PositionTicks;
+            if (command.Command === 'Unpause') {
+                ticks = Math.max(this.manager.getPlaybackCore().estimateCurrentTicks(ticks, command.When), ticks);
+            }
+        } else {
+            ticks = this.getStartPositionTicks();
+            if (this.lastPlayQueueUpdate?.IsPlaying) ticks += (Date.now() - this.receivedAt) * Helper.TicksPerMillisecond;
+        }
+
+        const runTime = this.getCurrentItem()?.RunTimeTicks;
+        return Math.max(runTime ? Math.min(ticks, runTime) : ticks, 0) / Helper.TicksPerMillisecond;
+    }
+
+    /**
+     * Plays the current address. Unlike a film it may take its time, an advertisement can come first.
+     * @param {Object} apiClient The ApiClient.
+     */
+    startLink(apiClient) {
+        const item = this.getCurrentItem();
+        if (!this.linkStage || !item.Link) {
+            toast(globalize.translate('MessageSyncPlayErrorMedia'));
+            this.manager.haltGroupPlayback(apiClient);
+            return;
+        }
+
+        this.linkStage.open(item.Link, () => this.getGroupMillis(), () => this.sendReady(apiClient)).catch((error) => {
+            console.error('SyncPlay startLink:', error);
+        });
+    }
+
+    /**
+     * Gets the queue with who added what.
+     * @returns {Array} The items, each with an AddedBy.
+     */
+    getSharedQueue() {
+        const added = this.lastPlayQueueUpdate?.Playlist ?? [];
+        return this.playlist.map((item, i) => ({ ...item, AddedBy: added[i]?.AddedBy }));
+    }
+
+    /**
+     * Gets the current item of the queue.
+     * @returns {Object} The item, or undefined.
+     */
+    getCurrentItem() {
+        return this.playlist[this.getCurrentPlaylistIndex()];
     }
 
     /**
@@ -246,6 +357,17 @@ class QueueCore {
             startPositionTicks = this.manager.getPlaybackCore().estimateCurrentTicks(oldStartPositionTicks, lastQueueUpdateDate);
         }
 
+        if (this.getCurrentItem()?.IsLink) {
+            this.startLink(apiClient);
+            return;
+        }
+
+        if (this.linkStage?.isOpen()) {
+            this.isStarting = true;
+            this.linkStage.close().then(() => this.startPlayback(apiClient));
+            return;
+        }
+
         const serverId = apiClient.serverInfo().Id;
         const playerWrapper = this.manager.getPlayerWrapper();
 
@@ -258,10 +380,12 @@ class QueueCore {
 
         this.scheduleReadyRequestOnPlaybackStart(apiClient, 'startPlayback');
 
+        // The library does not know the addresses, so only the current film is looked up next to them.
+        const hasLinks = this.playlist.some(item => item.IsLink);
         playerWrapper.localPlay({
-            ids: this.getPlaylistAsItemIds(),
+            ids: hasLinks ? [currentItem.Id] : this.getPlaylistAsItemIds(),
             startPositionTicks: startPositionTicks,
-            startIndex: this.getCurrentPlaylistIndex(),
+            startIndex: hasLinks ? 0 : this.getCurrentPlaylistIndex(),
             serverId: serverId
         }).catch((error) => {
             console.error(error);
@@ -277,6 +401,11 @@ class QueueCore {
     setCurrentPlaylistItem(apiClient, playlistItemId) {
         if (!this.manager.isFollowingGroupPlayback()) {
             console.debug('SyncPlay setCurrentPlaylistItem: ignoring, not following playback.');
+            return;
+        }
+
+        if (this.getCurrentItem()?.IsLink || this.linkStage?.isOpen()) {
+            this.startPlayback(apiClient);
             return;
         }
 

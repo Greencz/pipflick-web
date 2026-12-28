@@ -93,14 +93,17 @@ const ListCard: FC<{ list: SavedList }> = ({ list }) => {
 const StartCard: FC = () => {
     const onStart = useCallback(() => watchTogether.openPanel(), []);
     return (
-        <li className='togetherCard'>
-            <span className='togetherCard-people'><BrandMark kind='together' size={72} /></span>
+        <li className='togetherCard togetherCard-start'>
             <div className='togetherCard-body'>
+                <BrandMark kind='together' size={72} />
                 <div>
                     <h3 className='togetherCard-name'>{globalize.translate('HomeTogetherNew')}</h3>
                     <p className='togetherCard-about'>{globalize.translate('HomeTogetherNewHelp')}</p>
                 </div>
+            </div>
+            <div className='togetherCard-actions'>
                 <button type='button' className='togetherCard-action' onClick={onStart}>{globalize.translate('HomeTogetherChoose')}</button>
+                <button type='button' className='togetherCard-action' onClick={watchTogether.openLinkPanel}>{globalize.translate('WatchLink')}</button>
             </div>
         </li>
     );

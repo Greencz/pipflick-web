@@ -5,7 +5,7 @@
 
 import Events from '../../../utils/events.ts';
 import { toBoolean, toFloat } from '../../../utils/string.ts';
-import { getBufferedSeconds, getCatchUpRate } from './catchUp.ts';
+import { getBufferedSeconds, getCatchUpRate, getCoarseRate } from './catchUp.ts';
 import * as Helper from './Helper';
 import { getSetting } from './Settings';
 
@@ -15,6 +15,11 @@ const JUMP_DISTANCE = 10000;
 const JUMP_PAUSE = 30000;
 /** Differences below this, in milliseconds, are made up by playing faster and not by a jump, which stops the film. */
 const LATE_START_DISTANCE = 3000;
+/** Milliseconds after which a player with a few speeds jumps, and one with none. */
+const COARSE_JUMP_DISTANCE = 5000;
+const ROUGH_JUMP_DISTANCE = 1200;
+/** Milliseconds between two of those jumps, each of them loads for a moment. */
+const ROUGH_JUMP_PAUSE = 10000;
 
 /**
  * Class that manages the playback of SyncPlay.
@@ -140,9 +145,9 @@ class PlaybackCore {
     /**
      * Called by player wrapper when player is buffering.
      */
-    onBuffering() {
+    onBuffering(isAd = false) {
         this.playerIsBuffering = true;
-        this.sendBufferingRequest(true);
+        this.sendBufferingRequest(true, isAd);
         Events.trigger(this.manager, 'buffering');
     }
 
@@ -150,7 +155,7 @@ class PlaybackCore {
      * Sends a buffering request to the server.
      * @param {boolean} isBuffering Whether this client is buffering or not.
      */
-    async sendBufferingRequest(isBuffering = true) {
+    async sendBufferingRequest(isBuffering = true, isAd = false) {
         const playerWrapper = this.manager.getPlayerWrapper();
         const currentPosition = (playerWrapper.currentTimeAsync ?
             await playerWrapper.currentTimeAsync() :
@@ -171,6 +176,7 @@ class PlaybackCore {
 
         const apiClient = this.manager.getApiClient();
         if (isBuffering) {
+            if (isAd) options.IsAd = true;
             apiClient.requestSyncPlayBuffering(options);
         } else {
             apiClient.requestSyncPlayReady(options);
@@ -549,14 +555,45 @@ class PlaybackCore {
             return;
         }
 
+        const speedSteps = playerWrapper.getSpeedSteps?.() ?? 'fine';
+        if (speedSteps !== 'fine') {
+            this.keepUpRoughly(playerWrapper, behindMillis, speedSteps);
+            return;
+        }
+
         const isTooFar = behindMillis < -JUMP_DISTANCE || (this.behindMode === 'PauseEveryone' && behindMillis > JUMP_DISTANCE);
         if (isTooFar && Date.now() - this.lastJump > JUMP_PAUSE) {
             this.jumpToGroup();
             return;
         }
 
-        const video = document.querySelector('.htmlvideoplayer');
-        this.setRate(playerWrapper, getCatchUpRate(behindMillis, playerWrapper.getPlaybackRate(), getBufferedSeconds(video)));
+        this.setRate(playerWrapper, getCatchUpRate(behindMillis, playerWrapper.getPlaybackRate(), this.getBufferedSeconds(playerWrapper)));
+    }
+
+    /**
+     * Players of video sites know only a few speeds or none, so they are allowed to be a little further apart.
+     * @param {Object} playerWrapper The player.
+     * @param {number} behindMillis How far behind the group the player is, negative when ahead.
+     * @param {string} speedSteps Whether there are 'coarse' steps or 'none'.
+     */
+    keepUpRoughly(playerWrapper, behindMillis, speedSteps) {
+        const maxDistance = speedSteps === 'none' ? ROUGH_JUMP_DISTANCE : COARSE_JUMP_DISTANCE;
+        const isTooFar = Math.abs(behindMillis) > maxDistance && (this.behindMode === 'PauseEveryone' || behindMillis < 0 || speedSteps === 'none');
+        if (isTooFar && Date.now() - this.lastJump > ROUGH_JUMP_PAUSE) {
+            this.jumpToGroup();
+            return;
+        }
+
+        if (speedSteps === 'coarse') this.setRate(playerWrapper, getCoarseRate(behindMillis, playerWrapper.getPlaybackRate()));
+    }
+
+    /**
+     * Gets how much is loaded ahead of the picture.
+     * @param {Object} playerWrapper The player.
+     * @returns {number} The seconds.
+     */
+    getBufferedSeconds(playerWrapper) {
+        return playerWrapper.getBufferedSeconds?.() ?? getBufferedSeconds(document.querySelector('.htmlvideoplayer'));
     }
 
     /**
@@ -567,9 +604,11 @@ class PlaybackCore {
         const positionTicks = this.pauseAtTicks;
         const behindMillis = positionTicks / Helper.TicksPerMillisecond - currentPosition;
         if (behindMillis > 0) {
-            const video = document.querySelector('.htmlvideoplayer');
             const playerWrapper = this.manager.getPlayerWrapper();
-            this.setRate(playerWrapper, getCatchUpRate(behindMillis, playerWrapper.getPlaybackRate(), getBufferedSeconds(video)));
+            const rate = playerWrapper.getPlaybackRate();
+            this.setRate(playerWrapper, playerWrapper.getSpeedSteps?.() === 'coarse' ?
+                getCoarseRate(behindMillis, rate) :
+                getCatchUpRate(behindMillis, rate, this.getBufferedSeconds(playerWrapper)));
             return;
         }
 

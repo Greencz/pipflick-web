@@ -29,6 +29,20 @@ export const getCatchUpRate = (behindMs: number, currentRate: number, bufferedSe
     return Math.round(rate * 100) / 100;
 };
 
+/** The nearest speeds YouTube offers. */
+const COARSE_FASTER = 1.25;
+const COARSE_SLOWER = 0.75;
+const COARSE_START_MS = 350;
+const COARSE_STOP_MS = 90;
+
+/** The speed for a player that only knows a few of them. */
+export const getCoarseRate = (behindMs: number, currentRate: number) => {
+    const distance = Math.abs(behindMs);
+    const isCorrecting = behindMs > 0 ? currentRate > 1 : currentRate < 1;
+    if (distance < (isCorrecting ? COARSE_STOP_MS : COARSE_START_MS)) return 1;
+    return behindMs > 0 ? COARSE_FASTER : COARSE_SLOWER;
+};
+
 /** How many seconds of the film are loaded after the current position. */
 export const getBufferedSeconds = (video: HTMLVideoElement | null) => {
     if (!video) return 0;

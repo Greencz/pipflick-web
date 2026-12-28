@@ -1,5 +1,7 @@
 import type { BehindMode } from 'plugins/syncPlay/core/catchUp';
 
+import type { CheckedLink } from './links/types';
+
 export type { BehindMode };
 
 export interface WatchGroupMember {
@@ -19,6 +21,8 @@ export interface WatchGroup {
     Members: WatchGroupMember[]
     ItemId?: string | null
     ItemName?: string | null
+    /** It is an address from the internet and not in the library. */
+    IsLink?: boolean
     PositionTicks: number
     RunTimeTicks: number
     IsLive: boolean
@@ -37,6 +41,8 @@ export interface WatchItem {
     name: string
     serverId: string
     startPositionTicks: number
+    /** An address instead of something from the library, which has no id yet. */
+    link?: CheckedLink
 }
 
 export interface WatchMessage {
@@ -54,7 +60,7 @@ export interface WatchUpdate {
     Message?: WatchMessage | null
 }
 
-export type DelayReason = 'None' | 'Connection' | 'Server' | 'Device';
+export type DelayReason = 'None' | 'Connection' | 'Server' | 'Device' | 'Ad' | 'Error' | 'Blocked';
 
 /** Where one device of a group is in the film, as told by the server. */
 export interface WatchStatus {

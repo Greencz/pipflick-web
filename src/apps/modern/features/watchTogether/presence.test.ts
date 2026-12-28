@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { getBehindSeconds, isWaitingForJump, projectPosition } from './presence';
+import { getBehindSeconds, getOwnPosition, isWaitingForJump, projectPosition } from './presence';
 
 describe('getBehindSeconds', () => {
     it('counts small differences as together', () => {
@@ -26,5 +26,16 @@ describe('projectPosition', () => {
         expect(projectPosition({ ...status, IsStalled: true }, 1500)).toBe(5000);
         expect(projectPosition({ ...status, IsPlaying: false }, 1500)).toBe(5000);
         expect(projectPosition(status, -300)).toBe(5000);
+    });
+});
+
+describe('getOwnPosition', () => {
+    it('does not say 0:00 while a link is still starting', () => {
+        expect(getOwnPosition({ positionMs: 67000 }, 0)).toBe(67000);
+    });
+
+    it('believes the player of a film', () => {
+        expect(getOwnPosition({}, 5000)).toBe(5000);
+        expect(getOwnPosition(undefined, 5000)).toBe(5000);
     });
 });

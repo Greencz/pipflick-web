@@ -9,6 +9,7 @@ import SyncPlay from './core';
 import SyncPlayNoActivePlayer from './ui/players/NoActivePlayer';
 import SyncPlayHtmlVideoPlayer from './ui/players/HtmlVideoPlayer';
 import SyncPlayHtmlAudioPlayer from './ui/players/HtmlAudioPlayer';
+import SyncPlayLinkPlayer from './ui/players/LinkPlayer';
 
 class SyncPlayPlugin implements Plugin {
     name: string;
@@ -35,6 +36,7 @@ class SyncPlayPlugin implements Plugin {
         SyncPlay.PlayerFactory.setDefaultWrapper(SyncPlayNoActivePlayer);
         SyncPlay.PlayerFactory.registerWrapper(SyncPlayHtmlVideoPlayer);
         SyncPlay.PlayerFactory.registerWrapper(SyncPlayHtmlAudioPlayer);
+        SyncPlay.PlayerFactory.registerWrapper(SyncPlayLinkPlayer);
 
         // Listen for player changes.
         Events.on(playbackManager, 'playerchange', (_, newPlayer) => {

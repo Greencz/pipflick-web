@@ -31,6 +31,22 @@ export interface StatusReport {
     BufferedSeconds: number
     /** The part of the film this device waits for, when that is not where it is. */
     WaitsForTicks?: number
+    /** Why it stands still, when this device knows it better than the server. */
+    Reason?: DelayReason
+}
+
+/** The picture on this device. */
+interface Picture {
+    /** Where the group is, as long as it has not said so itself. */
+    groupMs?: number
+    /** Where this device is, when the player itself can not tell yet. */
+    positionMs?: number
+    durationMs: number
+    isPlaying: boolean
+    isStill: boolean
+    hasEnded: boolean
+    bufferedSeconds: number
+    reason?: DelayReason
 }
 
 interface Heard {
@@ -45,7 +61,7 @@ interface Heard {
 /** The parts of SyncPlay that know where the group is. */
 interface SyncPlayManager {
     getPlaybackCore: () => { getGroupPosition: () => number | null, lastCommand?: { Command: string } | null }
-    getPlayerWrapper: () => { currentTime: () => number }
+    getPlayerWrapper: () => { currentTime: () => number, getPicture?: () => Picture | undefined }
     getTimeSyncCore: () => { localDateToRemote: (date: Date) => Date, remoteDateToLocal: (date: Date) => Date }
 }
 
@@ -68,6 +84,26 @@ export const isWaitingForJump = (positionMs: number, positionBeforeJumpMs: numbe
     positionBeforeJumpMs !== null && Math.abs(positionMs - positionBeforeJumpMs) < JUMP_MIN
 );
 
+/**
+ * Somebody who is still starting is nowhere yet. The player would say 0:00,
+ * and the others would read that they are an hour behind.
+ */
+export const getOwnPosition = (picture: { positionMs?: number } | undefined, playerMs: number) => picture?.positionMs ?? playerMs;
+
+/** The film, unless something else is playing that knows about itself. */
+const getPicture = (manager: SyncPlayManager): Picture | undefined => {
+    const wrapper = manager.getPlayerWrapper();
+    if (wrapper.getPicture) return wrapper.getPicture();
+    const video = document.querySelector<HTMLVideoElement>('.htmlvideoplayer');
+    return video ? {
+        durationMs: (video.duration || 0) * 1000,
+        isPlaying: !video.paused,
+        isStill: video.readyState < HTMLMediaElement.HAVE_FUTURE_DATA,
+        hasEnded: video.ended,
+        bufferedSeconds: getBufferedSeconds(video)
+    } : undefined;
+};
+
 /** The same after a refresh, or the others would see this device twice for a while. */
 const getKey = () => {
     const key = sessionStorage.getItem(KEY_NAME) ?? Math.random().toString(36).slice(2);
@@ -85,6 +121,7 @@ class PresenceTracker {
     private stalledSince = 0;
     private lastReport = 0;
     private wasStalled = false;
+    private lastReason?: DelayReason;
     private jumpedAt = 0;
     private lastPosition = 0;
     private positionBeforeJump: number | null = null;
@@ -142,8 +179,8 @@ class PresenceTracker {
 
     private tick() {
         const core = this.manager?.getPlaybackCore();
-        const groupPosition = core?.getGroupPosition() ?? null;
-        const video = document.querySelector<HTMLVideoElement>('.htmlvideoplayer');
+        const picture = this.manager && getPicture(this.manager);
+        const groupPosition = core?.getGroupPosition() ?? picture?.groupMs ?? null;
         const now = Date.now();
 
         if (groupPosition === null) {
@@ -152,12 +189,12 @@ class PresenceTracker {
         }
 
         this.noticeJump(groupPosition, now);
-        this.lastPosition = this.manager!.getPlayerWrapper().currentTime();
+        this.lastPosition = getOwnPosition(picture, this.manager!.getPlayerWrapper().currentTime());
         if (!isWaitingForJump(this.lastPosition, this.positionBeforeJump)) this.positionBeforeJump = null;
         const hasSettled = now - this.jumpedAt >= JUMP_SETTLE;
-        if (video && !video.ended && hasSettled) this.report(video, groupPosition, now);
+        if (picture && !picture.hasEnded && hasSettled) this.report(picture, groupPosition, now);
 
-        const runTime = (video?.duration || 0) * 1000;
+        const runTime = picture?.durationMs ?? 0;
         const people: Presence[] = [];
         this.heard.forEach((heard, id) => {
             const { status } = heard;
@@ -196,25 +233,28 @@ class PresenceTracker {
         this.lastReport = 0;
     }
 
-    private report(video: HTMLVideoElement, groupPosition: number, now: number) {
-        if (video.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) this.stalledSince = 0;
+    private report(picture: Picture, groupPosition: number, now: number) {
+        if (!picture.isStill) this.stalledSince = 0;
         else if (!this.stalledSince) this.stalledSince = now;
 
         const isStalled = !!this.stalledSince && now - this.stalledSince >= STALL_MIN;
-        if (isStalled === this.wasStalled && now - this.lastReport < REPORT_EVERY) return;
+        const reason = isStalled && picture.reason !== 'None' ? picture.reason : undefined;
+        if (isStalled === this.wasStalled && reason === this.lastReason && now - this.lastReport < REPORT_EVERY) return;
         this.wasStalled = isStalled;
+        this.lastReason = reason;
         this.lastReport = now;
 
-        const position = this.manager!.getPlayerWrapper().currentTime();
+        const position = this.lastPosition;
         this.send?.({
             Key: this.key,
             PositionTicks: Math.max(Math.round(position * TICKS_PER_MS), 0),
             When: this.manager!.getTimeSyncCore().localDateToRemote(new Date(now)).toISOString(),
-            IsPlaying: !video.paused,
+            IsPlaying: picture.isPlaying,
             IsStalled: isStalled,
             IsBehind: getBehindSeconds(groupPosition, position) > 0,
-            BufferedSeconds: getBufferedSeconds(video),
-            WaitsForTicks: this.positionBeforeJump === null ? undefined : Math.max(Math.round(groupPosition * TICKS_PER_MS), 0)
+            BufferedSeconds: picture.bufferedSeconds,
+            WaitsForTicks: this.positionBeforeJump === null ? undefined : Math.max(Math.round(groupPosition * TICKS_PER_MS), 0),
+            Reason: reason
         });
     }
 }

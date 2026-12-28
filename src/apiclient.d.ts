@@ -255,7 +255,7 @@ declare module 'jellyfin-apiclient' {
         requestSyncPlayRemoveFromPlaylist(options?: RemoveFromPlaylistRequestDto): Promise<void>;
         requestSyncPlaySeek(options?: SeekRequestDto): Promise<void>;
         requestSyncPlaySetIgnoreWait(options?: IgnoreWaitRequestDto): Promise<void>;
-        requestSyncPlaySetNewQueue(options?: NewGroupRequestDto): Promise<void>;
+        requestSyncPlaySetNewQueue(options?: PlayRequestDto): Promise<void>;
         requestSyncPlaySetPlaylistItem(options?: SetPlaylistItemRequestDto): Promise<void>;
         requestSyncPlaySetRepeatMode(options?: SetRepeatModeRequestDto): Promise<void>;
         requestSyncPlaySetShuffleMode(options?: SetShuffleModeRequestDto): Promise<void>;

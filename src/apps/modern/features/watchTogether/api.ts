@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useApi } from 'hooks/useApi';
 import { queryClient } from 'utils/query/queryClient';
 
+import type { CheckedLink, WatchLink } from './links/types';
 import type { StatusReport } from './presence';
 import type { BehindMode, WatchGroup, WatchMessage, WatchPerson } from './types';
 import { mergeMessages } from './utils';
@@ -39,6 +40,18 @@ export const connectToGroup = (api: Api, groupId: string, resume: boolean) => (
 export const leaveGroup = (api: Api, groupId: string) => request<void>(api, 'POST', `Groups/${groupId}/Leave`);
 
 export const reportStatus = (api: Api, report: StatusReport) => request<void>(api, 'POST', 'Status', report);
+
+/** Addresses from the internet that stand in the queue of a group. */
+export const getLinks = (api: Api, groupId: string) => request<WatchLink[]>(api, 'GET', `Groups/${groupId}/Links`);
+
+/** The server only keeps the address, it never opens it. */
+export const addLink = (api: Api, groupId: string, { url, kind, title, runTimeTicks }: CheckedLink) => (
+    request<WatchLink>(api, 'POST', `Groups/${groupId}/Links`, { Url: url, Kind: kind, Title: title, RunTimeTicks: runTimeTicks })
+);
+
+export const setLinkRunTime = (api: Api, groupId: string, linkId: string, runTimeTicks: number) => (
+    request<void>(api, 'POST', `Groups/${groupId}/Links/${linkId}`, { RunTimeTicks: runTimeTicks })
+);
 
 /** How many messages to load at once. */
 export const MESSAGES_PAGE = 50;
