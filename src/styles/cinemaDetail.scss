@@ -223,6 +223,9 @@ body:has(.cinemaDetailPage:not(.hide)) .backgroundContainer.withBackdrop {
 
     .itemBackdrop {
         height: 62vh;
+
+        /* Only the transition is in here. Fading it in with the picture would show a seam until then */
+        animation: none;
     }
 
     .detailRibbon {
