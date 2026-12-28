@@ -6,6 +6,7 @@ import globalize from 'lib/globalize';
 
 import { refreshRequests } from '../requests/api';
 import { getNoticeText } from '../requests/utils';
+import { useHiddenTitles } from '../statistics/api';
 
 import { refreshFriends, refreshLists } from './api';
 import SaveDialog from './SaveDialog';
@@ -14,6 +15,7 @@ import type { SocialUpdate } from './types';
 /** Listens for what friends do, and asks where to save something. Present on every page. */
 const SocialHost: FC = () => {
     const { __legacyApiClient__: apiClient, user } = useApi();
+    useHiddenTitles();
 
     useEffect(() => {
         if (!apiClient || !user) return;

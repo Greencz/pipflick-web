@@ -1,5 +1,6 @@
 import { openSaveDialog } from 'apps/modern/features/social/saveStore';
 import { getSaveableItem } from 'apps/modern/features/social/utils';
+import { isTitleHidden, setTitleHidden } from 'apps/modern/features/statistics/api';
 import { BaseItemKind } from '@jellyfin/sdk/lib/generated-client/models/base-item-kind';
 import { getLibraryApi } from '@jellyfin/sdk/lib/utils/api/library-api';
 
@@ -148,6 +149,15 @@ export async function getCommands(options) {
                 id: 'savetolist',
                 icon: 'bookmark_add'
             });
+
+            if (item.Type !== 'BoxSet') {
+                const isHidden = isTitleHidden(getSaveableItem(item).id, user.Id);
+                commands.push({
+                    name: globalize.translate(isHidden ? 'StatisticsShowFriends' : 'StatisticsHideFriends'),
+                    id: isHidden ? 'showtofriends' : 'hidefromfriends',
+                    icon: isHidden ? 'visibility' : 'visibility_off'
+                });
+            }
         }
 
         if (itemHelper.supportsAddingToCollection(item) && (user.Policy.IsAdministrator || user.Policy.EnableCollectionManagement)) {
@@ -413,6 +423,15 @@ function executeCommand(item, id, options) {
                         serverId: serverId
                     }).then(getResolveFunction(resolve, id, true), getResolveFunction(resolve, id));
                 });
+                break;
+            case 'hidefromfriends':
+            case 'showtofriends':
+                setTitleHidden(api, getSaveableItem(item).id, id === 'hidefromfriends').then(() => {
+                    toast(globalize.translate(id === 'hidefromfriends' ? 'StatisticsHiddenToast' : 'StatisticsShownToast', getSaveableItem(item).name));
+                }).catch(err => {
+                    console.error('[itemContextMenu] could not hide it', err);
+                    toast(globalize.translate('SocialFailed'));
+                }).finally(getResolveFunction(resolve, id));
                 break;
             case 'savetolist':
                 openSaveDialog(getSaveableItem(item));

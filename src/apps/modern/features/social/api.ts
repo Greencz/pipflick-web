@@ -27,6 +27,8 @@ export const request = async <T>(api: Api, method: 'GET' | 'POST' | 'DELETE', pa
 export const refreshFriends = async () => {
     await Promise.all([
         queryClient.invalidateQueries({ queryKey: FRIENDS_KEY }),
+        // Friends are compared there
+        queryClient.invalidateQueries({ queryKey: [ 'Social', 'Statistics' ] }),
         queryClient.invalidateQueries({ queryKey: [ 'WatchTogether', 'People' ] })
     ]);
 };

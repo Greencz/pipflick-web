@@ -1,6 +1,7 @@
 import AccountCircle from '@mui/icons-material/AccountCircle';
 import AppSettingsAlt from '@mui/icons-material/AppSettingsAlt';
 import AddToQueue from '@mui/icons-material/AddToQueue';
+import BarChart from '@mui/icons-material/BarChart';
 import Bookmarks from '@mui/icons-material/Bookmarks';
 import Close from '@mui/icons-material/Close';
 import DashboardIcon from '@mui/icons-material/Dashboard';
@@ -115,6 +116,14 @@ const AppUserMenu: FC<AppUserMenuProps> = ({
                 </ListItemIcon>
                 <ListItemText>
                     {globalize.translate('Lists')}
+                </ListItemText>
+            </MenuItem>
+            <MenuItem component={Link} to='/statistics' onClick={onMenuClose}>
+                <ListItemIcon>
+                    <BarChart />
+                </ListItemIcon>
+                <ListItemText>
+                    {globalize.translate('Statistics')}
                 </ListItemText>
             </MenuItem>
             {(requests?.IsAvailable || !!requests?.Items.length) && (
