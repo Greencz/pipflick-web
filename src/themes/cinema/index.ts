@@ -22,8 +22,8 @@ const theme = buildCustomColorScheme({
             light: '#ff8fa3'
         },
         background: {
-            default: '#180b2a',
-            paper: '#2b1845'
+            default: '#130c1d',
+            paper: '#231834'
         },
         text: {
             primary: '#f6f0ff',
@@ -31,11 +31,11 @@ const theme = buildCustomColorScheme({
         },
         divider: 'rgba(205, 192, 224, 0.16)',
         AppBar: {
-            defaultBg: '#1d1030'
+            defaultBg: '#170f22'
         },
         Button: {
-            inheritContainedBg: '#3f2b5c',
-            inheritContainedHoverBg: '#503873'
+            inheritContainedBg: '#33254a',
+            inheritContainedHoverBg: '#443262'
         },
         FilledInput: {
             bg: 'rgba(205, 180, 255, 0.1)'

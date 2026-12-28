@@ -6,8 +6,14 @@
     --pf-font-heading: "Outfit Variable", "Noto Sans", sans-serif;
     --pf-popcorn: #ffe6a8;
     --pf-plum: #2a1040;
-    --pf-together: linear-gradient(120deg, #7c45dc, #5a27b0);
-    --pf-glow: #2f1659;
+    --pf-together: linear-gradient(120deg, #7040cc, #532aa0);
+
+    /* A card is large, so it is quieter than the button */
+    --pf-card: linear-gradient(120deg, #452a7c, #33205c);
+    --pf-glow: #21133a;
+
+    /* What lies over a picture to keep the text readable, as the parts of a colour */
+    --pf-shade: 24, 13, 42;
 
     /* Height of the bar at the bottom of a phone, zero without one */
     /* stylelint-disable-next-line length-zero-no-unit -- calc() needs it */

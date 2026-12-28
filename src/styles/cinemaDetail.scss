@@ -13,7 +13,7 @@
         content: "";
         position: absolute;
         inset: 0;
-        background: linear-gradient(180deg, transparent 25%, rgba(34, 15, 66, 0.6) 65%, var(--pf-glow) 100%);
+        background: linear-gradient(180deg, transparent 25%, rgba(var(--pf-shade), 0.6) 65%, var(--pf-glow) 100%);
     }
 
     .detailRibbon {
@@ -189,7 +189,7 @@
         mask-image: linear-gradient(180deg, #000 45%, transparent 100%);
 
         &::before {
-            background: linear-gradient(180deg, rgba(24, 11, 42, 0.75) 0, rgba(24, 11, 42, 0) 8rem) !important;
+            background: linear-gradient(180deg, rgba(var(--pf-shade), 0.75) 0, rgba(var(--pf-shade), 0) 8rem) !important;
         }
 
         &::after {
@@ -205,7 +205,7 @@
 /* The picture of a computer is behind the page, and what lies over it is there for other pages */
 body:has(.cinemaDetailPage:not(.hide)) .backgroundContainer.withBackdrop {
     opacity: 1;
-    background: linear-gradient(180deg, rgba(24, 11, 42, 0.8) 0, rgba(24, 11, 42, 0.1) 11rem);
+    background: linear-gradient(180deg, rgba(var(--pf-shade), 0.8) 0, rgba(var(--pf-shade), 0.1) 11rem);
 }
 
 @media (min-width: 601px) {
