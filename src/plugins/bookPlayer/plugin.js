@@ -144,6 +144,9 @@ export class BookPlayer {
         if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
 
         const key = keyboardnavigation.getKeyName(e);
+        // The table of contents is a dialog over the book, which leaves Escape to the book
+        const isClosingToc = key === 'Escape' && this.tocElement;
+        if (!isClosingToc && keyboardnavigation.hasOwnKeys(e.target, this.mediaElement)) return;
 
         if (!this.loaded) return;
         switch (key) {

@@ -6,18 +6,19 @@ import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Divider from '@mui/material/Divider';
 import IconButton from '@mui/material/IconButton';
-import List from '@mui/material/List';
 import ListItemButton from '@mui/material/ListItemButton';
 import ListItemIcon from '@mui/material/ListItemIcon';
 import ListItemText from '@mui/material/ListItemText';
 import MenuItem from '@mui/material/MenuItem';
+import MenuList from '@mui/material/MenuList';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import type { MediaStream } from '@jellyfin/sdk/lib/generated-client/models/media-stream';
-import React, { type ChangeEvent, type FC, useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import React, { type ChangeEvent, type FC, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 import { getSubtitleFits, subscribeToSubtitleFits, type SubtitleFitState } from 'components/playback/subtitleFits';
+import { useBackToClose } from 'hooks/useBackToClose';
 import globalize from 'lib/globalize';
 
 import FindSubtitles from './FindSubtitles';
@@ -110,11 +111,15 @@ const OpenPanel: FC = () => {
     const fits = useSyncExternalStore(subscribeToSubtitleFits, getSubtitleFits);
     const [ isFinding, setIsFinding ] = useState(false);
     const [ isShowingWrong, setIsShowingWrong ] = useState(false);
+    const panel = useRef<HTMLElement>(null);
+    const hasState = !!state;
 
     const onClose = useCallback(() => setSubtitlesPanelOpen(false), []);
     const onFind = useCallback(() => setIsFinding(true), []);
     const onShowWrong = useCallback(() => setIsShowingWrong(i => !i), []);
     const onBack = useCallback(() => setIsFinding(false), []);
+    useBackToClose(true, onClose);
+    useBackToClose(isFinding, onBack);
     const onSecondChange = useCallback((e: ChangeEvent<HTMLInputElement>) => selectSecond(Number(e.target.value)), [ selectSecond ]);
     const onAdded = useCallback(async (index: number) => {
         await add(index);
@@ -123,7 +128,8 @@ const OpenPanel: FC = () => {
 
     useEffect(() => {
         const onKeyDown = (e: KeyboardEvent) => {
-            if (e.key !== 'Escape') return;
+            // A menu or dialog over the panel closes first
+            if (e.key !== 'Escape' || (e.target instanceof Element && e.target.closest('.MuiModal-root'))) return;
             e.stopPropagation();
             onClose();
         };
@@ -140,6 +146,20 @@ const OpenPanel: FC = () => {
         };
     }, [ onClose ]);
 
+    // The keys are for the panel as long as it is open, and for the film again afterwards
+    useEffect(() => {
+        const before = document.activeElement;
+        return () => {
+            const { activeElement } = document;
+            if ((!activeElement || activeElement === document.body) && before instanceof HTMLElement) before.focus({ preventScroll: true });
+        };
+    }, []);
+    useEffect(() => {
+        if (!panel.current) return;
+        const target = panel.current.querySelector<HTMLElement>('[role=menuitemradio][aria-checked=true]') ?? panel.current;
+        target.focus({ preventScroll: true });
+    }, [ hasState, isFinding ]);
+
     if (!state) return null;
 
     const locale = globalize.getCurrentLocale() || 'en';
@@ -153,7 +173,7 @@ const OpenPanel: FC = () => {
     };
 
     return (
-        <section className='subtitlesPanel' aria-label={globalize.translate('Subtitles')}>
+        <section ref={panel} tabIndex={-1} data-own-keys className='subtitlesPanel' aria-label={globalize.translate('Subtitles')}>
             <Stack direction='row' sx={{ alignItems: 'center', pl: isFinding ? 0.5 : 2, pr: 0.5, py: 0.5 }}>
                 {isFinding && <IconButton color='inherit' onClick={onBack} aria-label={globalize.translate('ButtonBack')} sx={{ width: 44, height: 44 }}><ArrowBack /></IconButton>}
                 <Typography component='h2' sx={{ flexGrow: 1, fontWeight: 700 }}>{globalize.translate(isFinding ? 'SubtitlesFind' : 'Subtitles')}</Typography>
@@ -163,11 +183,11 @@ const OpenPanel: FC = () => {
             <Box className='subtitlesPanel-content'>
                 {isFinding ? <FindSubtitles sourceId={state.sourceId} onAdded={onAdded} /> : (
                     <>
-                        <List dense role='menu' sx={{ px: 0.5, pt: 0 }}>
+                        <MenuList dense sx={{ px: 0.5, pt: 0 }}>
                             <Track index={TRACK_OFF} title={globalize.translate('Off')} isOn={state.index === TRACK_OFF} onSelect={select} />
                             {good.map(renderTrack)}
                             {isShowingWrong && wrong.map(renderTrack)}
-                        </List>
+                        </MenuList>
                         {wrong.length > 0 && (
                             <Button size='small' variant='text' color='inherit' onClick={onShowWrong} aria-expanded={isShowingWrong} sx={{ mx: 1, mb: 1, px: 1, minHeight: 44, fontSize: '0.9rem', textTransform: 'none', opacity: 0.75 }}>
                                 {isShowingWrong ? globalize.translate('SubtitlesHideWrong') : globalize.translate('SubtitlesShowWrong', `${wrong.length}`)}

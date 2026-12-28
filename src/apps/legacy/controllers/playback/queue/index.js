@@ -1,6 +1,7 @@
 import RemoteControl from 'components/remotecontrol/remotecontrol';
 import { playbackManager } from 'components/playback/playbackmanager';
 import { clearBackdrop } from 'components/backdrop/backdrop';
+import { hasOwnKeys } from 'scripts/keyboardNavigation';
 import libraryMenu from 'scripts/libraryMenu';
 import 'elements/emby-button/emby-button';
 import 'elements/emby-button/paper-icon-button-light';
@@ -16,7 +17,7 @@ export default function (view) {
     let currentPlayer;
 
     function onKeyDown(e) {
-        if (e.keyCode === 32 && e.target.tagName !== 'BUTTON') {
+        if (e.keyCode === 32 && e.target.tagName !== 'BUTTON' && !hasOwnKeys(e.target)) {
             playbackManager.playPause(currentPlayer);
             e.preventDefault();
             e.stopPropagation();

@@ -9,6 +9,7 @@ import CustomCss from 'components/CustomCss';
 import OffsetAppBar from 'components/OffsetAppBar';
 import ThemeCss from 'components/ThemeCss';
 import { useApi } from 'hooks/useApi';
+import { useBackToClose } from 'hooks/useBackToClose';
 
 import AppToolbar from './components/AppToolbar';
 import BottomBar from './components/bottomBar/BottomBar';
@@ -36,6 +37,9 @@ export const Component = () => {
     const onToggleDrawer = useCallback(() => {
         setIsDrawerActive(!isDrawerActive);
     }, [ isDrawerActive, setIsDrawerActive ]);
+
+    const onCloseDrawer = useCallback(() => setIsDrawerActive(false), []);
+    useBackToClose(isDrawerOpen, onCloseDrawer);
 
     return (
         <LibraryProvider>

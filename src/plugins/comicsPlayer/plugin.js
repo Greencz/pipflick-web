@@ -178,11 +178,32 @@ export class ComicsPlayer {
     onWindowKeyDown(e) {
         // Skip modified keys
         if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
+        if (keyboardnavigation.hasOwnKeys(e.target, this.mediaElement)) return;
 
-        const key = keyboardnavigation.getKeyName(e);
-        if (key === 'Escape') {
-            e.preventDefault();
-            this.stop();
+        const isRightToLeft = this.comicsPlayerSettings.langDir === 'rtl';
+        switch (keyboardnavigation.getKeyName(e)) {
+            case 'ArrowRight':
+            case 'Right':
+                e.preventDefault();
+                isRightToLeft ? this.previous() : this.next();
+                break;
+            case 'ArrowLeft':
+            case 'Left':
+                e.preventDefault();
+                isRightToLeft ? this.next() : this.previous();
+                break;
+            case 'PageDown':
+                e.preventDefault();
+                this.next();
+                break;
+            case 'PageUp':
+                e.preventDefault();
+                this.previous();
+                break;
+            case 'Escape':
+                e.preventDefault();
+                this.stop();
+                break;
         }
     }
 
@@ -292,9 +313,8 @@ export class ComicsPlayer {
                         containerClass: 'slider-zoom-container'
                     },
                     autoplay: false,
-                    keyboard: {
-                        enabled: true
-                    },
+                    // The keys are handled above, the slider does not know who they are for
+                    keyboard: false,
                     preloadImages: true,
                     slidesPerView: this.comicsPlayerSettings.pagesPerView,
                     slidesPerGroup: this.comicsPlayerSettings.pagesPerView,

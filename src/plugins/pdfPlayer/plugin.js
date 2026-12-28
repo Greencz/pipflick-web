@@ -105,6 +105,7 @@ export class PdfPlayer {
 
         // Skip modified keys
         if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
+        if (keyboardnavigation.hasOwnKeys(e.target, this.mediaElement)) return;
 
         const key = keyboardnavigation.getKeyName(e);
 

@@ -29,6 +29,11 @@ export class RouterHistory implements History {
         return this._router.state.location;
     }
 
+    /** Whether another page is on its way. */
+    get isNavigating() {
+        return this._router.state.navigation.state !== 'idle';
+    }
+
     back() {
         void this._router.navigate(-1);
     }

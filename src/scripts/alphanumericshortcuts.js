@@ -1,6 +1,8 @@
 import dom from '../utils/dom';
 import focusManager from '../components/focusManager';
 
+import { hasOwnKeys } from './keyboardNavigation';
+
 let inputDisplayElement;
 let currentDisplayText = '';
 let currentDisplayTextContainer;
@@ -12,7 +14,10 @@ function onKeyDown(e) {
     if (e.shiftKey) {
         return;
     }
-    if (e.altKey) {
+    if (e.altKey || e.metaKey) {
+        return;
+    }
+    if (hasOwnKeys(e.target)) {
         return;
     }
 

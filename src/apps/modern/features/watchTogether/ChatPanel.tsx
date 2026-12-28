@@ -11,7 +11,7 @@ import InputBase from '@mui/material/InputBase';
 import Stack from '@mui/material/Stack';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
-import React, { type ChangeEvent, type FC, type KeyboardEvent, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import React, { type ChangeEvent, type FC, type KeyboardEvent, type MouseEvent, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 import toast from 'components/toast/toast';
 import { useApi } from 'hooks/useApi';
@@ -34,6 +34,9 @@ const Message: FC<{ message: WatchMessage, color?: string, hasName: boolean }> =
     </Box>
 );
 
+/** The keyboard of the phone stays, and so does the place to type. */
+const keepFocus = (e: MouseEvent) => e.preventDefault();
+
 interface ChatPanelProps {
     group: WatchGroup
     /** Whether the chat can be both below and beside the film. */
@@ -49,6 +52,7 @@ const ChatPanel: FC<ChatPanelProps> = ({ group, canMove }) => {
     const [ hasReachedStart, setHasReachedStart ] = useState(false);
     const [ isAtEnd, setIsAtEnd ] = useState(true);
     const list = useRef<HTMLDivElement>(null);
+    const input = useRef<HTMLTextAreaElement>(null);
     const lastId = messages[messages.length - 1]?.Id;
 
     const scrollToEnd = useCallback(() => {
@@ -93,6 +97,7 @@ const ChatPanel: FC<ChatPanelProps> = ({ group, canMove }) => {
     const onSend = useCallback(() => {
         const trimmed = text.trim();
         if (!api || !trimmed || isSending) return;
+        const hadFocus = !!document.activeElement?.closest('.chatDock');
         setIsSending(true);
         setIsAtEnd(true);
         sendMessage(api, group.Id, trimmed)
@@ -101,13 +106,15 @@ const ChatPanel: FC<ChatPanelProps> = ({ group, canMove }) => {
                 console.error('[WatchTogether] could not send', err);
                 toast(globalize.translate('WatchTogetherFailed'));
             })
-            .finally(() => setIsSending(false));
+            .finally(() => {
+                setIsSending(false);
+                // The button is off without a text, and would leave the next keys to the film
+                if (hadFocus) input.current?.focus({ preventScroll: true });
+            });
     }, [ api, group.Id, isSending, text ]);
 
     const onTextChange = useCallback((e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setText(e.target.value), []);
     const onKeyDown = useCallback((e: KeyboardEvent) => {
-        // The player would take the space bar for Pause
-        e.stopPropagation();
         if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
             e.preventDefault();
             onSend();
@@ -172,6 +179,7 @@ const ChatPanel: FC<ChatPanelProps> = ({ group, canMove }) => {
 
             <Stack direction='row' spacing={0.5} sx={{ alignItems: 'flex-end', p: 1, pb: 'calc(8px + env(safe-area-inset-bottom))' }}>
                 <InputBase
+                    inputRef={input}
                     multiline
                     maxRows={4}
                     value={text}
@@ -182,7 +190,7 @@ const ChatPanel: FC<ChatPanelProps> = ({ group, canMove }) => {
                     // Less than 16 pixels make iPhones zoom in
                     sx={{ flexGrow: 1, minHeight: 44, px: 1.75, py: 0.75, borderRadius: 3, bgcolor: 'rgba(255, 255, 255, 0.09)', fontSize: 16 }}
                 />
-                <IconButton color='primary' onClick={onSend} disabled={!text.trim() || isSending} aria-label={globalize.translate('WatchTogetherChatSend')} sx={{ width: 44, height: 44 }}>
+                <IconButton color='primary' onMouseDown={keepFocus} onClick={onSend} disabled={!text.trim() || isSending} aria-label={globalize.translate('WatchTogetherChatSend')} sx={{ width: 44, height: 44 }}>
                     <Send />
                 </IconButton>
             </Stack>

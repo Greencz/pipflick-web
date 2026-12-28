@@ -555,7 +555,8 @@ export default function (view) {
 
         if (state.NextMediaType !== 'Video') {
             view.removeEventListener('viewbeforehide', onViewHideStopPlayback);
-            appRouter.back();
+            // The film is over, even with the chat or a menu open
+            appRouter.back(true);
         }
     }
 
@@ -1071,10 +1072,10 @@ export default function (view) {
     }
 
     function onKeyDown(e) {
-        // What is typed is not meant for the player, and neither are the keys of a dialog over it
-        if (keyboardnavigation.isTextField(e.target) || e.target.closest?.('.MuiDialog-root')) return;
-
         clickedElement = e.target;
+
+        // What is typed is not meant for the player, and neither are the keys of a dialog, menu or panel over it
+        if (keyboardnavigation.hasOwnKeys(e.target)) return;
 
         const isKeyModified = e.ctrlKey || e.altKey || e.metaKey;
 
@@ -1286,7 +1287,7 @@ export default function (view) {
     }
 
     function onWheel(e) {
-        if (getOpenedDialog() || e.target.closest?.('.MuiDialog-root')) return;
+        if (getOpenedDialog() || e.target.closest?.('.MuiModal-root, [data-own-keys]')) return;
         if (e.deltaY < 0) {
             playbackManager.volumeUp(currentPlayer);
         }

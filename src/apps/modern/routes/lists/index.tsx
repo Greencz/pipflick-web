@@ -21,6 +21,7 @@ import EmptyState from 'components/EmptyState';
 import LoadingComponent from 'components/loading/LoadingComponent';
 import Page from 'components/Page';
 import { useApi } from 'hooks/useApi';
+import { useBackToClose } from 'hooks/useBackToClose';
 import globalize from 'lib/globalize';
 
 import 'apps/modern/features/social/social.scss';
@@ -131,6 +132,8 @@ const AllLists: FC<{ lists: SavedList[] }> = ({ lists }) => {
         setHasFailed(false);
         setIsMaking(i => !i);
     }, []);
+    const onCloseForm = useCallback(() => setIsMaking(false), []);
+    useBackToClose(isMaking, onCloseForm);
     const onSave = useCallback(async (name: string, userIds: string[]) => {
         try {
             const list = await createList(api!, name, userIds);

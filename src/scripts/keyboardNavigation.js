@@ -167,6 +167,28 @@ export function isTextField(element) {
     return element.tagName === 'TEXTAREA' || !!element.isContentEditable;
 }
 
+/** Dialogs, menus and panels over or beside the page. A panel says so itself with `data-own-keys`. */
+const OwnKeysSelector = '.MuiModal-root, .dialogContainer, [data-own-keys]';
+
+/**
+ * Returns _true_ if the keys pressed on the element belong to it, or to the dialog, menu or panel it is in.
+ * Every listener for the whole page has to ask this first, or somebody who types pauses the film for everybody.
+ *
+ * @param {Element} element - Element that received the key.
+ * @param {Element} [own] - The dialog of the listener itself, when a player lives in one.
+ * @return {boolean} _true_ if the page has to leave the keys alone.
+ */
+export function hasOwnKeys(element, own) {
+    // Letters choose an option in a closed SELECT
+    if (isTextField(element) || element?.tagName === 'SELECT') return true;
+
+    const area = element?.closest?.(OwnKeysSelector);
+    if (area) return !own || !area.contains(own);
+
+    // A click on plain text in a dialog leaves the focus nowhere, but the dialog is still on top
+    return [ ...document.querySelectorAll('.dialogContainer .dialog.opened') ].some(dialog => !own || !dialog.contains(own));
+}
+
 export function enable() {
     const hasMediaSession = 'mediaSession' in navigator;
     window.addEventListener('keydown', function (e) {
@@ -301,5 +323,6 @@ export default {
     getKeyName: getKeyName,
     isNavigationKey,
     isTextField,
+    hasOwnKeys,
     canEnableGamepad
 };

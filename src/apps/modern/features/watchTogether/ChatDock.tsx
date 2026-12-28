@@ -1,6 +1,7 @@
-import React, { type CSSProperties, type FC, useEffect, useState, useSyncExternalStore } from 'react';
+import React, { type CSSProperties, type FC, type KeyboardEvent, useEffect, useState, useSyncExternalStore } from 'react';
 
 import { useApi } from 'hooks/useApi';
+import { useBackToClose } from 'hooks/useBackToClose';
 
 import { useWatchGroups } from './api';
 import { getChat, pullChat, setChatPlace, setChatUser, subscribeToChat } from './chat';
@@ -32,6 +33,15 @@ const hasOwnScroll = (target: EventTarget | null) => (
     isIn(target, '.dialogContainer, .MuiDialog-root, .MuiPopover-root, .subtitlesPanel, input, .upNextContainer')
     || (isIn(target, '.chatDock') && !isIn(target, '[data-chat-handle]'))
 );
+
+const closeChat = () => setChatPlace('closed');
+
+const isTouchScreen = () => window.matchMedia('(pointer: coarse)').matches;
+
+/** Escape gives the keys back to the film, the chat stays. */
+const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key === 'Escape' && document.activeElement instanceof HTMLElement) document.activeElement.blur();
+};
 
 /** Moves the chat in and out from below, with the wheel or a finger. */
 const usePull = (isEnabled: boolean, height: number, sideOnly: boolean) => {
@@ -116,6 +126,9 @@ const ChatDock: FC = () => {
     const isShown = isEnabled && share > 0;
 
     usePull(isEnabled, height, sideOnly);
+    // Beside the film on a computer it is a part of the page, on a phone it lies over it
+    const isOver = sideOnly || !hasRoomForSide(width, windowHeight) || isTouchScreen();
+    useBackToClose(isEnabled && isOver && place !== 'closed', closeChat);
 
     useEffect(() => {
         setChatUser(user?.Id);
@@ -145,7 +158,11 @@ const ChatDock: FC = () => {
     return (
         <>
             {glow > 0 && !isShown && <div key={glow} className='chatGlow' aria-hidden />}
+            {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions -- only Escape, to give the keys back to the film */}
             <section
+                data-own-keys
+                tabIndex={-1}
+                onKeyDown={onKeyDown}
                 className={`chatDock ${isSide ? 'chatDock-side' : 'chatDock-bottom'}`}
                 style={{ ...style, visibility: isShown ? 'visible' : 'hidden' }}
             >

@@ -55,7 +55,11 @@ class AppRouter {
         return this.promiseShow || Promise.resolve();
     }
 
-    async back() {
+    /**
+     * Goes back, which closes the dialog or panel on top first.
+     * @param {boolean} [leavePage] Leaves the page itself, whatever is open over it.
+     */
+    async back(leavePage) {
         if (this.promiseShow) await this.promiseShow;
 
         this.promiseShow = new Promise((resolve) => {
@@ -64,7 +68,7 @@ class AppRouter {
                 this.promiseShow = null;
                 resolve();
             });
-            history.back();
+            history.go(leavePage ? -1 - (history.location.state?.dialogs?.length || 0) : -1);
         });
 
         return this.promiseShow;

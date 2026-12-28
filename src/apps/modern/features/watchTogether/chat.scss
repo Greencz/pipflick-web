@@ -1,7 +1,9 @@
 /* The film and its controls make room for the chat, nothing is covered */
 :root {
-    --chat-bottom: 0;
-    --chat-side: 0;
+    /* stylelint-disable length-zero-no-unit -- calc() needs it */
+    --chat-bottom: 0px;
+    --chat-side: 0px;
+    /* stylelint-enable length-zero-no-unit */
 }
 
 /* What shows around the film is black, not the browser's white */
@@ -33,6 +35,7 @@ body > .videoPlayerContainer,
     background: var(--jf-palette-background-paper, #17191f);
     color: #fff;
     overscroll-behavior: contain;
+    outline: none;
 }
 
 .chatDock-bottom {
