@@ -24,6 +24,7 @@ import listView from 'components/listview/listview';
 import loading from 'components/loading/loading';
 import ItemDetailsMetadataList from 'components/itemDetails/ItemDetailsMetadataList';
 import { playbackManager } from 'components/playback/playbackmanager';
+import { loadSubtitleFits } from 'components/playback/subtitleFits';
 import { getChosenTrack, rememberTrack, TRACK_OFF } from 'components/playback/trackChoice';
 import { appRouter } from 'components/router/appRouter';
 import itemShortcuts from 'components/shortcuts';
@@ -295,6 +296,19 @@ function renderAudioSelections(page, mediaSources) {
     }
 }
 
+/** Leaves out the subtitles of other films, except when they are chosen. They can still be found while watching. */
+function hideWrongSubtitles(select, sourceId) {
+    select.dataset.sourceId = sourceId;
+    loadSubtitleFits(sourceId).then(fits => {
+        if (select.dataset.sourceId !== sourceId) return;
+        for (const option of [ ...select.options ]) {
+            if (!option.selected && fits.get(Number(option.value))?.State === 'DoesNotFit') option.remove();
+        }
+    }).catch(err => {
+        console.warn('[itemDetails] could not ask which subtitles fit', err);
+    });
+}
+
 function renderSubtitleSelections(page, mediaSources) {
     const mediaSource = getSelectedMediaSource(page, mediaSources);
 
@@ -317,6 +331,8 @@ function renderSubtitleSelections(page, mediaSources) {
     } else {
         select.setAttribute('disabled', 'disabled');
     }
+
+    if (tracks.length && mediaSource.Id) hideWrongSubtitles(select, mediaSource.Id);
 
     if (tracks.length) {
         page.querySelector('.selectSubtitlesContainer').classList.remove('hide');

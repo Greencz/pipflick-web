@@ -15,7 +15,7 @@ export function hideSubtitleNotice() {
     element = undefined;
 }
 
-function show(text: string, onRetry?: () => void) {
+function show(text: string, onClick?: () => void, buttonText = 'TryAgain') {
     hideSubtitleNotice();
 
     element = document.createElement('div');
@@ -26,13 +26,13 @@ function show(text: string, onRetry?: () => void) {
     label.textContent = text;
     element.append(label);
 
-    if (onRetry) {
+    if (onClick) {
         const button = document.createElement('button');
         button.type = 'button';
-        button.textContent = globalize.translate('TryAgain');
+        button.textContent = globalize.translate(buttonText);
         button.addEventListener('click', event => {
             event.stopPropagation();
-            onRetry();
+            onClick();
         });
         element.append(button);
     }
@@ -56,4 +56,13 @@ export function showSubtitlesFailed(onRetry: () => void) {
 export function showSubtitlesEmpty() {
     show(globalize.translate('SubtitlesEmpty'));
     timer = setTimeout(hideSubtitleNotice, 6000);
+}
+
+/** Says for a while that the subtitles belong to another version of the film. */
+export function showSubtitlesDoNotFit(onChoose: () => void) {
+    show(globalize.translate('SubtitlesDoNotFit'), () => {
+        hideSubtitleNotice();
+        onChoose();
+    }, 'SubtitlesChoose');
+    timer = setTimeout(hideSubtitleNotice, 12000);
 }

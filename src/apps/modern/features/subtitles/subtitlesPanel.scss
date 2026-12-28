@@ -19,6 +19,15 @@
     overscroll-behavior: contain;
 }
 
+.subtitlesPanel-fit-Fits,
+.subtitlesPanel-fit-Corrected {
+    color: #8fd6a4;
+}
+
+.subtitlesPanel-fit-DoesNotFit {
+    color: #ffb3a6;
+}
+
 @media (max-width: 600px) {
     .subtitlesPanel {
         right: 0;

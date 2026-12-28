@@ -2,6 +2,7 @@ import type { MediaStream } from '@jellyfin/sdk/lib/generated-client/models/medi
 import { useCallback, useEffect, useState } from 'react';
 
 import { playbackManager } from 'components/playback/playbackmanager';
+import { watchSubtitleFits } from 'components/playback/subtitleFits';
 import { MAX_TIMING, saveTiming } from 'components/playback/subtitleTimings';
 import Events from 'utils/events';
 
@@ -39,6 +40,13 @@ export const moveSubtitles = (milliseconds: number) => {
     playbackManager.setSubtitleOffset(-timing / 1000, player);
     void saveTiming(state.sourceId, state.index, timing);
     return timing;
+};
+
+/** Makes the player read a track again. */
+export const reloadSubtitles = (index: number) => {
+    const player = playbackManager.getCurrentPlayer();
+    if (playbackManager.getSubtitleStreamIndex(player) === index) playbackManager.setSubtitleStreamIndex(TRACK_OFF, player);
+    playbackManager.setSubtitleStreamIndex(index, player);
 };
 
 /** The subtitles of the film that is playing. */
@@ -79,10 +87,11 @@ export const usePlayerSubtitles = () => {
     /** Turns on a track that was just added. */
     const add = useCallback(async (index: number) => {
         const player = playbackManager.getCurrentPlayer();
+        const sourceId = playbackManager.currentMediaSource(player)?.Id;
         await playbackManager.refreshSubtitleTracks(player);
-        // The file may have replaced the one that is on, so make the player read it again
-        if (playbackManager.getSubtitleStreamIndex(player) === index) playbackManager.setSubtitleStreamIndex(TRACK_OFF, player);
-        playbackManager.setSubtitleStreamIndex(index, player);
+        // The file may have replaced one that is already there, even the one that is on
+        reloadSubtitles(index);
+        if (sourceId) watchSubtitleFits(sourceId);
         refresh();
     }, [ refresh ]);
 

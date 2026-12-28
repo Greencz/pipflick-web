@@ -1,3 +1,7 @@
+import type { MediaStream } from '@jellyfin/sdk/lib/generated-client/models/media-stream';
+
+import type { SubtitleFits } from 'components/playback/subtitleFits';
+
 import type { FoundSubtitle } from './types';
 
 /** "+1.5 s", "−0.2 s" or "0 s". */
@@ -24,4 +28,23 @@ export const getLanguageName = (language: string, locale: string) => {
     } catch {
         return language;
     }
+};
+
+/** The name of the language and what else tells this track from others, without technical words. */
+export const describeTrack = (track: MediaStream, locale: string, translate: (key: string) => string) => {
+    const language = track.LocalizedLanguage || (track.Language && track.Language !== 'und' && getLanguageName(track.Language, locale));
+    const title = track.Title?.trim();
+    const name = language || title || translate('SubtitlesNoName');
+    const details = [
+        title !== name && title,
+        track.IsForced && translate('SubtitlesForced'),
+        track.IsHearingImpaired && translate('SubtitlesHearingImpaired')
+    ].filter((i): i is string => !!i);
+    return { name: name.charAt(0).toLocaleUpperCase(locale) + name.slice(1), details };
+};
+
+/** Separates the tracks that belong to another film. The one that is on always stays visible. */
+export const splitTracks = (tracks: MediaStream[], fits: SubtitleFits, current: number) => {
+    const isWrong = (track: MediaStream) => track.Index !== current && fits.get(track.Index ?? -1)?.State === 'DoesNotFit';
+    return { good: tracks.filter(i => !isWrong(i)), wrong: tracks.filter(isWrong) };
 };

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { FoundSubtitle } from './types';
-import { formatTiming, getLanguageName, getLanguages } from './utils';
+import { describeTrack, formatTiming, getLanguageName, getLanguages, splitTracks } from './utils';
 
 const found = (Language: string): FoundSubtitle => ({ Id: Language, Language, Name: '', Provider: '', Score: 1, IsForced: false, IsHearingImpaired: false });
 
@@ -17,5 +17,19 @@ describe('subtitles', () => {
     it('names languages, also odd ones', () => {
         expect(getLanguageName('cs', 'en')).toBe('Czech');
         expect(getLanguageName('??', 'en')).toBe('??');
+    });
+
+    it('names tracks without technical words', () => {
+        const name = (track: object) => describeTrack(track, 'en', key => key);
+        expect(name({ Language: 'eng', LocalizedLanguage: 'English', DisplayTitle: 'English - SUBRIP - External' })).toEqual({ name: 'English', details: [] });
+        expect(name({ Language: 'cs', Title: 'Signs', IsForced: true })).toEqual({ name: 'Czech', details: [ 'Signs', 'SubtitlesForced' ] });
+        expect(name({ Language: 'und', Title: 'commentary' })).toEqual({ name: 'Commentary', details: [] });
+        expect(name({ IsHearingImpaired: true })).toEqual({ name: 'SubtitlesNoName', details: [ 'SubtitlesHearingImpaired' ] });
+    });
+
+    it('separates subtitles of other films, but not the one that is on', () => {
+        const fits = new Map([ 1, 2, 3 ].map(Index => [ Index, { Index, State: Index === 1 ? 'Fits' as const : 'DoesNotFit' as const, Milliseconds: 0, Parts: 0 } ]));
+        const { good, wrong } = splitTracks([ { Index: 1 }, { Index: 2 }, { Index: 3 }, { Index: 4 } ], fits, 3);
+        expect([ good, wrong ].map(i => i.map(j => j.Index))).toEqual([ [ 1, 3, 4 ], [ 2 ] ]);
     });
 });
