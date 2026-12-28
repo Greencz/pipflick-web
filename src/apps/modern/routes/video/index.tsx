@@ -4,6 +4,8 @@ import React, { useRef, type FC, useEffect, useState } from 'react';
 
 import BrandMark from 'branding/BrandMark';
 import RemotePlayButton from 'apps/modern/components/AppToolbar/RemotePlayButton';
+import ChatButton from 'apps/modern/features/watchTogether/ChatButton';
+import ChatDock from 'apps/modern/features/watchTogether/ChatDock';
 import PresenceBar from 'apps/modern/features/watchTogether/PresenceBar';
 import WatchTogetherButton from 'apps/modern/features/watchTogether/WatchTogetherButton';
 import AppToolbar from 'components/toolbar/AppToolbar';
@@ -53,6 +55,8 @@ const VideoPage: FC = () => {
                 <Box
                     className='skinHeader skinHeader-withBackground skinHeader-blurred osdHeader'
                     sx={{
+                        // Everything stays on one line; a long title is cut short instead
+                        '& .MuiToolbar-root': { flexWrap: 'nowrap' },
                         position: 'absolute',
                         top: 0,
                         left: 0,
@@ -69,18 +73,23 @@ const VideoPage: FC = () => {
                         buttons={
                             <>
                                 <WatchTogetherButton />
+                                <ChatButton />
                                 <RemotePlayButton />
                             </>
                         }
                         className='videoOsd-appBar'
                     >
-                        <BrandMark size={36} />
-                        <Typography sx={{ ml: 1 }}>{videoTitle}</Typography>
+                        {/* A phone only has room for the title and the buttons */}
+                        <Box sx={{ display: { xs: 'none', sm: 'flex' }, mr: 1 }}>
+                            <BrandMark size={36} />
+                        </Box>
+                        <Typography noWrap sx={{ flex: '0 1 auto', minWidth: 0 }}>{videoTitle}</Typography>
                     </AppToolbar>
                 </Box>
             </Fade>
 
             <PresenceBar />
+            <ChatDock />
 
             <ViewManagerPage
                 controller='playback/video/index'

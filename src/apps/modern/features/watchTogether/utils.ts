@@ -1,6 +1,6 @@
 import globalize from 'lib/globalize';
 
-import type { WatchGroup } from './types';
+import type { WatchGroup, WatchMessage } from './types';
 
 /** One colour per person, used for the dot, the time bar and the chat. */
 export const MEMBER_COLORS = [
@@ -40,3 +40,10 @@ export const findNewlyLive = (before: WatchGroup[] | undefined, now: WatchGroup[
 export const getScaleSeconds = (behindSeconds: number) => (
     [ 10, 30, 60, 300, 1800 ].find(scale => behindSeconds <= scale) ?? Math.ceil(behindSeconds)
 );
+
+/** Both lists in the order they were written, without doubles. */
+export const mergeMessages = (a: WatchMessage[], b: WatchMessage[]) => {
+    const known = new Set(a.map(message => message.Id));
+    const added = b.filter(message => !known.has(message.Id));
+    return added.length ? [ ...a, ...added ].sort((x, y) => x.Id - y.Id) : a;
+};

@@ -14,8 +14,9 @@ import { useApi } from 'hooks/useApi';
 import globalize from 'lib/globalize';
 
 import { leaveGroup, refreshGroups, reportStatus, useWatchGroups } from './api';
+import { receiveMessage } from './chat';
 import { presence } from './presence';
-import type { WatchGroup, WatchStatus } from './types';
+import type { WatchGroup, WatchUpdate } from './types';
 import { useWatchTogether } from './useWatchTogether';
 import { findNewlyLive, getGroupName, getWatchingNames, listNames } from './utils';
 import { watchTogether } from './watchTogether';
@@ -94,8 +95,9 @@ const WatchTogetherHost: FC = () => {
     useEffect(() => {
         if (!api || !apiClient || !user) return;
         const unsubscribe = apiClient.subscribe([ 'WatchTogether' ], ({ Data }) => {
-            const status = (Data as { Status?: WatchStatus | null } | undefined)?.Status;
-            if (status) presence.receive(status);
+            const update = Data as WatchUpdate | undefined;
+            if (update?.Status) presence.receive(update.Status);
+            else if (update?.Message) receiveMessage(update.GroupId, update.Message);
             else void refreshGroups();
         });
         const stop = watchTogether.start(api, apiClient);

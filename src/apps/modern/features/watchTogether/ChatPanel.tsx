@@ -1,0 +1,193 @@
+import ArrowDownward from '@mui/icons-material/ArrowDownward';
+import Close from '@mui/icons-material/Close';
+import FlareOutlined from '@mui/icons-material/FlareOutlined';
+import Send from '@mui/icons-material/Send';
+import VerticalSplit from '@mui/icons-material/VerticalSplit';
+import HorizontalSplit from '@mui/icons-material/HorizontalSplit';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import IconButton from '@mui/material/IconButton';
+import InputBase from '@mui/material/InputBase';
+import Stack from '@mui/material/Stack';
+import Tooltip from '@mui/material/Tooltip';
+import Typography from '@mui/material/Typography';
+import React, { type ChangeEvent, type FC, type KeyboardEvent, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+
+import toast from 'components/toast/toast';
+import { useApi } from 'hooks/useApi';
+import globalize from 'lib/globalize';
+import datetime from 'scripts/datetime';
+
+import { loadOlderMessages, MESSAGES_PAGE, sendMessage, useWatchMessages } from './api';
+import { getChat, setCanGlow, setChatPlace, subscribeToChat } from './chat';
+import type { WatchGroup, WatchMessage } from './types';
+import { getMemberColor } from './utils';
+
+/** Close enough to the end to follow new messages. */
+const AT_END = 60;
+const SAME_AUTHOR_MS = 3 * 60 * 1000;
+
+const Message: FC<{ message: WatchMessage, color?: string, hasName: boolean }> = ({ message, color, hasName }) => (
+    <Box sx={{ mt: hasName ? 1.25 : 0.25, overflowWrap: 'anywhere', whiteSpace: 'pre-wrap', lineHeight: 1.4 }} title={datetime.toLocaleTimeString(new Date(message.DateCreated))}>
+        {hasName && <Box component='span' sx={{ display: 'block', color, fontWeight: 700, fontSize: '0.9em' }}>{message.Name}</Box>}
+        {message.Text}
+    </Box>
+);
+
+interface ChatPanelProps {
+    group: WatchGroup
+    /** Whether the chat can be both below and beside the film. */
+    canMove: boolean
+}
+
+const ChatPanel: FC<ChatPanelProps> = ({ group, canMove }) => {
+    const { api } = useApi();
+    const { place, canGlow } = useSyncExternalStore(subscribeToChat, getChat);
+    const { data: messages = [] } = useWatchMessages(group.Id);
+    const [ text, setText ] = useState('');
+    const [ isSending, setIsSending ] = useState(false);
+    const [ hasReachedStart, setHasReachedStart ] = useState(false);
+    const [ isAtEnd, setIsAtEnd ] = useState(true);
+    const list = useRef<HTMLDivElement>(null);
+    const lastId = messages[messages.length - 1]?.Id;
+
+    const scrollToEnd = useCallback(() => {
+        if (list.current) list.current.scrollTop = list.current.scrollHeight;
+    }, []);
+
+    // Follow the conversation, but never pull somebody away who reads something older
+    useLayoutEffect(() => {
+        if (isAtEnd) scrollToEnd();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [ lastId, scrollToEnd ]);
+
+    // The keyboard of a phone and moving the chat change its height
+    useEffect(() => {
+        const element = list.current;
+        if (!element || !isAtEnd || !('ResizeObserver' in window)) return;
+        // eslint-disable-next-line compat/compat -- checked above
+        const observer = new ResizeObserver(scrollToEnd);
+        observer.observe(element);
+        return () => observer.disconnect();
+    }, [ isAtEnd, scrollToEnd ]);
+
+    const onScroll = useCallback(() => {
+        const element = list.current;
+        if (element) setIsAtEnd(element.scrollHeight - element.scrollTop - element.clientHeight < AT_END);
+    }, []);
+
+    const onOlder = useCallback(() => {
+        const element = list.current;
+        if (!api || !messages.length || !element) return;
+        const fromEnd = element.scrollHeight - element.scrollTop;
+        loadOlderMessages(api, group.Id, messages[0].Id).then(hasMore => {
+            setHasReachedStart(!hasMore);
+            requestAnimationFrame(() => {
+                element.scrollTop = element.scrollHeight - fromEnd;
+            });
+        }).catch(err => {
+            console.error('[WatchTogether] could not load older messages', err);
+        });
+    }, [ api, group.Id, messages ]);
+
+    const onSend = useCallback(() => {
+        const trimmed = text.trim();
+        if (!api || !trimmed || isSending) return;
+        setIsSending(true);
+        setIsAtEnd(true);
+        sendMessage(api, group.Id, trimmed)
+            .then(() => setText(''))
+            .catch(err => {
+                console.error('[WatchTogether] could not send', err);
+                toast(globalize.translate('WatchTogetherFailed'));
+            })
+            .finally(() => setIsSending(false));
+    }, [ api, group.Id, isSending, text ]);
+
+    const onTextChange = useCallback((e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setText(e.target.value), []);
+    const onKeyDown = useCallback((e: KeyboardEvent) => {
+        // The player would take the space bar for Pause
+        e.stopPropagation();
+        if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+            e.preventDefault();
+            onSend();
+        }
+    }, [ onSend ]);
+    const onClose = useCallback(() => setChatPlace('closed'), []);
+    const onMove = useCallback(() => setChatPlace(place === 'side' ? 'bottom' : 'side'), [ place ]);
+    const onGlowClick = useCallback(() => setCanGlow(!canGlow), [ canGlow ]);
+
+    const moveLabel = globalize.translate(place === 'side' ? 'WatchTogetherChatToBottom' : 'WatchTogetherChatToSide');
+    const colors = new Map(group.Members.map(member => [ member.UserId, getMemberColor(member.Color) ]));
+
+    return (
+        <>
+            <Stack direction='row' data-chat-handle sx={{ alignItems: 'center', pl: 2, pr: 0.5, minHeight: 48, touchAction: 'none' }}>
+                <Typography variant='h2' sx={{ flexGrow: 1, fontSize: '1.05rem', fontWeight: 700 }}>{globalize.translate('WatchTogetherChat')}</Typography>
+                <Tooltip title={globalize.translate('WatchTogetherChatGlow')}>
+                    <IconButton
+                        onClick={onGlowClick}
+                        aria-pressed={canGlow}
+                        aria-label={globalize.translate('WatchTogetherChatGlow')}
+                        sx={{ width: 44, height: 44, color: canGlow ? 'primary.main' : 'rgba(255, 255, 255, 0.45)' }}
+                    >
+                        <FlareOutlined />
+                    </IconButton>
+                </Tooltip>
+                {canMove && (
+                    <Tooltip title={moveLabel}>
+                        <IconButton color='inherit' onClick={onMove} aria-label={moveLabel} sx={{ width: 44, height: 44 }}>
+                            {place === 'side' ? <HorizontalSplit /> : <VerticalSplit />}
+                        </IconButton>
+                    </Tooltip>
+                )}
+                <IconButton color='inherit' onClick={onClose} aria-label={globalize.translate('ButtonClose')} sx={{ width: 44, height: 44 }}><Close /></IconButton>
+            </Stack>
+
+            <Box sx={{ position: 'relative', flexGrow: 1, minHeight: 0 }}>
+                <Box ref={list} onScroll={onScroll} role='log' sx={{ height: '100%', overflowY: 'auto', overscrollBehavior: 'contain', px: 2, pb: 1 }}>
+                    {messages.length >= MESSAGES_PAGE && !hasReachedStart && (
+                        <Button size='small' color='inherit' onClick={onOlder} sx={{ display: 'block', mx: 'auto' }}>{globalize.translate('WatchTogetherChatOlder')}</Button>
+                    )}
+                    {!messages.length && <Typography sx={{ mt: 2, color: 'text.secondary' }}>{globalize.translate('WatchTogetherChatEmpty')}</Typography>}
+                    {messages.map((message, i) => {
+                        const before = messages[i - 1];
+                        const isSameAuthor = before?.UserId === message.UserId
+                            && Date.parse(message.DateCreated) - Date.parse(before.DateCreated) < SAME_AUTHOR_MS;
+                        return <Message key={message.Id} message={message} color={colors.get(message.UserId)} hasName={!isSameAuthor} />;
+                    })}
+                </Box>
+                {!isAtEnd && (
+                    <Button
+                        size='small'
+                        variant='contained'
+                        startIcon={<ArrowDownward />}
+                        onClick={scrollToEnd}
+                        sx={{ position: 'absolute', bottom: 8, left: '50%', transform: 'translateX(-50%)', borderRadius: 5, whiteSpace: 'nowrap' }}
+                    >
+                        {globalize.translate('WatchTogetherChatNew')}
+                    </Button>
+                )}
+            </Box>
+
+            <Stack direction='row' spacing={0.5} sx={{ alignItems: 'flex-end', p: 1, pb: 'calc(8px + env(safe-area-inset-bottom))' }}>
+                <InputBase
+                    multiline
+                    maxRows={4}
+                    value={text}
+                    onChange={onTextChange}
+                    onKeyDown={onKeyDown}
+                    placeholder={globalize.translate('WatchTogetherChatPlaceholder')}
+                    inputProps={{ 'aria-label': globalize.translate('WatchTogetherChatPlaceholder'), maxLength: 2000, enterKeyHint: 'send' }}
+                    // Less than 16 pixels make iPhones zoom in
+                    sx={{ flexGrow: 1, minHeight: 44, px: 1.75, py: 0.75, borderRadius: 3, bgcolor: 'rgba(255, 255, 255, 0.09)', fontSize: 16 }}
+                />
+                <IconButton color='primary' onClick={onSend} disabled={!text.trim() || isSending} aria-label={globalize.translate('WatchTogetherChatSend')} sx={{ width: 44, height: 44 }}>
+                    <Send />
+                </IconButton>
+            </Stack>
+        </>
+    );
+};
+
+export default ChatPanel;

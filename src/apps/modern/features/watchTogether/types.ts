@@ -39,6 +39,21 @@ export interface WatchItem {
     startPositionTicks: number
 }
 
+export interface WatchMessage {
+    Id: number
+    UserId: string
+    Name: string
+    Text: string
+    DateCreated: string
+}
+
+/** What the server says about a group while the app is open. Without details, the group itself changed. */
+export interface WatchUpdate {
+    GroupId: string
+    Status?: WatchStatus | null
+    Message?: WatchMessage | null
+}
+
 export type DelayReason = 'None' | 'Connection' | 'Server' | 'Device';
 
 /** Where one device of a group is in the film, as told by the server. */

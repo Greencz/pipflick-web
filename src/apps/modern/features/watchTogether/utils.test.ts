@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import type { WatchGroup } from './types';
-import { findNewlyLive, getGroupName } from './utils';
+import { findNewlyLive, getGroupName, mergeMessages } from './utils';
 
 vi.mock('lib/globalize', () => ({ default: { translate: (key: string) => key === 'WatchTogetherAnd' ? 'and' : key } }));
 
@@ -37,5 +37,18 @@ describe('findNewlyLive', () => {
     it('ignores invitations and groups where only I am watching', () => {
         expect(findNewlyLive([ group() ], [ group({ ...live, IsJoined: false }) ], 'me')).toHaveLength(0);
         expect(findNewlyLive([ group() ], [ group({ ...live, Members: [ person('me', true), person('Anna') ] }) ], 'me')).toHaveLength(0);
+    });
+});
+
+describe('mergeMessages', () => {
+    const message = (Id: number) => ({ Id, UserId: 'u', Name: 'Anna', Text: `${Id}`, DateCreated: '' });
+
+    it('keeps the order and drops doubles', () => {
+        expect(mergeMessages([ message(3), message(5) ], [ message(4), message(5), message(1) ]).map(i => i.Id)).toEqual([ 1, 3, 4, 5 ]);
+    });
+
+    it('returns the same list when nothing is new', () => {
+        const messages = [ message(1) ];
+        expect(mergeMessages(messages, [ message(1) ])).toBe(messages);
     });
 });

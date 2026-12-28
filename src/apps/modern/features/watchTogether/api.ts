@@ -5,7 +5,8 @@ import { useApi } from 'hooks/useApi';
 import { queryClient } from 'utils/query/queryClient';
 
 import type { StatusReport } from './presence';
-import type { BehindMode, WatchGroup, WatchPerson } from './types';
+import type { BehindMode, WatchGroup, WatchMessage, WatchPerson } from './types';
+import { mergeMessages } from './utils';
 
 const GROUPS_KEY = [ 'WatchTogether', 'Groups' ];
 
@@ -38,6 +39,41 @@ export const connectToGroup = (api: Api, groupId: string, resume: boolean) => (
 export const leaveGroup = (api: Api, groupId: string) => request<void>(api, 'POST', `Groups/${groupId}/Leave`);
 
 export const reportStatus = (api: Api, report: StatusReport) => request<void>(api, 'POST', 'Status', report);
+
+/** How many messages to load at once. */
+export const MESSAGES_PAGE = 50;
+
+const getMessagesKey = (groupId?: string) => [ 'WatchTogether', 'Messages', groupId ];
+
+/** Puts messages into the chat that is already loaded. */
+export const addMessages = (groupId: string, messages: WatchMessage[]) => {
+    queryClient.setQueryData<WatchMessage[]>(getMessagesKey(groupId), old => old && mergeMessages(old, messages));
+};
+
+export const sendMessage = async (api: Api, groupId: string, text: string) => {
+    addMessages(groupId, [ await request<WatchMessage>(api, 'POST', `Groups/${groupId}/Messages`, { Text: text }) ]);
+};
+
+/** Returns whether there may be even older ones. */
+export const loadOlderMessages = async (api: Api, groupId: string, beforeId: number) => {
+    const messages = await request<WatchMessage[]>(api, 'GET', `Groups/${groupId}/Messages?beforeId=${beforeId}&limit=${MESSAGES_PAGE}`);
+    addMessages(groupId, messages);
+    return messages.length === MESSAGES_PAGE;
+};
+
+/** The chat of a group, oldest message first. New ones come in through the socket. */
+export const useWatchMessages = (groupId?: string) => {
+    const { api } = useApi();
+    return useQuery({
+        queryKey: getMessagesKey(groupId),
+        queryFn: () => request<WatchMessage[]>(api!, 'GET', `Groups/${groupId}/Messages?limit=${MESSAGES_PAGE}`),
+        structuralSharing: (old, latest) => mergeMessages(old as WatchMessage[] | undefined ?? [], latest as WatchMessage[]),
+        // After a lost connection some may be missing
+        refetchInterval: 60 * 1000,
+        gcTime: 0,
+        enabled: !!api && !!groupId
+    });
+};
 
 /** The groups and invitations of this user. The server says when to look again. */
 export const useWatchGroups = () => {

@@ -1,0 +1,79 @@
+/* The film and its controls make room for the chat, nothing is covered */
+:root {
+    --chat-bottom: 0;
+    --chat-side: 0;
+}
+
+/* What shows around the film is black, not the browser's white */
+html:has(> body > .videoPlayerContainer) {
+    background: #000 !important;
+}
+
+body > .videoPlayerContainer,
+#videoOsdPage .videoOsdBottom,
+#videoOsdPage .syncPlayContainer {
+    right: var(--chat-side);
+    bottom: var(--chat-bottom);
+}
+
+.osdHeader {
+    right: var(--chat-side) !important;
+}
+
+.videoPlayerContainer .videoSubtitles {
+    margin-right: var(--chat-side);
+    margin-bottom: var(--chat-bottom);
+}
+
+.chatDock {
+    position: fixed;
+    z-index: 1090;
+    display: flex;
+    flex-direction: column;
+    background: var(--jf-palette-background-paper, #17191f);
+    color: #fff;
+    overscroll-behavior: contain;
+}
+
+.chatDock-bottom {
+    right: 0;
+    bottom: 0;
+    left: 0;
+    border-radius: 1em 1em 0 0;
+}
+
+.chatDock-side {
+    top: 0;
+    right: 0;
+    bottom: 0;
+    padding-right: env(safe-area-inset-right);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .chat-settling .chatDock,
+    .chat-settling .videoPlayerContainer,
+    .chat-settling .videoOsdBottom,
+    .chat-settling .osdHeader {
+        transition: transform 0.25s ease-out, bottom 0.25s ease-out, right 0.25s ease-out;
+    }
+}
+
+/* A breath of light at the bottom edge, for one second */
+.chatGlow {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 1080;
+    height: 90px;
+    pointer-events: none;
+    background: radial-gradient(ellipse 60% 100% at 50% 100%, var(--jf-palette-primary-main, #ffb054), transparent 75%);
+    opacity: 0;
+    animation: chat-glow 1.1s ease-in-out;
+}
+
+@keyframes chat-glow {
+    50% {
+        opacity: 0.4;
+    }
+}
