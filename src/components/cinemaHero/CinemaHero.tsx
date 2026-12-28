@@ -80,7 +80,9 @@ const CinemaHero: FC = () => {
         let frame = 0;
         const update = () => {
             frame = 0;
-            const progress = Math.min(1, Math.max(0, window.scrollY / (elem.offsetHeight * FADE_DISTANCE)));
+            // No height yet while the page is hidden or its styles are still loading
+            const distance = elem.offsetHeight * FADE_DISTANCE;
+            const progress = distance > 0 ? Math.min(1, Math.max(0, window.scrollY / distance)) : 0;
             elem.style.setProperty('--hero-progress', progress.toFixed(3));
             elem.classList.toggle('is-covered', progress === 1);
         };
