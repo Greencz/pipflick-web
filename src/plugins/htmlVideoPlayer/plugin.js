@@ -1726,7 +1726,12 @@ export class HtmlVideoPlayer {
             document.getElementsByTagName('head')[0].appendChild(styleElem);
         }
 
-        styleElem.innerHTML = this.getCueCss(subtitleAppearanceHelper.getStyles(userSettings.getSubtitleAppearanceSettings()), '.htmlvideoplayer');
+        const settings = userSettings.getSubtitleAppearanceSettings();
+        styleElem.innerHTML = this.getCueCss(subtitleAppearanceHelper.getStyles(settings), '.htmlvideoplayer');
+        // Those at the bottom make room for the controls
+        if (parseInt(settings.verticalPosition, 10) < 0) {
+            styleElem.innerHTML += '.htmlvideoplayer::-webkit-media-text-track-container{transform:translateY(calc(-1 * var(--osd-room, 0px)))}';
+        }
     }
 
     /**

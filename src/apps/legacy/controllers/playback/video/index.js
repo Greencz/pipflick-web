@@ -9,6 +9,7 @@ import { PluginType } from 'constants/pluginType';
 import { TICKS_PER_MINUTE, TICKS_PER_SECOND } from 'constants/time';
 import { EventType } from 'constants/eventType';
 
+import { makeRoomForControls } from 'components/playback/controlsRoom';
 import { playbackManager } from 'components/playback/playbackmanager';
 import toast from 'components/toast/toast';
 import browser from 'scripts/browser';
@@ -1511,6 +1512,8 @@ export default function (view) {
     const headerElement = document.querySelector('.skinHeader');
     const osdBottomElement = view.querySelector('.videoOsdBottom-maincontrols');
 
+    let stopMakingRoom;
+
     nowPlayingPositionSlider.enableKeyboardDragging();
     nowPlayingVolumeSlider.enableKeyboardDragging();
 
@@ -1523,6 +1526,8 @@ export default function (view) {
     view.addEventListener('viewbeforeshow', function () {
         headerElement.classList.add('osdHeader');
         setBackdropTransparency(TRANSPARENCY_LEVEL.Full);
+        stopMakingRoom?.();
+        stopMakingRoom = makeRoomForControls(osdBottomElement);
     });
     view.addEventListener('viewshow', function () {
         try {
@@ -1611,6 +1616,7 @@ export default function (view) {
             dom.removeEventListener(document, 'click', onClickCapture, { capture: true });
         }
         stopOsdHideTimer();
+        stopMakingRoom?.();
         headerElement.classList.remove('osdHeader');
         headerElement.classList.remove('osdHeader-hidden');
         /* eslint-disable-next-line compat/compat */

@@ -46,7 +46,9 @@ const RequestRow: FC<RequestRowProps> = ({ group, onError }) => {
             onError(getErrorText(err));
         }).finally(() => setIsBusy(false));
     }, [ api, onError ]);
-    const onApprove = useCallback(() => run(it => approveRequest(it, request.Id)), [ request.Id, run ]);
+    const onApprove = useCallback(() => run(async it => {
+        if (await approveRequest(it, request.Id) === 'WaitsForSpace') onError(globalize.translate('RequestDiskFull'));
+    }), [ onError, request.Id, run ]);
     const onRetry = useCallback(() => run(it => retryRequest(it, request.Id)), [ request.Id, run ]);
     const onMeToo = useCallback(() => run(it => askFor(it, request.Kind, request.ExternalId, request.Seasons, request.WantsNewEpisodes)), [ request, run ]);
     const onHide = useCallback(() => run(it => hideRequest(it, request.Id, !request.IsHidden)), [ request.Id, request.IsHidden, run ]);

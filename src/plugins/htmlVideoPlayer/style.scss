@@ -50,6 +50,27 @@ video[controls]::-webkit-media-controls {
     margin-left: 15%;
 }
 
+/* A narrow screen has no room for the large letters of a wide one */
+@media (max-width: 600px) {
+    .htmlvideoplayer::-webkit-media-text-track-container {
+        font-size: 110% !important;
+    }
+
+    .htmlvideoplayer::-webkit-media-text-track-display {
+        max-width: 92%;
+        margin-left: 4%;
+    }
+
+    .videoPlayerContainer .videoSubtitles {
+        font-size: 110%;
+    }
+
+    .videoSubtitles .videoSubtitlesInner,
+    .videoSubtitles .videoSecondarySubtitlesInner {
+        max-width: 92%;
+    }
+}
+
 .videoSubtitles {
     position: fixed;
     bottom: 0;

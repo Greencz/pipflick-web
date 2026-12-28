@@ -18,11 +18,11 @@ import globalize from 'lib/globalize';
 
 import { openSaveDialog } from '../social/saveStore';
 
-import { askFor, useRequests, useSeasons } from './api';
+import { askFor, useFilm, useRequests, useSeasons } from './api';
 import MediaPoster from './MediaPoster';
 import SeasonPicker from './SeasonPicker';
 import type { AskOutcome, FoundMedia, MediaTitle, SeriesSeasons } from './types';
-import { getErrorText, getOutcomeText, getStateText } from './utils';
+import { getErrorText, getFoundText, getOutcomeText } from './utils';
 
 interface AskDialogProps {
     media: MediaTitle & Partial<FoundMedia>
@@ -72,6 +72,22 @@ const AskedBy: FC<{ media: Media }> = ({ media }) => {
     return <Typography sx={{ mb: 1, color: 'primary.light' }}>{globalize.translate(media.IsComing ? 'RequestComingFor' : 'RequestAskedBy', media.AskedBy.join(', '))}</Typography>;
 };
 
+/** What became of a film so far, and when it comes out. */
+const FilmStanding: FC<{ media: Media, canAsk: boolean }> = ({ media, canAsk }) => {
+    const text = getFoundText({ State: 'None', IsComing: false, AskedBy: [], SeasonCount: 0, SeasonsHere: 0, ...media });
+    if (!text) return null;
+    return canAsk ? <Typography sx={{ mb: 1, color: 'primary.light' }}>{text}</Typography> : <Alert severity='info'>{text}</Alert>;
+};
+
+const Overview: FC<{ text?: string | null, isLoading: boolean, isError: boolean, isShort: boolean }> = ({ text, isLoading, isError, isShort }) => {
+    if (isLoading) return <Skeleton variant='rounded' height={120} sx={{ flexGrow: 1 }} aria-label={globalize.translate('RequestOverviewLoading')} />;
+    return (
+        <Typography sx={{ maxHeight: isShort ? '7.5em' : '14em', overflowY: 'auto' }}>
+            {text || globalize.translate(isError ? 'RequestOverviewFailed' : 'RequestNoOverview')}
+        </Typography>
+    );
+};
+
 /** What a film or series is about, and the button to ask for it. */
 const AskDialog: FC<AskDialogProps> = ({ media, onClose }) => {
     useBackToClose(true, onClose);
@@ -79,6 +95,7 @@ const AskDialog: FC<AskDialogProps> = ({ media, onClose }) => {
     const { data: requests } = useRequests();
     const isSeries = media.Kind === 'Series';
     const { data: series, isError } = useSeasons(isSeries ? media.ExternalId : undefined);
+    const { data: film, isLoading: isFilmLoading, isError: isFilmError } = useFilm(isSeries || media.Overview ? undefined : media.ExternalId);
     const [ picked, setPicked ] = useState<number[]>();
     const [ wantsNew, setWantsNew ] = useState(false);
     const [ isHidden, setIsHidden ] = useState(false);
@@ -112,6 +129,7 @@ const AskDialog: FC<AskDialogProps> = ({ media, onClose }) => {
     const canSave = !outcome && !media.ItemId && (!isSeries || (!!series && !series.ItemId));
     const kind = globalize.translate(isSeries ? 'RequestSeries' : 'RequestFilm');
     const poster = media.PosterUrl ?? series?.PosterUrl;
+    const dateOut = media.DateOut ?? film?.DateOut;
 
     return (
         <Dialog open onClose={onClose} fullWidth maxWidth='sm' aria-labelledby='ask-dialog-title'>
@@ -126,22 +144,22 @@ const AskDialog: FC<AskDialogProps> = ({ media, onClose }) => {
                 {!outcome && (
                     <Stack direction='row' spacing={2} sx={{ mb: 2 }}>
                         <div style={{ width: isSeries ? '5em' : '7.5em', flexShrink: 0 }}><MediaPoster key={poster} title={media.Title} url={poster} /></div>
-                        <Typography sx={{ maxHeight: isSeries ? '7.5em' : '14em', overflowY: 'auto' }}>{media.Overview || series?.Overview || globalize.translate('RequestNoOverview')}</Typography>
+                        <Overview text={media.Overview || series?.Overview || film?.Overview} isLoading={isFilmLoading} isError={isFilmError} isShort={isSeries} />
                     </Stack>
                 )}
                 {isSeries && !series && !isError && <Skeleton variant='rounded' height={160} sx={{ mb: 2 }} aria-label={globalize.translate('RequestSeasons')} />}
                 {isSeries && isError && <Alert severity='warning'>{globalize.translate('RequestSeasonsFailed')}</Alert>}
                 {!outcome && series && <SeasonPicker series={series} chosen={chosen} onChoose={setPicked} wantsNew={wantsNew} onWantsNew={setWantsNew} />}
-                {!outcome && <AskedBy media={media} />}
+                {!outcome && isSeries && <AskedBy media={media} />}
+                {!outcome && !isSeries && <FilmStanding media={{ ...media, DateOut: dateOut }} canAsk={canAsk} />}
                 {canAsk && (
                     <>
                         <FormControlLabel control={<Switch checked={isHidden} onChange={onHide} />} label={globalize.translate('RequestHide')} sx={{ minHeight: 48 }} />
                         {isHidden && <Typography variant='body2' sx={{ color: 'text.secondary' }}>{globalize.translate(user?.Policy?.IsAdministrator ? 'RequestHideHelpOwner' : 'RequestHideHelp')}</Typography>}
                     </>
                 )}
-                {outcome && <Alert severity={outcome === 'WaitsForSpace' ? 'warning' : 'success'}>{getOutcomeText(outcome)}</Alert>}
+                {outcome && <Alert severity={outcome === 'WaitsForSpace' ? 'warning' : 'success'}>{getOutcomeText(outcome, isSeries ? null : dateOut)}</Alert>}
                 {!outcome && series && !canAsk && <Alert severity='info'>{globalize.translate('RequestNothingMore')}</Alert>}
-                {!outcome && !isSeries && !canAsk && <Alert severity='info'>{getStateText(media.State ?? 'None', media.Progress)}</Alert>}
             </DialogContent>
             <AskButtons canAsk={canAsk} canSave={canSave} isDone={!!outcome} isDisabled={isBusy || isNothing} text={getAskText(media, hasToWait)} error={error} onAsk={onAsk} onSave={onSave} onClose={onClose} />
         </Dialog>

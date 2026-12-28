@@ -15,9 +15,9 @@ export const countNews = (requests?: MediaRequest[], userId?: string, isAdminist
 );
 
 /** "Downloading, 40 %" */
-export const getStateText = (state: RequestState, progress?: number | null) => {
+export const getStateText = (state: RequestState, progress?: number | null, problem?: RequestProblem) => {
     switch (state) {
-        case 'Waiting': return globalize.translate('RequestWaiting');
+        case 'Waiting': return globalize.translate(problem === 'NoSpace' ? 'RequestWaitsForSpace' : 'RequestWaiting');
         case 'Declined': return globalize.translate('RequestDeclined');
         case 'Arrived': return globalize.translate('RequestArrived');
         case 'OnItsWay': return typeof progress === 'number' ? globalize.translate('RequestDownloading', progress) : globalize.translate('RequestLooking');
@@ -38,15 +38,21 @@ const GENRES: Record<number, string> = { 10759: 'DiscoverGenreAdventure', 10762:
 
 export const getGenreName = ({ Id, Name }: Genre) => GENRES[Id] ? globalize.translate(GENRES[Id]) : Name;
 
-/** What to say below the poster of something that was found. */
-export const getFoundText = (media: FoundMedia) => {
-    const { State, Progress, IsComing, AskedBy, SeasonsHere, SeasonCount, DateOut } = media;
-    if (State !== 'None' && State !== 'Declined') return getStateText(State, Progress);
-    if (AskedBy.length) return globalize.translate(IsComing ? 'RequestComingFor' : 'RequestAskedBy', AskedBy.join(', '));
-    if (IsComing) return getStateText('OnItsWay', Progress);
+/** What is known about something that was found, apart from its date. What is not out yet cannot be on its way. */
+const getStanding = ({ State, Progress, Problem, IsComing, AskedBy, SeasonsHere, SeasonCount }: FoundMedia, isOut: boolean) => {
+    if (State === 'OnItsWay' && !isOut) return globalize.translate('RequestAskedByMe');
+    if (State !== 'None' && State !== 'Declined') return getStateText(State, Progress, Problem);
+    if (AskedBy.length) return globalize.translate(IsComing && isOut ? 'RequestComingFor' : 'RequestAskedBy', AskedBy.join(', '));
+    if (IsComing && isOut) return getStateText('OnItsWay', Progress);
     if (State === 'Declined') return getStateText(State);
     if (SeasonsHere > 0) return SeasonCount > 0 ? globalize.translate('RequestSeasonsHere', SeasonsHere, SeasonCount) : globalize.translate('RequestSomeHere');
-    return DateOut ? globalize.translate('RequestComesOut', formatDate(DateOut)) : '';
+    return '';
+};
+
+/** What to say below the poster of something that was found. */
+export const getFoundText = (media: FoundMedia) => {
+    const date = media.DateOut && typeof media.Progress !== 'number' ? globalize.translate('RequestComesOut', formatDate(media.DateOut)) : '';
+    return [ getStanding(media, !date), date ].filter(Boolean).join('. ');
 };
 
 /** A title on a list together with what is known about it from the requests. */
@@ -61,7 +67,9 @@ export const describeWish = (wish: MediaTitle, requests: MediaRequest[] | undefi
         State: mine?.State ?? 'None',
         IsComing: !!coming,
         AskedBy: same.filter(i => i.UserId !== userId && i.State !== 'Declined').map(i => i.UserName),
-        Progress: coming?.Progress
+        Progress: coming?.Progress,
+        Problem: mine?.Problem,
+        DateOut: [ mine, coming ].find(i => i?.Step === 'NotOutYet')?.DateOut
     };
 };
 
@@ -134,7 +142,9 @@ export const groupRequests = (requests: MediaRequest[]) => {
 };
 
 /** What to say after asking. */
-export const getOutcomeText = (outcome: AskOutcome) => globalize.translate(`RequestOutcome${outcome}`);
+export const getOutcomeText = (outcome: AskOutcome, dateOut?: string | null) => (
+    outcome === 'OnItsWay' && dateOut ? globalize.translate('RequestOutcomeComesOut', formatDate(dateOut)) : globalize.translate(`RequestOutcome${outcome}`)
+);
 
 /** What Radarr or Sonarr had to say is only sent to administrators. */
 export const getErrorText = (err: unknown) => {

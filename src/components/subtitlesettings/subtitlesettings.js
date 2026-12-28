@@ -1,3 +1,4 @@
+import { foldAdvancedSettings } from 'components/advancedSettings/advancedSettings';
 import { AppFeature } from 'constants/appFeature';
 import globalize from '../../lib/globalize';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
@@ -209,6 +210,7 @@ function hideSubtitlePreview(persistent) {
 function embed(options, self) {
     options.element.classList.add('subtitlesettings');
     options.element.innerHTML = globalize.translateHtml(template, 'core');
+    foldAdvancedSettings(options.element.querySelector('form'), [ '#selectSubtitleBurnIn', '#chkSubtitleRenderPgs', '#selectBitmapSubtitleAspectMode', '#chkAlwaysBurnInSubtitleWhenTranscoding', '#selectSubtitleStyling' ]);
 
     options.element.querySelector('form').addEventListener('submit', self.onSubmit.bind(self));
 

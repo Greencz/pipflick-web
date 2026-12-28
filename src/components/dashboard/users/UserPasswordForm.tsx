@@ -1,4 +1,4 @@
-import React, { FunctionComponent, useCallback, useEffect, useMemo, useRef } from 'react';
+import React, { FunctionComponent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { UserDto } from '@jellyfin/sdk/lib/generated-client';
 import Dashboard from '../../../utils/dashboard';
 import globalize from '../../../lib/globalize';
@@ -14,6 +14,8 @@ type IProps = {
 
 const UserPasswordForm: FunctionComponent<IProps> = ({ user }: IProps) => {
     const element = useRef<HTMLDivElement>(null);
+    const [ isWrong, setIsWrong ] = useState(false);
+    const onCurrentPasswordChange = useCallback(() => setIsWrong(false), []);
     const libraryMenu = useMemo(async () => ((await import('../../../scripts/libraryMenu')).default), []);
 
     const loadUser = useCallback(async () => {
@@ -88,6 +90,7 @@ const UserPasswordForm: FunctionComponent<IProps> = ({ user }: IProps) => {
                 return;
             }
 
+            setIsWrong(false);
             let currentPassword = (page.querySelector('#txtCurrentPassword') as HTMLInputElement).value;
             const newPassword = (page.querySelector('#txtNewPassword') as HTMLInputElement).value;
 
@@ -104,12 +107,16 @@ const UserPasswordForm: FunctionComponent<IProps> = ({ user }: IProps) => {
                 loadUser().catch(err => {
                     console.error('[UserPasswordForm] failed to load user', err);
                 });
-            }, function () {
+            }, function (err: { status?: number } | undefined) {
                 loading.hide();
-                Dashboard.alert({
-                    title: globalize.translate('HeaderLoginFailure'),
-                    message: globalize.translate('MessageInvalidUser')
-                });
+                const currentPasswordInput = page.querySelector<HTMLInputElement>('#txtCurrentPassword');
+                if (err?.status === 403 && currentPasswordInput?.offsetParent) {
+                    setIsWrong(true);
+                    currentPasswordInput.focus();
+                } else {
+                    console.error('[UserPasswordForm] failed to change the password', err);
+                    toast(globalize.translate('PasswordNotSaved'));
+                }
             });
         };
 
@@ -158,7 +165,13 @@ const UserPasswordForm: FunctionComponent<IProps> = ({ user }: IProps) => {
                             id='txtCurrentPassword'
                             label={globalize.translate('LabelCurrentPassword')}
                             autoComplete='off'
+                            onChange={onCurrentPasswordChange}
+                            aria-invalid={isWrong}
+                            aria-describedby='currentPasswordError'
                         />
+                        <div id='currentPasswordError' role='alert' className='fieldError'>
+                            {isWrong && globalize.translate('PasswordCurrentWrong')}
+                        </div>
                     </div>
                     <div className='inputContainer'>
                         <Input

@@ -24,7 +24,7 @@ body > .videoPlayerContainer,
 
 .videoPlayerContainer .videoSubtitles {
     margin-right: var(--chat-side);
-    margin-bottom: var(--chat-bottom);
+    margin-bottom: calc(var(--chat-bottom) + var(--osd-room, 0px));
 }
 
 .chatDock {

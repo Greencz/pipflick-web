@@ -1,4 +1,5 @@
 import globalize from 'lib/globalize';
+import { nameLanguages } from 'utils/languageNames';
 
 /**
  * Helper for handling settings.
@@ -9,8 +10,7 @@ export function populateLanguages(select, languages) {
     let html = '';
 
     html += "<option value=''>" + globalize.translate('AnyLanguage') + '</option>';
-    for (let i = 0, length = languages.length; i < length; i++) {
-        const culture = languages[i];
+    for (const culture of nameLanguages(languages)) {
         html += "<option value='" + culture.ThreeLetterISOLanguageName + "'>" + culture.DisplayName + '</option>';
     }
 

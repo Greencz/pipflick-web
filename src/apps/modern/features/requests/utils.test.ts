@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import type { FoundMedia, MediaRequest } from './types';
-import { canRetry, countNews, describeWish, formatNumbers, formatSpace, getErrorText, getFoundText, getGenreName, getProgressText, getSeasonsText, getStateText, groupRequests, isMeToo } from './utils';
+import { canRetry, countNews, describeWish, formatNumbers, formatSpace, getErrorText, getFoundText, getGenreName, getOutcomeText, getProgressText, getSeasonsText, getStateText, groupRequests, isMeToo } from './utils';
 
 vi.mock('lib/globalize', () => ({ default: { translate: (key: string, ...params: unknown[]) => [ key, ...params ].join('|'), getCurrentLocale: () => 'en-us' } }));
 vi.mock('scripts/datetime', () => ({ toLocaleDateString: (date: Date) => date.toISOString().slice(0, 10) }));
@@ -21,6 +21,8 @@ describe('requests', () => {
         expect(getStateText('OnItsWay', 0)).toBe('RequestDownloading|0');
         expect(getStateText('OnItsWay', null)).toBe('RequestLooking');
         expect(getStateText('None')).toBe('');
+        expect(getStateText('Waiting')).toBe('RequestWaiting');
+        expect(getStateText('Waiting', null, 'NoSpace')).toBe('RequestWaitsForSpace');
     });
 
     it('says what happens in plain words', () => {
@@ -58,6 +60,7 @@ describe('requests', () => {
         expect(getFoundText(found({ AskedBy: [ 'anna' ] }))).toBe('RequestAskedBy|anna');
         expect(getFoundText(found({ IsComing: true, Progress: 30 }))).toBe('RequestDownloading|30');
         expect(getFoundText(found({ State: 'Waiting', AskedBy: [ 'anna' ] }))).toBe('RequestWaiting');
+        expect(getFoundText(found({ State: 'Waiting', Problem: 'NoSpace' }))).toBe('RequestWaitsForSpace');
         expect(getFoundText(found({ SeasonsHere: 2 }))).toBe('RequestSomeHere');
         expect(getFoundText(found({ DateOut: '2031-05-01T00:00:00Z' }))).toBe('RequestComesOut|2031-05-01');
         expect([ found({}), found({ IsComing: true }), found({ IsComing: true, State: 'OnItsWay' }) ].map(isMeToo)).toEqual([ false, true, false ]);
@@ -66,6 +69,24 @@ describe('requests', () => {
         const ask = (UserId: string, State: MediaRequest['State'], ExternalId = 19) => ({ Kind: 'Movie', ExternalId, UserId, UserName: UserId, State, Progress: 12 }) as MediaRequest;
         expect(describeWish(wish, [ ask('ben', 'OnItsWay'), ask('anna', 'Waiting', 2) ], 'anna')).toMatchObject({ State: 'None', IsComing: true, AskedBy: [ 'ben' ], Progress: 12 });
         expect(describeWish(wish, undefined, 'anna')).toMatchObject({ State: 'None', IsComing: false, AskedBy: [] });
+    });
+
+    it('keeps the date of a film that is not out yet', () => {
+        const film = { Kind: 'Movie', State: 'None', IsComing: false, AskedBy: [] as string[], SeasonCount: 0, SeasonsHere: 0, DateOut: '2031-05-01T00:00:00Z' } as FoundMedia;
+        const date = 'RequestComesOut|2031-05-01';
+        expect(getFoundText({ ...film, State: 'OnItsWay', IsComing: true })).toBe(`RequestAskedByMe. ${date}`);
+        expect(getFoundText({ ...film, State: 'Waiting' })).toBe(`RequestWaiting. ${date}`);
+        expect(getFoundText({ ...film, IsComing: true, AskedBy: [ 'anna' ] })).toBe(`RequestAskedBy|anna. ${date}`);
+        expect(getFoundText({ ...film, IsComing: true })).toBe(date);
+        // It got here early
+        expect(getFoundText({ ...film, State: 'OnItsWay', IsComing: true, Progress: 5 })).toBe('RequestDownloading|5');
+        expect(getOutcomeText('OnItsWay', film.DateOut)).toBe('RequestOutcomeComesOut|2031-05-01');
+        expect(getOutcomeText('OnItsWay', null)).toBe('RequestOutcomeOnItsWay');
+        expect(getOutcomeText('WaitsForSpace', film.DateOut)).toBe('RequestOutcomeWaitsForSpace');
+
+        const wish = { Kind: 'Movie' as const, ExternalId: 19, Title: 'Soon' };
+        const mine = { Kind: 'Movie', ExternalId: 19, UserId: 'anna', State: 'OnItsWay', Step: 'NotOutYet', Problem: 'None', DateOut: film.DateOut } as MediaRequest;
+        expect(describeWish(wish, [ mine ], 'anna').DateOut).toBe(film.DateOut);
     });
 
     it('names the genres that only have an English name', () => {

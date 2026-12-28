@@ -13,8 +13,8 @@ import type { Season, SeriesSeasons } from './types';
 import { getStateText } from './utils';
 
 /** What is known about a season: "3 of 9 episodes are here" */
-const getSeasonText = ({ EpisodeCount, EpisodesHere, DateOut, State }: Season) => {
-    if (State !== 'None') return getStateText(State);
+const getSeasonText = ({ EpisodeCount, EpisodesHere, DateOut, State, Problem }: Season) => {
+    if (State !== 'None') return getStateText(State, null, Problem);
     if (EpisodesHere) return EpisodeCount ? globalize.translate('RequestEpisodesHere', EpisodesHere, EpisodeCount) : globalize.translate('RequestSomeHere');
     if (DateOut && new Date(DateOut) > new Date()) return globalize.translate('RequestNotOut');
     return EpisodeCount ? globalize.translate('RequestEpisodes', EpisodeCount) : '';

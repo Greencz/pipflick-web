@@ -13,6 +13,8 @@ export interface MediaTitle {
     Year?: number | null
     Overview?: string | null
     PosterUrl?: string | null
+    /** For what is not out yet. */
+    DateOut?: string | null
 }
 
 /** A film or series that is not in the library, or a series of which something is missing. */
@@ -29,8 +31,8 @@ export interface FoundMedia extends MediaTitle {
     AskedBy: string[]
     /** How much of it is downloaded, from 0 to 100. */
     Progress?: number | null
-    /** For what is not out yet. */
-    DateOut?: string | null
+    /** Why it waits, when this user asked for it and it does not wait for an answer. */
+    Problem?: RequestProblem
 }
 
 export type DiscoverList = 'Popular' | 'New' | 'ComingSoon';
@@ -63,6 +65,8 @@ export interface Season {
     EpisodesHere: number
     DateOut?: string | null
     State: RequestState
+    /** Why it waits, when it does not wait for an answer. */
+    Problem?: RequestProblem
 }
 
 export interface SeriesSeasons extends Omit<MediaTitle, 'Kind'> {

@@ -7,7 +7,7 @@ import { queryClient } from 'utils/query/queryClient';
 
 import { request } from '../social/api';
 
-import type { AskOutcome, DiscoverList, DiscoverPage, MediaKind, MediaRequests, MediaSearch, RequestSettings, SeriesSeasons } from './types';
+import type { AskOutcome, DiscoverList, DiscoverPage, MediaKind, MediaRequests, MediaSearch, MediaTitle, RequestSettings, SeriesSeasons } from './types';
 import { countNews } from './utils';
 
 const REQUESTS_KEY = [ 'Social', 'Requests' ];
@@ -77,6 +77,17 @@ export const useSeasons = (externalId?: number) => {
     return useQuery({
         queryKey: [ ...REQUESTS_KEY, 'Series', user?.Id, externalId ],
         queryFn: () => request<SeriesSeasons>(api!, 'GET', `Requests/Series/${externalId}`),
+        enabled: !!api && !!user && !!externalId
+    });
+};
+
+/** What a film is about. Lists only keep its title and poster. */
+export const useFilm = (externalId?: number) => {
+    const { api, user } = useApi();
+    return useQuery({
+        queryKey: [ ...REQUESTS_KEY, 'Movie', user?.Id, externalId ],
+        queryFn: () => request<MediaTitle>(api!, 'GET', `Requests/Movie/${externalId}`),
+        staleTime: 5 * 60 * 1000,
         enabled: !!api && !!user && !!externalId
     });
 };

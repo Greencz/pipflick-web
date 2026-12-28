@@ -20,6 +20,8 @@ import globalize from 'lib/globalize';
 import { useScreensavers } from '../hooks/useScreensavers';
 import type { DisplaySettingsValues } from '../types/displaySettingsValues';
 
+import 'components/advancedSettings/advancedSettings.scss';
+
 interface DisplayPreferencesProps {
     onChange: (event: SelectChangeEvent | React.SyntheticEvent) => void;
     values: DisplaySettingsValues;
@@ -75,37 +77,6 @@ export function DisplayPreferences({ onChange, values }: Readonly<DisplayPrefere
                     </Select>
                 </FormControl>
             ) }
-
-            <FormControl fullWidth>
-                <FormControlLabel
-                    aria-describedby='display-settings-disable-css-description'
-                    control={
-                        <Checkbox
-                            checked={values.disableCustomCss}
-                            onChange={onChange}
-                        />
-                    }
-                    label={globalize.translate('DisableCustomCss')}
-                    name='disableCustomCss'
-                />
-                <FormHelperText id='display-settings-disable-css-description'>
-                    {globalize.translate('LabelDisableCustomCss')}
-                </FormHelperText>
-            </FormControl>
-
-            <FormControl fullWidth>
-                <TextField
-                    aria-describedby='display-settings-custom-css-description'
-                    value={values.customCss}
-                    label={globalize.translate('LabelCustomCss')}
-                    multiline
-                    name='customCss'
-                    onChange={onChange}
-                />
-                <FormHelperText id='display-settings-custom-css-description'>
-                    {globalize.translate('LabelLocalCustomCss')}
-                </FormHelperText>
-            </FormControl>
 
             { themes.length > 0 && user?.Policy?.IsAdministrator && (
                 <FormControl fullWidth>
@@ -250,6 +221,43 @@ export function DisplayPreferences({ onChange, values }: Readonly<DisplayPrefere
                     {globalize.translate('EnableBlurHashHelp')}
                 </FormHelperText>
             </FormControl>
+
+            <details className='advancedSettings'>
+                <summary>{globalize.translate('SettingsAdvanced')}</summary>
+                <p className='fieldDescription'>{globalize.translate('SettingsAdvancedHelp')}</p>
+                <Stack spacing={3}>
+                    <FormControl fullWidth>
+                        <FormControlLabel
+                            aria-describedby='display-settings-disable-css-description'
+                            control={
+                                <Checkbox
+                                    checked={values.disableCustomCss}
+                                    onChange={onChange}
+                                />
+                            }
+                            label={globalize.translate('DisableCustomCss')}
+                            name='disableCustomCss'
+                        />
+                        <FormHelperText id='display-settings-disable-css-description'>
+                            {globalize.translate('LabelDisableCustomCss')}
+                        </FormHelperText>
+                    </FormControl>
+
+                    <FormControl fullWidth>
+                        <TextField
+                            aria-describedby='display-settings-custom-css-description'
+                            value={values.customCss}
+                            label={globalize.translate('LabelCustomCss')}
+                            multiline
+                            name='customCss'
+                            onChange={onChange}
+                        />
+                        <FormHelperText id='display-settings-custom-css-description'>
+                            {globalize.translate('LabelLocalCustomCss')}
+                        </FormHelperText>
+                    </FormControl>
+                </Stack>
+            </details>
         </Stack>
     );
 }

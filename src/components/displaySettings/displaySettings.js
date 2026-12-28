@@ -1,3 +1,4 @@
+import { foldAdvancedSettings } from 'components/advancedSettings/advancedSettings';
 import escapeHtml from 'escape-html';
 
 import { AppFeature } from 'constants/appFeature';
@@ -225,6 +226,7 @@ function onSubmit(e) {
 
 function embed(options, self) {
     options.element.innerHTML = globalize.translateHtml(template, 'core');
+    foldAdvancedSettings(options.element.querySelector('form'), [ '#chkDisableCustomCss', '#txtLocalCustomCss' ]);
     options.element.querySelector('form').addEventListener('submit', onSubmit.bind(self));
     if (options.enableSaveButton) {
         options.element.querySelector('.btnSave').classList.remove('hide');

@@ -1,0 +1,40 @@
+.advancedSettings {
+    margin: 2em 0;
+
+    > summary {
+        display: flex;
+        align-items: center;
+        gap: 0.5em;
+        min-height: 48px;
+        border-radius: 0.5em;
+        font-size: 1.2em;
+        font-weight: 600;
+        cursor: pointer;
+
+        &::-webkit-details-marker {
+            display: none;
+        }
+
+        &::before {
+            content: "";
+            width: 0.5em;
+            height: 0.5em;
+            margin: 0 0.3em;
+            border: solid currentcolor;
+            border-width: 0 2px 2px 0;
+            transform: rotate(-45deg);
+        }
+
+        &:focus-visible {
+            outline: 2px solid var(--jf-palette-primary-main);
+        }
+    }
+
+    &[open] > summary::before {
+        transform: rotate(45deg);
+    }
+
+    > .fieldDescription {
+        margin: 0 0 1.5em;
+    }
+}

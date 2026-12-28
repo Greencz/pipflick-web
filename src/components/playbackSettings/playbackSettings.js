@@ -1,3 +1,5 @@
+import { foldAdvancedSettings } from 'components/advancedSettings/advancedSettings';
+import { nameLanguages } from 'utils/languageNames';
 import { MediaSegmentType } from '@jellyfin/sdk/lib/generated-client/models/media-segment-type';
 import escapeHTML from 'escape-html';
 
@@ -43,9 +45,7 @@ function populateLanguages(select, languages) {
     html += `<option value=''>${globalize.translate('AnyLanguage')}</option>`;
     html += `<option value='OriginalLanguage'>${globalize.translate('OriginalLanguage')}</option>`;
 
-    for (let i = 0, length = languages.length; i < length; i++) {
-        const culture = languages[i];
-
+    for (const culture of nameLanguages(languages)) {
         html += `<option value='${culture.ThreeLetterISOLanguageName}'>${culture.DisplayName}</option>`;
     }
 
@@ -384,6 +384,7 @@ function onSubmit(e) {
 
 function embed(options, self) {
     options.element.innerHTML = globalize.translateHtml(template, 'core');
+    foldAdvancedSettings(options.element.querySelector('form'), [ '.chkDisableVbrAudioEncoding', '.chkLimitSupportedVideoResolution', '.chkPreferFmp4HlsContainer', '.selectChromecastVersion', '.videoAdvancedSection', '.audioAdvancedSection' ]);
 
     options.element.querySelector('form').addEventListener('submit', onSubmit.bind(self));
 

@@ -213,6 +213,14 @@
     }
 }
 
+/* Fingers need more room than a mouse */
+@media all and (max-width: 43em), (pointer: coarse) {
+    .videoOsdBottom .paper-icon-button-light {
+        min-width: 44px;
+        min-height: 44px;
+    }
+}
+
 @media all and (max-width: 43em) {
     .videoOsdBottom .volumeButtons,
     .osdMediaStatus span {

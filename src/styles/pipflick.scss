@@ -255,3 +255,10 @@ h3,
         color: var(--jf-palette-text-secondary);
     }
 }
+
+/* ---- What is wrong with a field, right below it ---- */
+.fieldError:not(:empty) {
+    margin-top: 0.4rem;
+    color: #ffb3c1;
+    font-weight: 600;
+}

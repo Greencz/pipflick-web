@@ -32,7 +32,7 @@ const FoundCard: FC<FoundCardProps> = ({ media, hasToWait, onOpen }) => {
         if (!api) return;
         setIsBusy(true);
         askFor(api, media.Kind, media.ExternalId)
-            .then(outcome => toast(`${media.Title}: ${getOutcomeText(outcome)}`))
+            .then(outcome => toast(`${media.Title}: ${getOutcomeText(outcome, media.DateOut)}`))
             .catch((err: unknown) => {
                 console.error('[FoundCard] could not ask', err);
                 toast(getErrorText(err));

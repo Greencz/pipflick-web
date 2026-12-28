@@ -11,7 +11,7 @@ import React, { type ChangeEvent, type FC, type FormEvent, useCallback, useState
 import { useApi } from 'hooks/useApi';
 import globalize from 'lib/globalize';
 
-import { saveRequestSettings, useRequestSettings } from './api';
+import { saveRequestSettings, useRequests, useRequestSettings } from './api';
 import type { Disk } from './types';
 import { formatSpace, getErrorText } from './utils';
 
@@ -28,6 +28,7 @@ const getDiskText = ({ App, FreeBytes, ComingBytes, IsAnswering }: Disk) => {
 const RequestSettings: FC = () => {
     const { api } = useApi();
     const { data: settings, isError } = useRequestSettings(true);
+    const { data: requests } = useRequests();
     const [ typed, setTyped ] = useState<string>();
     const [ message, setMessage ] = useState<{ text: string, isError: boolean }>();
     const [ isBusy, setIsBusy ] = useState(false);
@@ -36,18 +37,22 @@ const RequestSettings: FC = () => {
     const number = Number(keepFree);
     const isValid = /^\d+$/.test(keepFree.trim()) && number <= MAX_GIGABYTES;
 
+    const isSomebodyWaiting = !!requests?.Items.some(i => i.State === 'Waiting' && i.Problem !== 'NoSpace');
+
     const save = useCallback((needsApproval: boolean, gigabytes: number) => {
         if (!api) return;
+        // Turning the question off is the answer to those who asked already
+        const text = globalize.translate(settings?.NeedsApproval && !needsApproval && isSomebodyWaiting ? 'RequestSettingsSavedStarting' : 'SettingsSaved');
         setIsBusy(true);
         setMessage(undefined);
         saveRequestSettings(api, needsApproval, gigabytes).then(() => {
             setTyped(undefined);
-            setMessage({ text: globalize.translate('SettingsSaved'), isError: false });
+            setMessage({ text, isError: false });
         }).catch((err: unknown) => {
             console.error('[RequestSettings] could not save', err);
             setMessage({ text: getErrorText(err), isError: true });
         }).finally(() => setIsBusy(false));
-    }, [ api ]);
+    }, [ api, isSomebodyWaiting, settings?.NeedsApproval ]);
     const onApproval = useCallback((_: ChangeEvent, isOn: boolean) => save(isOn, settings?.KeepFreeGigabytes ?? 0), [ save, settings ]);
     const onType = useCallback((event: ChangeEvent<HTMLInputElement>) => {
         setTyped(event.target.value);
