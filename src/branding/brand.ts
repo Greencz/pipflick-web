@@ -2,7 +2,7 @@
  * The name of this fork. To rename it, change it here, in `src/index.html` and in `src/manifest.json`,
  * then run `node scripts/brandImages.mjs` to redraw the images.
  */
-export const BRAND_NAME = 'Flickfinch';
+export const BRAND_NAME = 'PipFlick';
 
 /** The project this fork is built from. Always credited, never replaced. */
 export const UPSTREAM_NAME = 'Jellyfin';
