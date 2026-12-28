@@ -43,7 +43,7 @@ const Requests: FC = () => {
                     <Typography sx={{ mb: 3, color: 'text.secondary' }}>
                         {globalize.translate(requests.IsAvailable ? 'RequestsHelp' : 'RequestsNotSet')}
                         {' '}
-                        {requests.IsAvailable && <Link to='/search' style={{ color: 'inherit' }}>{globalize.translate('Search')}</Link>}
+                        {requests.IsAvailable && <Link to='/discover' style={{ color: 'inherit' }}>{globalize.translate('Discover')}</Link>}
                         {!requests.IsAvailable && user?.Policy?.IsAdministrator && <Link to='/dashboard/apps' style={{ color: 'inherit' }}>{globalize.translate('RequestsSetUp')}</Link>}
                     </Typography>
                 )}

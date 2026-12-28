@@ -6,7 +6,7 @@ import { getListName, getSaveableItem } from './utils';
 vi.mock('lib/globalize', () => ({ default: { translate: (key: string, ...values: string[]) => [ key, ...values ].join(' ') } }));
 
 const list = (names: string[], Name?: string): SavedList => ({
-    Id: 'a', Name, IsOwner: true, ItemIds: [], Members: names.map(i => ({ UserId: i, Name: i, IsOwner: false }))
+    Id: 'a', Name, IsOwner: true, ItemIds: [], Wishes: [], Members: names.map(i => ({ UserId: i, Name: i, IsOwner: false }))
 });
 
 describe('lists', () => {

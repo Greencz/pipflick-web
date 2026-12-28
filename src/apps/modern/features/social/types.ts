@@ -1,4 +1,4 @@
-import type { RequestNews, RequestProblem } from '../requests/types';
+import type { MediaTitle, RequestNews, RequestProblem } from '../requests/types';
 
 export type FriendState = 'None' | 'Friend' | 'YouAsked' | 'AskedYou';
 
@@ -25,6 +25,8 @@ export interface SavedList {
     Members: SavedListMember[]
     /** The latest first. */
     ItemIds: string[]
+    /** What is not here yet, the latest first. It moves to the others once it turns up. */
+    Wishes: MediaTitle[]
 }
 
 export interface SocialUpdate {
@@ -43,8 +45,9 @@ export interface SocialUpdate {
     EpisodesWanted?: number | null
 }
 
-/** What somebody is about to save. */
+/** What somebody is about to save: something in the library, or a title that is not here yet. */
 export interface SaveableItem {
-    id: string
+    id?: string
+    wish?: MediaTitle
     name: string
 }

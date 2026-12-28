@@ -15,7 +15,7 @@ import { useApi } from 'hooks/useApi';
 import { useBackToClose } from 'hooks/useBackToClose';
 import globalize from 'lib/globalize';
 
-import { createList, setInList, useLists } from './api';
+import { createList, isInList, saveToList, useLists } from './api';
 import ListForm from './ListForm';
 import { closeSaveDialog, getItemToSave, subscribeToSaveDialog } from './saveStore';
 import type { SaveableItem, SavedList } from './types';
@@ -23,24 +23,24 @@ import { getListName } from './utils';
 
 interface ListRowProps {
     list: SavedList
-    itemId: string
+    item: SaveableItem
     onError: () => void
 }
 
-const ListRow: FC<ListRowProps> = ({ list, itemId, onError }) => {
+const ListRow: FC<ListRowProps> = ({ list, item, onError }) => {
     const { api, user } = useApi();
     // Shows the new state at once, the answer of the server comes a moment later
     const [ wanted, setWanted ] = useState<boolean>();
-    const isIn = wanted ?? list.ItemIds.includes(itemId);
+    const isIn = wanted ?? isInList(list, item);
 
     const onClick = useCallback(() => {
         if (!api) return;
         setWanted(!isIn);
-        setInList(api, list.Id, itemId, !isIn).catch((err: unknown) => {
+        saveToList(api, list.Id, item, !isIn).catch((err: unknown) => {
             console.error('[SaveDialog] could not change the list', err);
             onError();
         }).finally(() => setWanted(undefined));
-    }, [ api, isIn, itemId, list.Id, onError ]);
+    }, [ api, isIn, item, list.Id, onError ]);
 
     return (
         <ButtonBase
@@ -78,13 +78,13 @@ const OpenDialog: FC<{ item: SaveableItem }> = ({ item }) => {
         setHasFailed(false);
         try {
             const list = await createList(api, name, userIds);
-            await setInList(api, list.Id, item.id, true);
+            await saveToList(api, list.Id, item, true);
             setIsMaking(false);
         } catch (err) {
             console.error('[SaveDialog] could not make a list', err);
             setHasFailed(true);
         }
-    }, [ api, item.id ]);
+    }, [ api, item ]);
 
     const isForm = isMaking || (!!lists && !lists.length);
 
@@ -101,7 +101,7 @@ const OpenDialog: FC<{ item: SaveableItem }> = ({ item }) => {
                 {isForm && <ListForm buttonText={globalize.translate('ListMakeAndSave')} onSave={onSave} />}
                 {!isForm && lists && (
                     <Stack sx={{ mx: -1 }}>
-                        {lists.map(list => <ListRow key={list.Id} list={list} itemId={item.id} onError={onError} />)}
+                        {lists.map(list => <ListRow key={list.Id} list={list} item={item} onError={onError} />)}
                         <Button variant='text' color='inherit' startIcon={<Add />} onClick={onMake} sx={{ mt: 1, minHeight: 48, justifyContent: 'flex-start', px: 1, textTransform: 'none' }}>
                             {globalize.translate('ListNew')}
                         </Button>
@@ -114,7 +114,7 @@ const OpenDialog: FC<{ item: SaveableItem }> = ({ item }) => {
 
 const SaveDialog: FC = () => {
     const item = useSyncExternalStore(subscribeToSaveDialog, getItemToSave);
-    return item && <OpenDialog key={item.id} item={item} />;
+    return item && <OpenDialog key={item.id ?? `${item.wish?.Kind}${item.wish?.ExternalId}`} item={item} />;
 };
 
 export default SaveDialog;

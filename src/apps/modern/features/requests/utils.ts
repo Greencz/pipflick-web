@@ -6,7 +6,7 @@ import { toLocaleDateString } from 'scripts/datetime';
 import type { SocialUpdate } from '../social/types';
 import { formatMinutes } from '../statistics/utils';
 
-import type { AskOutcome, FoundMedia, MediaRequest, RequestProblem, RequestState } from './types';
+import type { AskOutcome, FoundMedia, Genre, MediaRequest, MediaTitle, RequestProblem, RequestState } from './types';
 
 const GIGABYTE = 1e9;
 
@@ -26,14 +26,44 @@ export const getStateText = (state: RequestState, progress?: number | null) => {
     }
 };
 
-/** What to say below the poster of something that was found. */
-export const getFoundText = ({ State, Progress, SeasonsHere, SeasonCount }: FoundMedia) => (
-    getStateText(State, Progress) || (SeasonsHere > 0 ? globalize.translate('RequestSeasonsHere', SeasonsHere, SeasonCount) : '')
-);
-
 const formatDate = (date: string) => {
     const day = new Date(date);
     return toLocaleDateString(day, { day: 'numeric', month: 'long', year: day.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
+};
+
+/** Whether pressing the button joins somebody who asked already. */
+export const isMeToo = ({ State, IsComing, AskedBy }: FoundMedia) => (State === 'None' || State === 'Declined') && (IsComing || AskedBy.length > 0);
+
+/** Genres of series that the film database only names in English. */
+const GENRES: Record<number, string> = { 10759: 'DiscoverGenreAdventure', 10762: 'DiscoverGenreChildren', 10765: 'DiscoverGenreFantasy', 10768: 'DiscoverGenreWar' };
+
+export const getGenreName = ({ Id, Name }: Genre) => GENRES[Id] ? globalize.translate(GENRES[Id]) : Name;
+
+/** What to say below the poster of something that was found. */
+export const getFoundText = (media: FoundMedia) => {
+    const { State, Progress, IsComing, AskedBy, SeasonsHere, SeasonCount, DateOut } = media;
+    if (State !== 'None' && State !== 'Declined') return getStateText(State, Progress);
+    if (AskedBy.length) return globalize.translate(IsComing ? 'RequestComingFor' : 'RequestAskedBy', AskedBy.join(', '));
+    if (IsComing) return getStateText('OnItsWay', Progress);
+    if (State === 'Declined') return getStateText(State);
+    if (SeasonsHere > 0) return SeasonCount > 0 ? globalize.translate('RequestSeasonsHere', SeasonsHere, SeasonCount) : globalize.translate('RequestSomeHere');
+    return DateOut ? globalize.translate('RequestComesOut', formatDate(DateOut)) : '';
+};
+
+/** A title on a list together with what is known about it from the requests. */
+export const describeWish = (wish: MediaTitle, requests: MediaRequest[] | undefined, userId?: string): FoundMedia => {
+    const same = requests?.filter(i => i.Kind === wish.Kind && i.ExternalId === wish.ExternalId) ?? [];
+    const mine = same.find(i => i.UserId === userId);
+    const coming = same.find(i => i.State === 'OnItsWay');
+    return {
+        ...wish,
+        SeasonCount: 0,
+        SeasonsHere: 0,
+        State: mine?.State ?? 'None',
+        IsComing: !!coming,
+        AskedBy: same.filter(i => i.UserId !== userId && i.State !== 'Declined').map(i => i.UserName),
+        Progress: coming?.Progress
+    };
 };
 
 const getProblemText = (problem: RequestProblem) => problem === 'None' ? '' : globalize.translate(`RequestProblem${problem}`);

@@ -6,7 +6,9 @@ import { useQuery } from '@tanstack/react-query';
 import { useApi } from 'hooks/useApi';
 import { queryClient } from 'utils/query/queryClient';
 
-import type { Person, SavedList } from './types';
+import type { MediaTitle } from '../requests/types';
+
+import type { Person, SaveableItem, SavedList } from './types';
 
 const FRIENDS_KEY = [ 'Social', 'Friends' ];
 const LISTS_KEY = [ 'Social', 'Lists' ];
@@ -87,6 +89,22 @@ export const setInList = async (api: Api, listId: string, itemId: string, isIn: 
     await request<void>(api, isIn ? 'POST' : 'DELETE', `Lists/${listId}/Items/${itemId}`);
     await refreshLists();
 };
+
+/** Puts something on a list that is not here yet, or takes it out. */
+export const setWishInList = async (api: Api, listId: string, { Kind, ExternalId }: MediaTitle, isIn: boolean) => {
+    await request<void>(api, isIn ? 'POST' : 'DELETE', `Lists/${listId}/Wishes/${Kind}/${ExternalId}`);
+    await refreshLists();
+};
+
+const isSame = (a: MediaTitle, b: MediaTitle) => a.Kind === b.Kind && a.ExternalId === b.ExternalId;
+
+export const isInList = (list: SavedList, { id, wish }: SaveableItem) => (
+    id ? list.ItemIds.includes(id) : !!wish && list.Wishes.some(i => isSame(i, wish))
+);
+
+export const saveToList = (api: Api, listId: string, { id, wish }: SaveableItem, isIn: boolean) => (
+    id ? setInList(api, listId, id, isIn) : setWishInList(api, listId, wish!, isIn)
+);
 
 /** Films and series in the order of their ids. Those that are gone are left out. */
 export const fetchItems = async (api: Api, userId: string, ids: string[]) => {

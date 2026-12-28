@@ -2,6 +2,7 @@ import type { BaseItemDto } from '@jellyfin/sdk/lib/generated-client/models/base
 import { BaseItemKind } from '@jellyfin/sdk/lib/generated-client/models/base-item-kind';
 import { CollectionType } from '@jellyfin/sdk/lib/generated-client/models/collection-type';
 import ArrowDropDown from '@mui/icons-material/ArrowDropDown';
+import Explore from '@mui/icons-material/Explore';
 import Favorite from '@mui/icons-material/Favorite';
 import Button from '@mui/material/Button/Button';
 import Icon from '@mui/material/Icon';
@@ -14,6 +15,7 @@ import LibraryIcon from 'apps/modern/components/LibraryIcon';
 import { MetaView } from 'apps/modern/constants/metaView';
 import { useAncestors } from 'apps/modern/features/libraries/hooks/api/useAncestors';
 import { isDetailsPath, isLibraryPath } from 'apps/modern/features/libraries/utils/path';
+import { useRequests } from 'apps/modern/features/requests/api';
 import { appRouter } from 'components/router/appRouter';
 import { useUserViews } from 'hooks/api/useUserViews';
 import { useApi } from 'hooks/useApi';
@@ -29,6 +31,7 @@ const MAX_USER_VIEWS_XL = 8;
 
 const OVERFLOW_MENU_ID = 'user-view-overflow-menu';
 
+const DISCOVER_PATH = '/discover';
 const HOME_PATH = '/home';
 const LIST_PATH = '/list';
 
@@ -72,6 +75,7 @@ const UserViewNav = () => {
     }, [ isExtraLargeScreen, isLargeScreen ]);
 
     const { user } = useApi();
+    const { data: requests } = useRequests();
     const {
         data: userViews,
         isPending
@@ -164,6 +168,18 @@ const UserViewNav = () => {
                     </Button>
                 );
             })}
+
+            {requests?.IsAvailable && (
+                <Button
+                    variant='text'
+                    color={location.pathname === DISCOVER_PATH ? 'primary' : 'inherit'}
+                    startIcon={<Explore />}
+                    component={Link}
+                    to={DISCOVER_PATH}
+                >
+                    {globalize.translate('Discover')}
+                </Button>
+            )}
 
             {overflowNavItems && overflowNavItems.length > 0 && (
                 <>

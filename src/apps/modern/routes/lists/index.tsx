@@ -3,6 +3,7 @@ import Close from '@mui/icons-material/Close';
 import Tune from '@mui/icons-material/Tune';
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
+import ButtonBase from '@mui/material/ButtonBase';
 import Dialog from '@mui/material/Dialog';
 import DialogContent from '@mui/material/DialogContent';
 import IconButton from '@mui/material/IconButton';
@@ -11,7 +12,12 @@ import Typography from '@mui/material/Typography';
 import React, { type FC, useCallback, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 
-import { createList, deleteList, setInList, updateList, useItems, useLists } from 'apps/modern/features/social/api';
+import { useRequests } from 'apps/modern/features/requests/api';
+import AskDialog from 'apps/modern/features/requests/AskDialog';
+import MediaPoster from 'apps/modern/features/requests/MediaPoster';
+import type { FoundMedia, MediaTitle } from 'apps/modern/features/requests/types';
+import { describeWish, getFoundText } from 'apps/modern/features/requests/utils';
+import { createList, deleteList, setInList, setWishInList, updateList, useItems, useLists } from 'apps/modern/features/social/api';
 import ListForm from 'apps/modern/features/social/ListForm';
 import Poster from 'apps/modern/features/social/Poster';
 import type { SavedList } from 'apps/modern/features/social/types';
@@ -29,33 +35,68 @@ import 'apps/modern/features/social/social.scss';
 /** How many of a list to show before it is opened. */
 const PREVIEW = 8;
 
-interface ItemsProps {
-    ids: string[]
-    onRemove?: (id: string) => void
+const TAKE_OUT = { position: 'absolute', top: 4, right: 4, width: 44, height: 44, bgcolor: 'rgba(0, 0, 0, 0.65)', color: '#fff', '&:hover': { bgcolor: '#000' } } as const;
+
+interface WishProps {
+    wish: FoundMedia
+    onOpen: (media: FoundMedia) => void
+    onRemove?: (wish: MediaTitle) => void
 }
 
-const Items: FC<ItemsProps> = ({ ids, onRemove }) => {
-    const { data: items } = useItems(ids);
-    if (!items) return <LoadingComponent />;
+/** A title that is not here yet. It can be asked for from here. */
+const Wish: FC<WishProps> = ({ wish, onOpen, onRemove }) => {
+    const onClick = useCallback(() => onOpen(wish), [ onOpen, wish ]);
+    const onTakeOut = useCallback(() => onRemove?.(wish), [ onRemove, wish ]);
     return (
-        <ul className='posterGrid'>
-            {items.map(item => (
-                <li key={item.Id}>
-                    <Poster item={item} />
-                    {onRemove && (
-                        <IconButton
-                            // eslint-disable-next-line react/jsx-no-bind
-                            onClick={() => onRemove(item.Id!)}
-                            aria-label={globalize.translate('ListTakeOut', item.Name)}
-                            title={globalize.translate('ListTakeOut', item.Name)}
-                            sx={{ position: 'absolute', top: 4, right: 4, width: 44, height: 44, bgcolor: 'rgba(0, 0, 0, 0.65)', color: '#fff', '&:hover': { bgcolor: '#000' } }}
-                        >
-                            <Close />
-                        </IconButton>
-                    )}
-                </li>
-            ))}
-        </ul>
+        <li>
+            <ButtonBase className='poster' onClick={onClick} sx={{ display: 'block', width: '100%', textAlign: 'left', font: 'inherit', borderRadius: 2 }}>
+                <span className='wishPoster'><MediaPoster title={wish.Title} url={wish.PosterUrl} /></span>
+                <span className='poster-title'>{wish.Title}</span>
+                {wish.Year && <span className='poster-year'>{wish.Year}</span>}
+                <span className='poster-state'>{getFoundText(wish) || globalize.translate('ListWish')}</span>
+            </ButtonBase>
+            {onRemove && <IconButton onClick={onTakeOut} aria-label={globalize.translate('ListTakeOut', wish.Title)} title={globalize.translate('ListTakeOut', wish.Title)} sx={TAKE_OUT}><Close /></IconButton>}
+        </li>
+    );
+};
+
+interface ItemsProps {
+    ids: string[]
+    wishes: MediaTitle[]
+    onRemove?: (id: string) => void
+    onRemoveWish?: (wish: MediaTitle) => void
+}
+
+const Items: FC<ItemsProps> = ({ ids, wishes, onRemove, onRemoveWish }) => {
+    const { user } = useApi();
+    const { data: items } = useItems(ids);
+    const { data: requests } = useRequests();
+    const [ open, setOpen ] = useState<FoundMedia>();
+    const onClose = useCallback(() => setOpen(undefined), []);
+    if (!items && ids.length) return <LoadingComponent />;
+    return (
+        <>
+            <ul className='posterGrid'>
+                {items?.map(item => (
+                    <li key={item.Id}>
+                        <Poster item={item} />
+                        {onRemove && (
+                            <IconButton
+                                // eslint-disable-next-line react/jsx-no-bind
+                                onClick={() => onRemove(item.Id!)}
+                                aria-label={globalize.translate('ListTakeOut', item.Name)}
+                                title={globalize.translate('ListTakeOut', item.Name)}
+                                sx={TAKE_OUT}
+                            >
+                                <Close />
+                            </IconButton>
+                        )}
+                    </li>
+                ))}
+                {wishes.map(wish => <Wish key={`${wish.Kind}${wish.ExternalId}`} wish={describeWish(wish, requests?.Items, user?.Id)} onOpen={setOpen} onRemove={onRemoveWish} />)}
+            </ul>
+            {open && <AskDialog media={open} onClose={onClose} />}
+        </>
     );
 };
 
@@ -95,6 +136,10 @@ const OneList: FC<{ list: SavedList }> = ({ list }) => {
         void run(() => setInList(api!, list.Id, id, false));
     }, [ api, list.Id, run ]);
 
+    const onRemoveWish = useCallback((wish: MediaTitle) => {
+        void run(() => setWishInList(api!, list.Id, wish, false));
+    }, [ api, list.Id, run ]);
+
     const others = list.Members.filter(i => i.UserId !== user?.Id).map(i => i.Name);
     let deleteText = list.IsOwner ? 'ListDelete' : 'ListLeave';
     if (isSure) deleteText = list.IsOwner ? 'ListDeleteSure' : 'ListLeaveSure';
@@ -117,7 +162,7 @@ const OneList: FC<{ list: SavedList }> = ({ list }) => {
                     </Button>
                 </Stack>
             )}
-            {list.ItemIds.length ? <Items ids={list.ItemIds} onRemove={isEditing ? onRemove : undefined} /> : <EmptyState kind='together'><p>{globalize.translate('ListEmpty')}</p></EmptyState>}
+            {list.ItemIds.length || list.Wishes.length ? <Items ids={list.ItemIds} wishes={list.Wishes} onRemove={isEditing ? onRemove : undefined} onRemoveWish={isEditing ? onRemoveWish : undefined} /> : <EmptyState kind='together'><p>{globalize.translate('ListEmpty')}</p></EmptyState>}
         </>
     );
 };
@@ -156,7 +201,7 @@ const AllLists: FC<{ lists: SavedList[] }> = ({ lists }) => {
                     <Typography variant='h2' sx={{ mb: 1.5, fontSize: '1.25rem', fontWeight: 700 }}>
                         <Link to={`/lists?id=${list.Id}`} style={{ color: 'inherit' }}>{getListName(list, user?.Id)}</Link>
                     </Typography>
-                    {list.ItemIds.length ? <Items ids={list.ItemIds.slice(0, PREVIEW)} /> : <Typography sx={{ color: 'text.secondary' }}>{globalize.translate('ListEmpty')}</Typography>}
+                    {list.ItemIds.length || list.Wishes.length ? <Items ids={list.ItemIds.slice(0, PREVIEW)} wishes={list.Wishes.slice(0, Math.max(0, PREVIEW - list.ItemIds.length))} /> : <Typography sx={{ color: 'text.secondary' }}>{globalize.translate('ListEmpty')}</Typography>}
                 </Stack>
             ))}
             <Dialog open={isMaking} onClose={onMake} fullWidth maxWidth='xs' aria-labelledby='new-list-title'>

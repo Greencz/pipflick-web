@@ -1,12 +1,13 @@
 import type { Api } from '@jellyfin/sdk/lib/api';
-import { useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 
 import { useApi } from 'hooks/useApi';
+import globalize from 'lib/globalize';
 import { queryClient } from 'utils/query/queryClient';
 
 import { request } from '../social/api';
 
-import type { AskOutcome, MediaKind, MediaRequests, MediaSearch, RequestSettings, SeriesSeasons } from './types';
+import type { AskOutcome, DiscoverList, DiscoverPage, MediaKind, MediaRequests, MediaSearch, RequestSettings, SeriesSeasons } from './types';
 import { countNews } from './utils';
 
 const REQUESTS_KEY = [ 'Social', 'Requests' ];
@@ -46,7 +47,27 @@ export const useMediaSearch = (term: string) => {
         queryKey: [ ...REQUESTS_KEY, 'Search', user?.Id, term ],
         queryFn: () => request<MediaSearch>(api!, 'GET', `Requests/Search?term=${encodeURIComponent(term)}`),
         staleTime: 5 * 60 * 1000,
+        // Radarr and Sonarr are slow the first time they look for something, and quick after that
+        refetchInterval: ({ state }) => state.data?.IsIncomplete && state.dataUpdateCount < 4 ? 5000 : false,
         enabled: !!api && !!user && term.length > 1
+    });
+};
+
+/** Films or series that are not here, page by page. */
+export const useDiscover = (kind: MediaKind, list: DiscoverList, genre?: number) => {
+    const { api, user } = useApi();
+    const language = globalize.getCurrentLocale() ?? 'en';
+    return useInfiniteQuery({
+        queryKey: [ ...REQUESTS_KEY, 'Discover', user?.Id, kind, list, genre, language ],
+        queryFn: ({ pageParam }) => {
+            const query = new URLSearchParams({ kind, list, page: String(pageParam), language });
+            if (genre) query.set('genre', String(genre));
+            return request<DiscoverPage>(api!, 'GET', `Requests/Discover?${query}`);
+        },
+        initialPageParam: 1,
+        getNextPageParam: (last, _, page) => last.HasMore ? page + 1 : undefined,
+        staleTime: 5 * 60 * 1000,
+        enabled: !!api && !!user
     });
 };
 
@@ -78,8 +99,8 @@ const change = async <T = void>(api: Api, method: 'POST' | 'DELETE', path: strin
     }
 };
 
-export const askFor = async (api: Api, kind: MediaKind, externalId: number, seasons: number[] = [], wantsNewEpisodes = false) => (
-    (await change<{ Outcome: AskOutcome }>(api, 'POST', 'Requests', { Kind: kind, ExternalId: externalId, Seasons: seasons, WantsNewEpisodes: wantsNewEpisodes })).Outcome
+export const askFor = async (api: Api, kind: MediaKind, externalId: number, seasons: number[] = [], wantsNewEpisodes = false, isHidden = false) => (
+    (await change<{ Outcome: AskOutcome }>(api, 'POST', 'Requests', { Kind: kind, ExternalId: externalId, Seasons: seasons, WantsNewEpisodes: wantsNewEpisodes, IsHidden: isHidden })).Outcome
 );
 
 export const approveRequest = async (api: Api, id: string) => (await change<{ Outcome: AskOutcome }>(api, 'POST', `Requests/${id}/Approve`)).Outcome;
@@ -92,6 +113,9 @@ export const declineRequest = (api: Api, id: string, reason?: string, deleteFile
 );
 
 export const removeRequest = (api: Api, id: string, deleteFiles = false) => change(api, 'DELETE', `Requests/${id}${deleteFiles ? '?deleteFiles=true' : ''}`);
+
+/** Whether friends see that this user waits for it. */
+export const hideRequest = (api: Api, id: string, isHidden: boolean) => change(api, 'POST', `Requests/${id}/Hidden?isHidden=${isHidden}`);
 
 export const markRequestsSeen = (api: Api) => request<void>(api, 'POST', 'Requests/Seen');
 

@@ -1,3 +1,5 @@
+import AddToQueue from '@mui/icons-material/AddToQueue';
+import Explore from '@mui/icons-material/Explore';
 import Favorite from '@mui/icons-material/Favorite';
 import Home from '@mui/icons-material/Home';
 import Divider from '@mui/material/Divider';
@@ -11,6 +13,7 @@ import ListSubheader from '@mui/material/ListSubheader';
 import React from 'react';
 import { useLocation } from 'react-router-dom';
 
+import { useRequests } from 'apps/modern/features/requests/api';
 import ListItemLink from 'components/ListItemLink';
 import { appRouter } from 'components/router/appRouter';
 import { useUserViews } from 'hooks/api/useUserViews';
@@ -26,6 +29,7 @@ const MainDrawerContent = () => {
     const { data: userViewsData } = useUserViews({ userId: user?.Id });
     const userViews = userViewsData?.Items || [];
     const webConfig = useWebConfig();
+    const { data: requests } = useRequests();
 
     const isHomeSelected = location.pathname === '/home' && (!location.search || location.search === '?tab=0');
 
@@ -49,6 +53,22 @@ const MainDrawerContent = () => {
                         <ListItemText primary={globalize.translate('Favorites')} />
                     </ListItemLink>
                 </ListItem>
+                {requests?.IsAvailable && (
+                    <>
+                        <ListItem disablePadding>
+                            <ListItemLink to='/discover'>
+                                <ListItemIcon><Explore /></ListItemIcon>
+                                <ListItemText primary={globalize.translate('Discover')} />
+                            </ListItemLink>
+                        </ListItem>
+                        <ListItem disablePadding>
+                            <ListItemLink to='/requests'>
+                                <ListItemIcon><AddToQueue /></ListItemIcon>
+                                <ListItemText primary={globalize.translate('Requests')} />
+                            </ListItemLink>
+                        </ListItem>
+                    </>
+                )}
             </List>
 
             {/* CUSTOM LINKS */}

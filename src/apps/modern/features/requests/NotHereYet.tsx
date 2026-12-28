@@ -1,38 +1,23 @@
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
-import ButtonBase from '@mui/material/ButtonBase';
-import Skeleton from '@mui/material/Skeleton';
 import Typography from '@mui/material/Typography';
 import React, { type FC, useCallback, useState } from 'react';
 
+import { useApi } from 'hooks/useApi';
 import globalize from 'lib/globalize';
 
-import { useMediaSearch } from './api';
+import { useMediaSearch, useRequests } from './api';
 import AskDialog from './AskDialog';
-import MediaPoster from './MediaPoster';
+import FoundCard from './FoundCard';
+import PosterPlaces from './PosterPlaces';
 import type { FoundMedia } from './types';
-import { getFoundText } from './utils';
 
 const FEW = 12;
-/** What is shown until the answer is here. */
-const PLACES = [ 0, 1, 2, 3, 4, 5 ];
-
-const FoundPoster: FC<{ media: FoundMedia, onOpen: (media: FoundMedia) => void }> = ({ media, onOpen }) => {
-    const onClick = useCallback(() => onOpen(media), [ media, onOpen ]);
-    const state = getFoundText(media);
-
-    return (
-        <ButtonBase className='poster' onClick={onClick} sx={{ display: 'block', width: '100%', textAlign: 'left', font: 'inherit', borderRadius: 2 }}>
-            <MediaPoster title={media.Title} url={media.PosterUrl} />
-            <span className='poster-title'>{media.Title}</span>
-            <span className='poster-year'>{[ media.Year, globalize.translate(media.Kind === 'Movie' ? 'RequestFilm' : 'RequestSeries') ].filter(Boolean).join(', ')}</span>
-            {state && <span className='poster-state'>{state}</span>}
-        </ButtonBase>
-    );
-};
 
 /** Films and series the server does not have, below the ones it has. */
 const NotHereYet: FC<{ term: string }> = ({ term }) => {
+    const { user } = useApi();
+    const { data: requests } = useRequests();
     const { data, isLoading, isError } = useMediaSearch(term);
     const [ open, setOpen ] = useState<FoundMedia>();
     const [ isAll, setIsAll ] = useState(false);
@@ -42,6 +27,7 @@ const NotHereYet: FC<{ term: string }> = ({ term }) => {
     // Nothing to download with, so nobody needs to know about it
     if (data && !data.IsAvailable) return null;
 
+    const hasToWait = !!requests?.NeedsApproval && !user?.Policy?.IsAdministrator;
     const isIncomplete = isError || data?.IsIncomplete;
     if (data && !data.Items.length && !isIncomplete) return null;
 
@@ -51,11 +37,9 @@ const NotHereYet: FC<{ term: string }> = ({ term }) => {
             <Typography sx={{ mb: 2, color: 'text.secondary' }}>{globalize.translate('RequestsNotHereHelp')}</Typography>
             {isIncomplete && <Alert severity='warning' sx={{ mb: 2 }}>{globalize.translate('RequestsIncomplete')}</Alert>}
             <ul className='posterGrid' aria-busy={isLoading}>
-                {isLoading && PLACES.map(place => (
-                    <li key={place}><Skeleton variant='rounded' animation='wave' sx={{ height: 'auto', aspectRatio: '2 / 3', borderRadius: 2 }} /></li>
-                ))}
+                {isLoading && <PosterPlaces />}
                 {data?.Items.filter((_, place) => isAll || place < FEW).map(media => (
-                    <li key={`${media.Kind}${media.ExternalId}`}><FoundPoster media={media} onOpen={setOpen} /></li>
+                    <li key={`${media.Kind}${media.ExternalId}`}><FoundCard media={media} hasToWait={hasToWait} onOpen={setOpen} /></li>
                 ))}
             </ul>
             {!isAll && data && data.Items.length > FEW && (

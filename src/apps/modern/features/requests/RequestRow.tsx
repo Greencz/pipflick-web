@@ -9,7 +9,7 @@ import { Link } from 'react-router-dom';
 import { useApi } from 'hooks/useApi';
 import globalize from 'lib/globalize';
 
-import { approveRequest, declineRequest, removeRequest, retryRequest } from './api';
+import { approveRequest, askFor, declineRequest, hideRequest, removeRequest, retryRequest } from './api';
 import MediaPoster from './MediaPoster';
 import StopDialog, { type StopAnswer } from './StopDialog';
 import type { MediaRequest } from './types';
@@ -32,6 +32,8 @@ const RequestRow: FC<RequestRowProps> = ({ group, onError }) => {
     const others = group.filter(i => i !== mine);
     const isWaiting = request.State === 'Waiting';
     const isLive = isWaiting || request.State === 'OnItsWay';
+    // Friends see it too, but only those who asked and administrators decide about it
+    const canDecide = !!mine || isAdministrator;
     // What only waits for room was already allowed
     const canAnswer = isWaiting && isAdministrator && request.Problem !== 'NoSpace';
 
@@ -46,6 +48,8 @@ const RequestRow: FC<RequestRowProps> = ({ group, onError }) => {
     }, [ api, onError ]);
     const onApprove = useCallback(() => run(it => approveRequest(it, request.Id)), [ request.Id, run ]);
     const onRetry = useCallback(() => run(it => retryRequest(it, request.Id)), [ request.Id, run ]);
+    const onMeToo = useCallback(() => run(it => askFor(it, request.Kind, request.ExternalId, request.Seasons, request.WantsNewEpisodes)), [ request, run ]);
+    const onHide = useCallback(() => run(it => hideRequest(it, request.Id, !request.IsHidden)), [ request.Id, request.IsHidden, run ]);
     const onForget = useCallback(() => run(it => Promise.all((mine ? [ mine ] : group).map(i => removeRequest(it, i.Id)))), [ group, mine, run ]);
     const onAskStop = useCallback(() => setIsStopping(true), []);
     const onKeep = useCallback(() => setIsStopping(false), []);
@@ -57,6 +61,7 @@ const RequestRow: FC<RequestRowProps> = ({ group, onError }) => {
     const details = [
         request.Year,
         getSeasonsText(request),
+        request.IsHidden && globalize.translate('RequestIsHidden'),
         others.length > 0 && globalize.translate(mine ? 'RequestAlsoBy' : 'RequestBy', others.map(i => i.UserName).join(', '))
     ].filter(Boolean).join(', ');
     const isPartlyHere = request.Kind === 'Series' && request.State === 'OnItsWay' && !!request.EpisodesHere && !!request.EpisodesWanted;
@@ -80,16 +85,18 @@ const RequestRow: FC<RequestRowProps> = ({ group, onError }) => {
                 <Stack direction='row' sx={{ mt: 1, gap: 1, flexWrap: 'wrap' }}>
                     {canAnswer && <Button variant='contained' disabled={isBusy} onClick={onApprove} sx={{ minHeight: 44 }}>{globalize.translate('RequestApprove')}</Button>}
                     {request.ItemId && <Button variant='contained' component={Link} to={`/details?id=${request.ItemId}`} sx={{ minHeight: 44 }}>{globalize.translate('RequestOpen')}</Button>}
-                    {canRetry(request) && <Button variant='outlined' color='inherit' disabled={isBusy} onClick={onRetry} sx={{ minHeight: 44 }}>{globalize.translate('RequestRetry')}</Button>}
-                    {isLive && (
+                    {!mine && isLive && !canAnswer && <Button variant='outlined' color='inherit' disabled={isBusy} onClick={onMeToo} sx={{ minHeight: 44 }}>{globalize.translate('RequestMeToo')}</Button>}
+                    {canDecide && canRetry(request) && <Button variant='outlined' color='inherit' disabled={isBusy} onClick={onRetry} sx={{ minHeight: 44 }}>{globalize.translate('RequestRetry')}</Button>}
+                    {canDecide && isLive && (
                         <Button variant='text' color='inherit' disabled={isBusy} onClick={onAskStop} sx={{ minHeight: 44 }}>
                             {globalize.translate(canAnswer && !mine ? 'RequestDecline' : 'RequestCancel')}
                         </Button>
                     )}
-                    {!isLive && <Button variant='text' color='inherit' disabled={isBusy} onClick={onForget} sx={{ minHeight: 44 }}>{globalize.translate('RequestForget')}</Button>}
+                    {mine && isLive && <Button variant='text' color='inherit' disabled={isBusy} onClick={onHide} sx={{ minHeight: 44 }}>{globalize.translate(request.IsHidden ? 'RequestShow' : 'RequestHide')}</Button>}
+                    {canDecide && !isLive && <Button variant='text' color='inherit' disabled={isBusy} onClick={onForget} sx={{ minHeight: 44 }}>{globalize.translate('RequestForget')}</Button>}
                 </Stack>
             </Stack>
-            {isStopping && <StopDialog request={request} isMine={!!mine} hasOthers={others.length > 0} onKeep={onKeep} onStop={onStop} />}
+            {isStopping && <StopDialog request={request} isMine={!!mine} canStopForAll={isAdministrator && others.length > 0} onKeep={onKeep} onStop={onStop} />}
         </Stack>
     );
 };

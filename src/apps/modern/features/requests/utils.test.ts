@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import type { MediaRequest } from './types';
-import { canRetry, countNews, formatNumbers, formatSpace, getErrorText, getNoticeText, getProgressText, getSeasonsText, getStateText, groupRequests } from './utils';
+import type { FoundMedia, MediaRequest } from './types';
+import { canRetry, countNews, describeWish, formatNumbers, formatSpace, getErrorText, getFoundText, getGenreName, getNoticeText, getProgressText, getSeasonsText, getStateText, groupRequests, isMeToo } from './utils';
 
 vi.mock('lib/globalize', () => ({ default: { translate: (key: string, ...params: unknown[]) => [ key, ...params ].join('|'), getCurrentLocale: () => 'en-us' } }));
 vi.mock('scripts/datetime', () => ({ toLocaleDateString: (date: Date) => date.toISOString().slice(0, 10) }));
@@ -59,6 +59,26 @@ describe('requests', () => {
         const ask = (UserName: string, Seasons: number[]) => ({ Kind: 'Series', ExternalId: 1, State: 'OnItsWay', UserName, Seasons, WantsNewEpisodes: false }) as MediaRequest;
         const groups = groupRequests([ ask('anna', [ 1 ]), ask('ben', [ 2 ]), ask('cyril', [ 1 ]) ]);
         expect(groups.map(i => i.map(j => j.UserName).join())).toEqual([ 'anna,cyril', 'ben' ]);
+    });
+
+    it('says who else waits for something', () => {
+        const found = (more: Partial<FoundMedia>) => ({ Kind: 'Movie', State: 'None', IsComing: false, AskedBy: [] as string[], SeasonCount: 0, SeasonsHere: 0, ...more }) as FoundMedia;
+        expect(getFoundText(found({ IsComing: true, AskedBy: [ 'anna', 'ben' ] }))).toBe('RequestComingFor|anna, ben');
+        expect(getFoundText(found({ AskedBy: [ 'anna' ] }))).toBe('RequestAskedBy|anna');
+        expect(getFoundText(found({ IsComing: true, Progress: 30 }))).toBe('RequestDownloading|30');
+        expect(getFoundText(found({ State: 'Waiting', AskedBy: [ 'anna' ] }))).toBe('RequestWaiting');
+        expect(getFoundText(found({ SeasonsHere: 2 }))).toBe('RequestSomeHere');
+        expect(getFoundText(found({ DateOut: '2031-05-01T00:00:00Z' }))).toBe('RequestComesOut|2031-05-01');
+        expect([ found({}), found({ IsComing: true }), found({ IsComing: true, State: 'OnItsWay' }) ].map(isMeToo)).toEqual([ false, true, false ]);
+
+        const wish = { Kind: 'Movie' as const, ExternalId: 19, Title: 'Metropolis' };
+        const ask = (UserId: string, State: MediaRequest['State'], ExternalId = 19) => ({ Kind: 'Movie', ExternalId, UserId, UserName: UserId, State, Progress: 12 }) as MediaRequest;
+        expect(describeWish(wish, [ ask('ben', 'OnItsWay'), ask('anna', 'Waiting', 2) ], 'anna')).toMatchObject({ State: 'None', IsComing: true, AskedBy: [ 'ben' ], Progress: 12 });
+        expect(describeWish(wish, undefined, 'anna')).toMatchObject({ State: 'None', IsComing: false, AskedBy: [] });
+    });
+
+    it('names the genres that only have an English name', () => {
+        expect([ { Id: 10762, Name: 'Kids' }, { Id: 35, Name: 'Komedie' } ].map(getGenreName)).toEqual([ 'DiscoverGenreChildren', 'Komedie' ]);
     });
 
     it('says how much room there is', () => {

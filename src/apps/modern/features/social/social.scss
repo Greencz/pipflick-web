@@ -23,6 +23,24 @@
     text-decoration: none;
 }
 
+/* The buttons of a row stand in one line, no matter how long the titles are */
+.posterGrid > li > .foundCard {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6em;
+    height: 100%;
+}
+
+/* Moves sideways on phones, up to the edge of the screen */
+.chipRow {
+    display: flex;
+    gap: 0.5em;
+    margin: 0 -1.25em 1.25em;
+    padding: 0.25em 1.25em;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
 .poster-image {
     display: grid;
     place-items: center;
@@ -43,6 +61,18 @@
 .poster:hover .poster-image,
 .poster:focus-visible .poster-image {
     transform: scale(1.03);
+}
+
+/* Something that is on a list, but not here yet */
+.wishPoster {
+    display: block;
+    border-radius: 0.6em;
+    outline: 2px dashed rgba(255, 255, 255, 0.35);
+    outline-offset: -2px;
+}
+
+.wishPoster img {
+    opacity: 0.6;
 }
 
 .poster-name {
@@ -66,6 +96,12 @@
     display: block;
     color: var(--jf-palette-primary-main);
     font-size: 0.9em;
+}
+
+@media (min-width: 900px) {
+    .chipRow {
+        flex-wrap: wrap;
+    }
 }
 
 @media (max-width: 600px) {

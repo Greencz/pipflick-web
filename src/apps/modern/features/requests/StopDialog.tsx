@@ -11,6 +11,7 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import React, { type ChangeEvent, type FC, type FormEvent, useCallback, useState } from 'react';
 
+import { useBackToClose } from 'hooks/useBackToClose';
 import globalize from 'lib/globalize';
 
 import type { MediaRequest } from './types';
@@ -25,15 +26,16 @@ export interface StopAnswer {
 interface StopDialogProps {
     request: MediaRequest
     isMine: boolean
-    hasOthers: boolean
+    /** An administrator, when others asked for the same. */
+    canStopForAll: boolean
     onKeep: () => void
     onStop: (answer: StopAnswer) => void
 }
 
 /** Asks before something is stopped, and says what happens to what already came. */
-const StopDialog: FC<StopDialogProps> = ({ request, isMine, hasOthers, onKeep, onStop }) => {
-    // Only an administrator ever sees what others asked for
-    const canChoose = isMine && hasOthers;
+const StopDialog: FC<StopDialogProps> = ({ request, isMine, canStopForAll, onKeep, onStop }) => {
+    useBackToClose(true, onKeep);
+    const canChoose = isMine && canStopForAll;
     const [ isForMe, setIsForMe ] = useState(isMine);
     const [ reason, setReason ] = useState('');
     const [ deleteFiles, setDeleteFiles ] = useState(false);

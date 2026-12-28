@@ -22,9 +22,31 @@ export interface FoundMedia extends MediaTitle {
     SeasonsHere: number
     /** The series in the library, when there is something of it. */
     ItemId?: string | null
+    /** What became of it, when this user asked for it. */
     State: RequestState
+    /** On its way, no matter who asked for it. */
+    IsComing: boolean
+    /** Friends who asked for it. */
+    AskedBy: string[]
     /** How much of it is downloaded, from 0 to 100. */
     Progress?: number | null
+    /** For what is not out yet. */
+    DateOut?: string | null
+}
+
+export type DiscoverList = 'Popular' | 'New' | 'ComingSoon';
+
+export interface Genre {
+    Id: number
+    Name: string
+}
+
+export interface DiscoverPage {
+    Items: FoundMedia[]
+    HasMore: boolean
+    Genres: Genre[]
+    /** Whether the film database answered. */
+    IsAnswering: boolean
 }
 
 export interface MediaSearch {
@@ -76,12 +98,16 @@ export interface MediaRequest extends MediaTitle {
     ItemId?: string | null
     /** Something happened the one who asked has not looked at. */
     IsNews: boolean
+    /** Friends don't see it. */
+    IsHidden: boolean
     /** Whether cancelling could also delete what already came. Only for administrators. */
     CanDeleteFiles: boolean
 }
 
 export interface MediaRequests {
     IsAvailable: boolean
+    /** Films, series or both. */
+    Kinds: MediaKind[]
     /** Whether an administrator has to say yes before anything is downloaded. */
     NeedsApproval: boolean
     Items: MediaRequest[]
