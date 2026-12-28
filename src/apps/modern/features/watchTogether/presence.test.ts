@@ -1,12 +1,21 @@
 import { describe, expect, it } from 'vitest';
 
-import { getBehindSeconds, projectPosition } from './presence';
+import { getBehindSeconds, isWaitingForJump, projectPosition } from './presence';
 
 describe('getBehindSeconds', () => {
     it('counts small differences as together', () => {
         expect(getBehindSeconds(10000, 9500)).toBe(0);
         expect(getBehindSeconds(10000, 7000)).toBe(3);
         expect(getBehindSeconds(10000, 12000)).toBe(-2);
+    });
+});
+
+describe('isWaitingForJump', () => {
+    it('waits until the player has left the old place', () => {
+        expect(isWaitingForJump(33000, null)).toBe(false);
+        expect(isWaitingForJump(33400, 33000)).toBe(true);
+        expect(isWaitingForJump(181000, 33000)).toBe(false);
+        expect(isWaitingForJump(5000, 33000)).toBe(false);
     });
 });
 

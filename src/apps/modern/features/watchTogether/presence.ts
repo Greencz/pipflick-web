@@ -29,6 +29,8 @@ export interface StatusReport {
     IsStalled: boolean
     IsBehind: boolean
     BufferedSeconds: number
+    /** The part of the film this device waits for, when that is not where it is. */
+    WaitsForTicks?: number
 }
 
 interface Heard {
@@ -58,6 +60,14 @@ export const projectPosition = (status: Pick<WatchStatus, 'PositionTicks' | 'IsP
     status.PositionTicks / TICKS_PER_MS + (status.IsPlaying && !status.IsStalled ? Math.max(elapsedMs, 0) : 0)
 );
 
+/**
+ * After a jump a converted film stays where it was until the new part arrives.
+ * Until then the device waits for the place the group is at.
+ */
+export const isWaitingForJump = (positionMs: number, positionBeforeJumpMs: number | null) => (
+    positionBeforeJumpMs !== null && Math.abs(positionMs - positionBeforeJumpMs) < JUMP_MIN
+);
+
 /** The same after a refresh, or the others would see this device twice for a while. */
 const getKey = () => {
     const key = sessionStorage.getItem(KEY_NAME) ?? Math.random().toString(36).slice(2);
@@ -76,6 +86,8 @@ class PresenceTracker {
     private lastReport = 0;
     private wasStalled = false;
     private jumpedAt = 0;
+    private lastPosition = 0;
+    private positionBeforeJump: number | null = null;
     private lastGroup?: { position: number, at: number };
     private send?: (report: StatusReport) => void;
     private manager?: SyncPlayManager;
@@ -102,6 +114,7 @@ class PresenceTracker {
         this.stalledSince = 0;
         this.wasStalled = false;
         this.lastGroup = undefined;
+        this.positionBeforeJump = null;
         this.publish([]);
     }
 
@@ -139,6 +152,8 @@ class PresenceTracker {
         }
 
         this.noticeJump(groupPosition, now);
+        this.lastPosition = this.manager!.getPlayerWrapper().currentTime();
+        if (!isWaitingForJump(this.lastPosition, this.positionBeforeJump)) this.positionBeforeJump = null;
         const hasSettled = now - this.jumpedAt >= JUMP_SETTLE;
         if (video && !video.ended && hasSettled) this.report(video, groupPosition, now);
 
@@ -177,6 +192,7 @@ class PresenceTracker {
         // Anything from standing still to playing on is normal
         if (change > -JUMP_MIN && change < now - last.at + JUMP_MIN) return;
         this.jumpedAt = now;
+        this.positionBeforeJump = this.lastPosition;
         this.lastReport = 0;
     }
 
@@ -197,7 +213,8 @@ class PresenceTracker {
             IsPlaying: !video.paused,
             IsStalled: isStalled,
             IsBehind: getBehindSeconds(groupPosition, position) > 0,
-            BufferedSeconds: getBufferedSeconds(video)
+            BufferedSeconds: getBufferedSeconds(video),
+            WaitsForTicks: this.positionBeforeJump === null ? undefined : Math.max(Math.round(groupPosition * TICKS_PER_MS), 0)
         });
     }
 }
