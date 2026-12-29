@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import type { Presence, WatchGroup } from './types';
-import { findGroupOf, findNewlyLive, getGroupName, getPeople, getStartLabel, mergeMessages } from './utils';
+import { findGroupOf, findNewlyLive, getGroupName, getPeople, getStartLabel, isInvitationCurrent, mergeMessages } from './utils';
 
 vi.mock('lib/globalize', () => ({ default: { translate: (key: string) => key === 'WatchTogetherAnd' ? 'and' : key } }));
 
@@ -37,6 +37,24 @@ describe('findNewlyLive', () => {
     it('ignores invitations and groups where only I am watching', () => {
         expect(findNewlyLive([ group() ], [ group({ ...live, IsJoined: false }) ], 'me')).toHaveLength(0);
         expect(findNewlyLive([ group() ], [ group({ ...live, Members: [ person('me', true), person('Anna') ] }) ], 'me')).toHaveLength(0);
+    });
+});
+
+describe('isInvitationCurrent', () => {
+    const invitation = (values: Partial<WatchGroup> = {}) => group({ IsJoined: false, ...values });
+
+    it('leaves an old invitation to an empty group to the window', () => {
+        expect(isInvitationCurrent(invitation(), 'me')).toBe(false);
+        expect(isInvitationCurrent(invitation({ ItemId: 'film', ItemName: 'Charade' }), 'me')).toBe(false);
+    });
+
+    it('shows a new one, although the one who asked is not there', () => {
+        expect(isInvitationCurrent(invitation({ IsNewInvitation: true }), 'me')).toBe(true);
+    });
+
+    it('shows an old one while somebody is there or something is planned', () => {
+        expect(isInvitationCurrent(invitation({ Members: live.Members }), 'me')).toBe(true);
+        expect(isInvitationCurrent(invitation({ Plan: { StartsAt: '2026-12-30T19:00:00Z' } as WatchGroup['Plan'] }), 'me')).toBe(true);
     });
 });
 

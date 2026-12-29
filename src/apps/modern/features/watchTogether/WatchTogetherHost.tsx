@@ -30,7 +30,7 @@ import { presence } from './presence';
 import { receiveReaction } from './reactions/reactions';
 import type { WatchGroup, WatchUpdate } from './types';
 import { useWatchTogether } from './useWatchTogether';
-import { findNewlyLive, getGroupName, getWatchingNames, listNames } from './utils';
+import { findNewlyLive, getGroupName, getWatchingNames, isInvitationCurrent, isOthersLive, listNames } from './utils';
 import { watchTogether } from './watchTogether';
 import WatchTogetherPanel from './WatchTogetherPanel';
 
@@ -242,7 +242,7 @@ const WatchTogetherHost: FC = () => {
         && group.Id !== invitationId
         && !dismissed.includes(group.Id)
         && !(group.Plan && !group.IsJoined && getMyAnswer(group.Plan, user.Id) === false)
-        && (!group.IsJoined || (group.IsLive && getWatchingNames(group, user.Id).length > 0))
+        && (group.IsJoined ? isOthersLive(group, user.Id) : isInvitationCurrent(group, user.Id))
     ));
 
     const starts = starting.filter(group => (

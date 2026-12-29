@@ -21,6 +21,8 @@ export interface WatchGroup {
     Name?: string | null
     BehindMode: BehindMode
     IsJoined: boolean
+    /** Somebody asked a short time ago, and there is no answer yet. */
+    IsNewInvitation?: boolean
     InvitedBy?: string | null
     Members: WatchGroupMember[]
     ItemId?: string | null

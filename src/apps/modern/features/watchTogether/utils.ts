@@ -41,6 +41,11 @@ export const getWatchingNames = (group: WatchGroup, userId?: string) => (
 /** Whether somebody else is watching with it right now. */
 export const isOthersLive = (group: WatchGroup, userId?: string) => group.IsLive && getWatchingNames(group, userId).length > 0;
 
+/** Whether to show an invitation by itself: something is going on, or it is new. An old one waits in the window and in the bell. */
+export const isInvitationCurrent = (group: WatchGroup, userId?: string) => (
+    !!group.IsNewInvitation || !!group.Plan || getWatchingNames(group, userId).length > 0
+);
+
 /** "Anna is watching Charade", "Next: Charade, tomorrow at 20:00" or "Charade, stopped at 1:20". */
 export const describeGroup = (group: WatchGroup, userId?: string) => {
     const watching = getWatchingNames(group, userId);
