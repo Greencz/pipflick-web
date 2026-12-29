@@ -1,0 +1,91 @@
+.poster-place {
+    position: relative;
+    display: block;
+}
+
+/* On top of a poster: how far it is. Dark enough at the bottom to be read on any picture */
+.liveCover {
+    position: absolute;
+    inset: 0 0 0.5em;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: 0.3em;
+    padding: 0.65em;
+    border-radius: 0.6em;
+    background: linear-gradient(transparent 25%, rgba(19, 12, 29, 0.86) 62%, rgba(19, 12, 29, 0.97));
+    color: #f6f0ff;
+    line-height: 1.2;
+}
+
+.liveCover-percent {
+    font-size: 1.5rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.liveCover-text {
+    display: block;
+    font-size: 0.9rem;
+}
+
+.liveCover-text::first-letter {
+    text-transform: uppercase;
+}
+
+.isTroubled {
+    color: #ffcf8a;
+}
+
+.waitingStrip {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17.5em), 1fr));
+    gap: 0.7em;
+    margin: 0 0 1.75em;
+    padding: 0;
+    list-style: none;
+}
+
+.waitingStrip > li {
+    max-width: 30em;
+}
+
+.waitingSteps {
+    margin: 1em 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.waitingSteps > li {
+    display: flex;
+    align-items: center;
+    gap: 0.75em;
+    padding: 0.4em 0;
+    color: var(--jf-palette-text-secondary);
+}
+
+.waitingSteps > li[aria-current] {
+    color: var(--jf-palette-text-primary);
+}
+
+.waitingSteps-mark {
+    display: grid;
+    flex-shrink: 0;
+    box-sizing: border-box;
+    place-items: center;
+    width: 1.5em;
+    height: 1.5em;
+    border: 2px solid rgba(205, 192, 224, 0.5);
+    border-radius: 50%;
+}
+
+[aria-current] > .waitingSteps-mark {
+    border-color: var(--jf-palette-primary-main);
+    border-width: 0.4em;
+}
+
+.isDone > .waitingSteps-mark {
+    border-color: #8fe0b0;
+    background: #8fe0b0;
+    color: #130c1d;
+}

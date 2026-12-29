@@ -1,4 +1,4 @@
-import type { RequestProblem } from '../requests/types';
+import type { MediaQuality, RequestProblem } from '../requests/types';
 
 /** What can be switched on and off, in the order it is shown. */
 export const NOTICE_KINDS = [ 'Group', 'Plan', 'Chat', 'Request', 'NewEpisode', 'Friend', 'List', 'AdminRequest', 'AdminDisk', 'AdminApps' ] as const;
@@ -8,7 +8,7 @@ export type NoticeKind = typeof NOTICE_KINDS[number];
 export type NoticeEvent = 'Test' | 'GroupInvited' | 'GroupStarted' | 'GroupJoined' | 'ChoiceStarted' |
     'PlanMade' | 'PlanChanged' | 'PlanCancelled' | 'PlanSoon' | 'PlanAccepted' | 'PlanDeclined' |
     'ChatMessage' |
-    'RequestApproved' | 'RequestDeclined' | 'RequestPartlyHere' | 'RequestHere' | 'RequestStuck' | 'RequestAsked' | 'RequestStarted' |
+    'RequestApproved' | 'RequestDeclined' | 'RequestPartlyHere' | 'RequestHere' | 'RequestStuck' | 'RequestAsked' | 'RequestStarted' | 'RequestQualityChanged' |
     'DiskFull' | 'AppStopped' | 'FriendAsked' | 'FriendAccepted' | 'NewEpisodes' | 'ListAdded';
 
 export interface NoticeDetails {
@@ -30,6 +30,7 @@ export interface NoticeDetails {
     EpisodesWanted?: number | null
     Reason?: string | null
     Problem?: RequestProblem | null
+    Quality?: MediaQuality | null
     /** When a group meets, in UTC. */
     StartsAt?: string | null
     /** What somebody wrote. */

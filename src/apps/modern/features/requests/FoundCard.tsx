@@ -7,7 +7,9 @@ import { useApi } from 'hooks/useApi';
 import globalize from 'lib/globalize';
 
 import { askFor } from './api';
+import LiveCover, { hasCover } from './LiveCover';
 import MediaPoster from './MediaPoster';
+import PlayButton from './PlayButton';
 import type { FoundMedia } from './types';
 import { getErrorText, getFoundText, getOutcomeText, isMeToo } from './utils';
 
@@ -19,13 +21,14 @@ interface FoundCardProps {
     onOpen: (media: FoundMedia) => void
 }
 
-/** A film or series that is not here. One press asks for a film, a series shows its seasons first. */
+/** A film or series that is not here, or how far it is when somebody asked for it. */
 const FoundCard: FC<FoundCardProps> = ({ media, hasToWait, onOpen }) => {
     const { api } = useApi();
     const [ isBusy, setIsBusy ] = useState(false);
     const onClick = useCallback(() => onOpen(media), [ media, onOpen ]);
     const onAsk = useCallback(() => {
-        if (media.Kind === 'Series') {
+        // Who joins somebody else has nothing to choose
+        if (!isMeToo(media) || media.Kind === 'Series') {
             onOpen(media);
             return;
         }
@@ -40,22 +43,26 @@ const FoundCard: FC<FoundCardProps> = ({ media, hasToWait, onOpen }) => {
             .finally(() => setIsBusy(false));
     }, [ api, media, onOpen ]);
 
-    const state = getFoundText(media);
-    // More seasons of a series can be asked for at any time
-    const canAsk = media.Kind === 'Series' || media.State === 'None' || media.State === 'Declined';
+    const isCovered = hasCover(media);
+    const state = isCovered && !media.AskedBy.length ? '' : getFoundText(media);
+    const isHere = media.Request?.State === 'Arrived' && !!media.Request.ItemId;
     let text = hasToWait ? 'RequestAsk' : 'RequestGet';
-    if (media.Kind === 'Series') text = 'RequestPickSeasons';
+    if (media.State !== 'None' && media.State !== 'Declined') text = 'RequestDetails';
+    else if (media.Kind === 'Series') text = 'RequestPickSeasons';
     else if (isMeToo(media)) text = 'RequestMeToo';
 
     return (
         <div className='foundCard'>
             <ButtonBase className='poster' onClick={onClick} sx={{ display: 'block', width: '100%', textAlign: 'left', font: 'inherit', borderRadius: 2 }}>
-                <MediaPoster title={media.Title} url={media.PosterUrl} />
+                <span className='poster-place'>
+                    <MediaPoster title={media.Title} url={media.PosterUrl} />
+                    {isCovered && <LiveCover media={media} />}
+                </span>
                 <span className='poster-title'>{media.Title}</span>
                 <span className='poster-year'>{[ media.Year, globalize.translate(media.Kind === 'Movie' ? 'RequestFilm' : 'RequestSeries') ].filter(Boolean).join(', ')}</span>
                 {state && <span className='poster-state'>{state}</span>}
             </ButtonBase>
-            {canAsk && (
+            {isHere ? <PlayButton request={media.Request!} isWide /> : (
                 <Button
                     variant='outlined'
                     color='inherit'

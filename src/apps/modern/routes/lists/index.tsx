@@ -14,6 +14,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 
 import { useRequests } from 'apps/modern/features/requests/api';
 import AskDialog from 'apps/modern/features/requests/AskDialog';
+import LiveCover, { hasCover } from 'apps/modern/features/requests/LiveCover';
 import MediaPoster from 'apps/modern/features/requests/MediaPoster';
 import type { FoundMedia, MediaTitle } from 'apps/modern/features/requests/types';
 import { describeWish, getFoundText } from 'apps/modern/features/requests/utils';
@@ -50,7 +51,10 @@ const Wish: FC<WishProps> = ({ wish, onOpen, onRemove }) => {
     return (
         <li>
             <ButtonBase className='poster' onClick={onClick} sx={{ display: 'block', width: '100%', textAlign: 'left', font: 'inherit', borderRadius: 2 }}>
-                <span className='wishPoster'><MediaPoster title={wish.Title} url={wish.PosterUrl} /></span>
+                <span className={hasCover(wish) ? 'poster-place' : 'wishPoster'}>
+                    <MediaPoster title={wish.Title} url={wish.PosterUrl} />
+                    {hasCover(wish) && <LiveCover media={wish} />}
+                </span>
                 <span className='poster-title'>{wish.Title}</span>
                 {wish.Year && <span className='poster-year'>{wish.Year}</span>}
                 <span className='poster-state'>{getFoundText(wish) || globalize.translate('ListWish')}</span>
@@ -70,7 +74,7 @@ interface ItemsProps {
 const Items: FC<ItemsProps> = ({ ids, wishes, onRemove, onRemoveWish }) => {
     const { user } = useApi();
     const { data: items } = useItems(ids);
-    const { data: requests } = useRequests();
+    const { data: requests } = useRequests(true);
     const [ open, setOpen ] = useState<FoundMedia>();
     const onClose = useCallback(() => setOpen(undefined), []);
     if (!items && ids.length) return <LoadingComponent />;

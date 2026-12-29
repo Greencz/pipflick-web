@@ -1,5 +1,4 @@
 import Button from '@mui/material/Button';
-import LinearProgress from '@mui/material/LinearProgress';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import type { Api } from '@jellyfin/sdk/lib/api';
@@ -9,11 +8,13 @@ import { Link } from 'react-router-dom';
 import { useApi } from 'hooks/useApi';
 import globalize from 'lib/globalize';
 
-import { approveRequest, askFor, declineRequest, hideRequest, removeRequest, retryRequest } from './api';
+import { approveRequest, askFor, hideRequest, removeRequest, retryRequest, stopRequest } from './api';
+import { openAskDialog } from './askStore';
 import MediaPoster from './MediaPoster';
+import Progress from './Progress';
 import StopDialog, { type StopAnswer } from './StopDialog';
 import type { MediaRequest } from './types';
-import { canRetry, getErrorText, getProgressText, getSeasonsText } from './utils';
+import { canRetry, getErrorText, getProgressText, getSeasonsText, getSizeText } from './utils';
 
 interface RequestRowProps {
     /** The same thing, asked for by one or more people. */
@@ -50,15 +51,16 @@ const RequestRow: FC<RequestRowProps> = ({ group, onError }) => {
         if (await approveRequest(it, request.Id) === 'WaitsForSpace') onError(globalize.translate('RequestDiskFull'));
     }), [ onError, request.Id, run ]);
     const onRetry = useCallback(() => run(it => retryRequest(it, request.Id)), [ request.Id, run ]);
-    const onMeToo = useCallback(() => run(it => askFor(it, request.Kind, request.ExternalId, request.Seasons, request.WantsNewEpisodes)), [ request, run ]);
+    const onMeToo = useCallback(() => run(it => askFor(it, request.Kind, request.ExternalId, { seasons: request.Seasons, wantsNewEpisodes: request.WantsNewEpisodes })), [ request, run ]);
     const onHide = useCallback(() => run(it => hideRequest(it, request.Id, !request.IsHidden)), [ request.Id, request.IsHidden, run ]);
     const onForget = useCallback(() => run(it => Promise.all((mine ? [ mine ] : group).map(i => removeRequest(it, i.Id)))), [ group, mine, run ]);
     const onAskStop = useCallback(() => setIsStopping(true), []);
     const onKeep = useCallback(() => setIsStopping(false), []);
-    const onStop = useCallback(({ isForEverybody, reason, deleteFiles }: StopAnswer) => {
+    const onDetails = useCallback(() => openAskDialog(request), [ request ]);
+    const onStop = useCallback((answer: StopAnswer) => {
         setIsStopping(false);
-        run(it => isForEverybody ? declineRequest(it, request.Id, reason, deleteFiles) : removeRequest(it, request.Id, deleteFiles));
-    }, [ request.Id, run ]);
+        run(it => stopRequest(it, request, answer));
+    }, [ request, run ]);
 
     const details = [
         request.Year,
@@ -81,14 +83,15 @@ const RequestRow: FC<RequestRowProps> = ({ group, onError }) => {
             <Stack sx={{ flexGrow: 1, minWidth: 0, justifyContent: 'center' }}>
                 <Typography sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{request.Title}</Typography>
                 <Typography variant='body2' sx={{ color: 'text.secondary' }}>{details}</Typography>
-                {!canAnswer && <Typography variant='body2' className='request-state' sx={{ color }}>{getProgressText(request)}</Typography>}
+                {!canAnswer && <Typography variant='body2' className='request-state' sx={{ color }}>{[ getProgressText(request), isDownloading && !isStuck && getSizeText(request) ].filter(Boolean).join(' · ')}</Typography>}
                 {isStuck && request.ProblemDetail && <Typography variant='body2' sx={{ color: 'text.secondary', overflowWrap: 'anywhere' }}>{request.ProblemDetail}</Typography>}
                 {request.State === 'Declined' && request.DeclineReason && <Typography variant='body2' sx={{ color: 'text.secondary', overflowWrap: 'anywhere' }}>{request.DeclineReason}</Typography>}
                 {isPartlyHere && <Typography variant='body2' sx={{ color: 'text.secondary' }}>{globalize.translate('RequestEpisodesHere', request.EpisodesHere, request.EpisodesWanted)}</Typography>}
-                {isDownloading && <LinearProgress variant='determinate' value={request.Progress ?? 0} aria-label={request.Title} sx={{ mt: 1, maxWidth: '20em', borderRadius: 1, bgcolor: 'rgba(255, 255, 255, .14)' }} />}
+                {isDownloading && <div style={{ marginTop: 8, maxWidth: '20em' }}><Progress value={request.Progress ?? 0} title={request.Title} /></div>}
                 <Stack direction='row' sx={{ mt: 1, gap: 1, flexWrap: 'wrap' }}>
                     {canAnswer && <Button variant='contained' disabled={isBusy} onClick={onApprove} sx={{ minHeight: 44 }}>{globalize.translate('RequestApprove')}</Button>}
                     {request.ItemId && !isComingIn && <Button variant='contained' component={Link} to={`/details?id=${request.ItemId}`} sx={{ minHeight: 44 }}>{globalize.translate('RequestOpen')}</Button>}
+                    {isLive && !canAnswer && <Button variant='outlined' color='inherit' onClick={onDetails} aria-label={`${globalize.translate('RequestDetails')}: ${request.Title}`} sx={{ minHeight: 44 }}>{globalize.translate('RequestDetails')}</Button>}
                     {!mine && isLive && !canAnswer && <Button variant='outlined' color='inherit' disabled={isBusy} onClick={onMeToo} sx={{ minHeight: 44 }}>{globalize.translate('RequestMeToo')}</Button>}
                     {isAdministrator && request.Problem === 'NotInLibrary' && <Button variant='contained' component={Link} to={`/dashboard/apps/setup?step=${request.Kind === 'Movie' ? 'Radarr' : 'Sonarr'}Folder`} sx={{ minHeight: 44 }}>{globalize.translate('RequestCheckFolders')}</Button>}
                     {canDecide && canRetry(request) && <Button variant='outlined' color='inherit' disabled={isBusy} onClick={onRetry} sx={{ minHeight: 44 }}>{globalize.translate('RequestRetry')}</Button>}

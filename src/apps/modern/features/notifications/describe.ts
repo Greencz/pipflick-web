@@ -65,6 +65,7 @@ export const describeNotice = ({ Event, Who, Details }: Notice): Words => {
         case 'RequestStuck': return words('NoticeStuck', title, words(Details.Problem && Details.Problem !== 'None' ? `RequestProblem${Details.Problem}` : 'RequestProblemDownloadFailed'));
         case 'RequestAsked': return words('RequestAskedToast', askedBy, title);
         case 'RequestStarted': return words('RequestStartedToast', askedBy, title);
+        case 'RequestQualityChanged': return words('NoticeQuality', title, words(`Quality${Details.Quality ?? 'Hd'}`));
         case 'DiskFull': return words('RequestDiskFullToast', askedBy, title);
         case 'AppStopped': return words('NoticeAppStopped', title);
         case 'FriendAsked': return words('FriendAskedToast', who);
@@ -89,6 +90,7 @@ export const NOTICE_TEXTS = [
     'RequestApprovedToast', 'RequestDeclinedReasonToast', 'RequestDeclinedToast', 'RequestPartlyHereToast', 'RequestArrivedToast', 'NoticeStuck',
     'RequestProblemDownloaderNotAnswering', 'RequestProblemDownloadFailed', 'RequestProblemImportFailed', 'RequestProblemNoSpace', 'RequestProblemNotAnswering',
     'RequestProblemNothingFound', 'RequestProblemNotInLibrary', 'NoticeAppStopped', 'RequestProblemPaused', 'RequestProblemRemoved', 'RequestProblemStalled',
+    'NoticeQuality', 'QualitySd', 'QualityHd', 'QualityFullHd', 'QualityUhd', 'RequestProblemSlow',
     'RequestAskedToast', 'RequestStartedToast', 'RequestDiskFullToast', 'FriendAskedToast', 'NoticeFriends',
     'NoticeEpisodes', 'NoticeEpisode', 'NoticeEpisodeUnnumbered', 'NoticeList', 'NoticeListIn', 'NoticeListMany', 'NoticeListManyIn', 'NoticeTest', 'NoticeSomething'
 ];

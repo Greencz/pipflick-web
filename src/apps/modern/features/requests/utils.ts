@@ -5,6 +5,7 @@ import { toLocaleDateString } from 'scripts/datetime';
 
 import { formatMinutes } from '../statistics/utils';
 
+import { formatSize, getQualityName } from './quality';
 import type { AskOutcome, FoundMedia, Genre, MediaRequest, MediaTitle, RequestProblem, RequestState } from './types';
 
 const GIGABYTE = 1e9;
@@ -55,25 +56,33 @@ export const getFoundText = (media: FoundMedia) => {
     return [ getStanding(media, !date), date ].filter(Boolean).join('. ');
 };
 
-/** A title on a list together with what is known about it from the requests. */
-export const describeWish = (wish: MediaTitle, requests: MediaRequest[] | undefined, userId?: string): FoundMedia => {
-    const same = requests?.filter(i => i.Kind === wish.Kind && i.ExternalId === wish.ExternalId) ?? [];
+export const isLive = ({ State }: MediaRequest) => State === 'Waiting' || State === 'OnItsWay';
+
+/** Something that was found together with what is known about it right now. Lists of titles are only loaded now and then. */
+export const withRequests = (media: FoundMedia, requests: MediaRequest[] | undefined, userId?: string): FoundMedia => {
+    const same = requests?.filter(i => i.Kind === media.Kind && i.ExternalId === media.ExternalId) ?? [];
+    if (!same.length) return media;
     const mine = same.find(i => i.UserId === userId);
     const coming = same.find(i => i.State === 'OnItsWay');
+    const live = [ mine, coming, ...same ].find(i => i && isLive(i));
     return {
-        ...wish,
-        SeasonCount: 0,
-        SeasonsHere: 0,
-        State: mine?.State ?? 'None',
-        IsComing: !!coming,
+        ...media,
+        State: mine?.State ?? media.State,
+        IsComing: media.IsComing || !!coming,
         AskedBy: same.filter(i => i.UserId !== userId && i.State !== 'Declined').map(i => i.UserName),
-        Progress: coming?.Progress,
-        Problem: mine?.Problem,
-        DateOut: [ mine, coming ].find(i => i?.Step === 'NotOutYet')?.DateOut
+        Progress: coming ? coming.Progress : media.Progress,
+        Problem: mine?.Problem ?? media.Problem,
+        DateOut: [ mine, coming ].find(i => i?.Step === 'NotOutYet')?.DateOut ?? media.DateOut,
+        Request: live ?? mine
     };
 };
 
-const getProblemText = (problem: RequestProblem) => problem === 'None' ? '' : globalize.translate(`RequestProblem${problem}`);
+/** A title on a list together with what is known about it from the requests. */
+export const describeWish = (wish: MediaTitle, requests: MediaRequest[] | undefined, userId?: string): FoundMedia => (
+    withRequests({ ...wish, SeasonCount: 0, SeasonsHere: 0, State: 'None', IsComing: false, AskedBy: [] }, requests, userId)
+);
+
+export const getProblemText = (problem: RequestProblem) => problem === 'None' ? '' : globalize.translate(`RequestProblem${problem}`);
 
 /** "Comes out 3 May", or what is known about the rest of a series */
 const getDateText = ({ DateOut, EpisodesHere }: MediaRequest) => {
@@ -82,7 +91,7 @@ const getDateText = ({ DateOut, EpisodesHere }: MediaRequest) => {
 };
 
 /** "Downloading, 40 %, about 12 min left" */
-const getDownloadText = ({ Progress, MinutesLeft }: MediaRequest) => {
+export const getDownloadText = ({ Progress, MinutesLeft }: MediaRequest) => {
     if (typeof Progress !== 'number') return globalize.translate('RequestDownloadingStart');
     return MinutesLeft ? globalize.translate('RequestDownloadingLeft', Progress, formatMinutes(MinutesLeft)) : globalize.translate('RequestDownloading', Progress);
 };
@@ -105,6 +114,39 @@ export const getProgressText = (request: MediaRequest) => {
     if (State === 'Arrived' && WantsNewEpisodes) return globalize.translate('RequestArrivedMore');
     if (State !== 'OnItsWay') return getStateText(State);
     return getProblemText(Problem) || getStepText(request);
+};
+
+/** "1.5 of 2.3 GB · HD" */
+export const getSizeText = ({ Size, SizeLeft, Quality }: MediaRequest) => [
+    Size ? globalize.translate('RequestSizeOf', formatSize(Size - (SizeLeft ?? 0)), formatSize(Size)) : '',
+    Quality ? getQualityName(Quality) : ''
+].filter(Boolean).join(' · ');
+
+/** "About 3 min left · 1.5 of 2.3 GB · HD", with only what is known */
+export const getDownloadDetails = (request: MediaRequest) => [
+    request.MinutesLeft ? globalize.translate('RequestTimeLeft', formatMinutes(request.MinutesLeft)) : '',
+    getSizeText(request)
+].filter(Boolean).join(' · ');
+
+/** The few words that fit on a poster. */
+export const getShortText = ({ State, Step, Problem, MinutesLeft }: MediaRequest) => {
+    if (State === 'Waiting') return globalize.translate(Problem === 'NoSpace' ? 'RequestShortNoSpace' : 'RequestWaiting');
+    if (Problem === 'Slow') return globalize.translate('RequestShortSlow');
+    if (Problem === 'NothingFound') return globalize.translate('RequestShortNothing');
+    if (Problem !== 'None') return globalize.translate('RequestShortStuck');
+    switch (Step) {
+        case 'Downloading': return MinutesLeft ? globalize.translate('RequestTimeLeft', formatMinutes(MinutesLeft)) : globalize.translate('RequestDownloadingStart');
+        case 'Queued': return globalize.translate('RequestShortQueued');
+        case 'Importing': return globalize.translate('RequestShortImporting');
+        default: return globalize.translate('RequestShortSearching');
+    }
+};
+
+/** What to say about another copy when a download is too slow. */
+export const getNextTryText = (nextTry?: string | null, now = Date.now()) => {
+    if (!nextTry) return globalize.translate('RequestOnlyCopy');
+    const minutes = Math.ceil((new Date(nextTry).getTime() - now) / 60000);
+    return minutes > 0 ? globalize.translate('RequestNextTry', formatMinutes(minutes)) : globalize.translate('RequestTryingNow');
 };
 
 /** Whether asking Radarr or Sonarr again could help. */

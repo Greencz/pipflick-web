@@ -11,9 +11,10 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useDiscover, useRequests } from 'apps/modern/features/requests/api';
 import AskDialog from 'apps/modern/features/requests/AskDialog';
 import FoundCard from 'apps/modern/features/requests/FoundCard';
+import OnTheirWay from 'apps/modern/features/requests/OnTheirWay';
 import PosterPlaces from 'apps/modern/features/requests/PosterPlaces';
 import type { DiscoverList, FoundMedia, Genre, MediaKind } from 'apps/modern/features/requests/types';
-import { getGenreName } from 'apps/modern/features/requests/utils';
+import { getGenreName, withRequests } from 'apps/modern/features/requests/utils';
 import EmptyState from 'components/EmptyState';
 import Page from 'components/Page';
 import { useApi } from 'hooks/useApi';
@@ -42,7 +43,7 @@ const GenreChip: FC<{ genre?: Genre, isChosen: boolean, onChoose: (id?: number) 
 const Discover: FC = () => {
     const { user } = useApi();
     const [ searchParams, setSearchParams ] = useSearchParams();
-    const { data: requests } = useRequests();
+    const { data: requests } = useRequests(true);
     const [ open, setOpen ] = useState<FoundMedia>();
 
     const kinds: MediaKind[] = requests?.Kinds ?? [ 'Movie', 'Series' ];
@@ -89,6 +90,7 @@ const Discover: FC = () => {
                 {requests && !requests.IsAvailable && <EmptyState title={globalize.translate('RequestsNotSet')} />}
                 {(!requests || requests.IsAvailable) && (
                     <>
+                        <OnTheirWay requests={requests?.Items} />
                         {kinds.length > 1 && (
                             <Tabs value={kind} onChange={onKind} aria-label={globalize.translate('Discover')} sx={{ minHeight: 48 }}>
                                 <Tab value='Movie' label={globalize.translate('RequestFilms')} sx={{ minHeight: 48 }} />
@@ -105,7 +107,7 @@ const Discover: FC = () => {
                         {isSilent && <Alert severity='warning' sx={{ mb: 2 }}>{globalize.translate('DiscoverSilent')}</Alert>}
                         <ul className='posterGrid' aria-busy={isLoading}>
                             {isLoading && <PosterPlaces />}
-                            {items.map(media => <li key={media.ExternalId}><FoundCard media={media} hasToWait={hasToWait} onOpen={setOpen} /></li>)}
+                            {items.map(media => <li key={media.ExternalId}><FoundCard media={withRequests(media, requests?.Items, user?.Id)} hasToWait={hasToWait} onOpen={setOpen} /></li>)}
                         </ul>
                         {!isLoading && !isSilent && !items.length && !hasNextPage && <EmptyState title={globalize.translate('DiscoverEmpty')} />}
                         {hasNextPage && (

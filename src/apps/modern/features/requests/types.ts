@@ -1,7 +1,9 @@
 export type MediaKind = 'Movie' | 'Series';
 export type RequestState = 'None' | 'Waiting' | 'Declined' | 'OnItsWay' | 'Arrived';
 export type RequestStep = 'None' | 'NotOutYet' | 'Searching' | 'Queued' | 'Downloading' | 'Importing';
-export type RequestProblem = 'None' | 'NothingFound' | 'NoSpace' | 'DownloadFailed' | 'ImportFailed' | 'Stalled' | 'Paused' | 'DownloaderNotAnswering' | 'NotAnswering' | 'Removed' | 'NotInLibrary';
+export type RequestProblem = 'None' | 'NothingFound' | 'NoSpace' | 'DownloadFailed' | 'ImportFailed' | 'Stalled' | 'Paused' | 'DownloaderNotAnswering' | 'NotAnswering' | 'Removed' | 'NotInLibrary' | 'Slow';
+/** Like a DVD, 720, 1080 and 2160 lines. */
+export type MediaQuality = 'Sd' | 'Hd' | 'FullHd' | 'Uhd';
 export type AskOutcome = 'AlreadyHere' | 'WaitsForAnswer' | 'WaitsForSpace' | 'OnItsWay';
 
 /** What is needed to ask for a film or series. */
@@ -15,6 +17,8 @@ export interface MediaTitle {
     PosterUrl?: string | null
     /** For what is not out yet. */
     DateOut?: string | null
+    /** How long it is, or one episode of it. */
+    Minutes?: number | null
 }
 
 /** A film or series that is not in the library, or a series of which something is missing. */
@@ -33,6 +37,8 @@ export interface FoundMedia extends MediaTitle {
     Progress?: number | null
     /** Why it waits, when this user asked for it and it does not wait for an answer. */
     Problem?: RequestProblem
+    /** What is known about it right now, from whoever asked for it. */
+    Request?: MediaRequest
 }
 
 export type DiscoverList = 'Popular' | 'New' | 'ComingSoon';
@@ -94,6 +100,18 @@ export interface MediaRequest extends MediaTitle {
     ProblemDetail?: string | null
     /** When it, or the next part of it, comes out. */
     DateOut?: string | null
+    /** In bytes, of what is being downloaded. */
+    Size?: number | null
+    SizeLeft?: number | null
+    Quality?: MediaQuality | null
+    /** It is here already, and a better one is on its way. */
+    IsReplacement?: boolean
+    /** When a download that is too slow makes room for another one. */
+    DateNextTry?: string | null
+    /** What there is when nothing was found in the wanted quality. */
+    OtherQuality?: MediaQuality | null
+    OtherSize?: number | null
+    SubtitleLanguages?: string[]
     EpisodesHere?: number | null
     EpisodesWanted?: number | null
     DeclineReason?: string | null
@@ -130,4 +148,17 @@ export interface RequestSettings {
     NeedsApproval: boolean
     KeepFreeGigabytes: number
     Disks: Disk[]
+    /** What people can choose from. */
+    Qualities: MediaQuality[]
+    UsualQuality: MediaQuality
+}
+
+export interface QualityOffer {
+    Qualities: { Quality: MediaQuality, MegabytesPerMinute: number }[]
+    Usual: MediaQuality
+    /** How quickly earlier downloads came. Unknown until there was one. */
+    MegabytesPerSecond?: number | null
+    /** The quality of what is here, or of what is on its way. */
+    Current?: MediaQuality | null
+    CanChange: boolean
 }

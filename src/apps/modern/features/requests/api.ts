@@ -7,7 +7,9 @@ import { queryClient } from 'utils/query/queryClient';
 
 import { request } from '../social/api';
 
-import type { AskOutcome, DiscoverList, DiscoverPage, MediaKind, MediaRequests, MediaSearch, MediaTitle, RequestSettings, SeriesSeasons } from './types';
+import type { StopAnswer } from './StopDialog';
+import type { AskOutcome, DiscoverList, DiscoverPage, MediaKind, MediaQuality, MediaRequest, MediaRequests, MediaSearch, MediaTitle, QualityOffer, RequestSettings, SeriesSeasons } from './types';
+import { isBetter } from './quality';
 import { countNews } from './utils';
 
 const REQUESTS_KEY = [ 'Social', 'Requests' ];
@@ -29,7 +31,7 @@ export const useRequests = (isWatching = false) => {
     const { api, user } = useApi();
     return useQuery({
         ...getRequestsQuery(api!, user?.Id ?? ''),
-        refetchInterval: query => (isWatching && query.state.data?.Items.some(i => i.State === 'OnItsWay') ? 10 : 60) * 1000,
+        refetchInterval: query => (isWatching && query.state.data?.Items.some(i => i.State === 'OnItsWay') ? 5 : 60) * 1000,
         enabled: !!api && !!user
     });
 };
@@ -92,6 +94,25 @@ export const useFilm = (externalId?: number) => {
     });
 };
 
+const getQualities = (api: Api, kind: MediaKind, externalId: number) => request<QualityOffer>(api, 'GET', `Requests/Qualities?kind=${kind}&externalId=${externalId}`);
+
+/** The qualities to choose from for a title, how big they are and how quickly they come. */
+export const useQualities = (kind: MediaKind, externalId: number) => {
+    const { api, user } = useApi();
+    return useQuery({
+        queryKey: [ ...REQUESTS_KEY, 'Qualities', user?.Id, kind, externalId ],
+        queryFn: () => getQualities(api!, kind, externalId),
+        staleTime: 60 * 1000,
+        enabled: !!api && !!user
+    });
+};
+
+/** Whether a film that is here can be had sharper. For pages that are not React. */
+export const canGetBetter = async (api: Api, externalId: number) => {
+    const { Qualities, Current, CanChange } = await getQualities(api, 'Movie', externalId);
+    return CanChange && Qualities.some(i => isBetter(i.Quality, Current));
+};
+
 export const useRequestSettings = (isEnabled: boolean) => {
     const { api } = useApi();
     return useQuery({
@@ -110,8 +131,21 @@ const change = async <T = void>(api: Api, method: 'POST' | 'DELETE', path: strin
     }
 };
 
-export const askFor = async (api: Api, kind: MediaKind, externalId: number, seasons: number[] = [], wantsNewEpisodes = false, isHidden = false) => (
-    (await change<{ Outcome: AskOutcome }>(api, 'POST', 'Requests', { Kind: kind, ExternalId: externalId, Seasons: seasons, WantsNewEpisodes: wantsNewEpisodes, IsHidden: isHidden })).Outcome
+export interface AskOptions {
+    seasons?: number[]
+    wantsNewEpisodes?: boolean
+    isHidden?: boolean
+    /** The usual one when nobody chose. */
+    quality?: MediaQuality
+}
+
+export const askFor = async (api: Api, kind: MediaKind, externalId: number, { seasons = [], wantsNewEpisodes = false, isHidden = false, quality }: AskOptions = {}) => (
+    (await change<{ Outcome: AskOutcome }>(api, 'POST', 'Requests', { Kind: kind, ExternalId: externalId, Seasons: seasons, WantsNewEpisodes: wantsNewEpisodes, IsHidden: isHidden, Quality: quality ?? null })).Outcome
+);
+
+/** Has it come in another quality, for everybody who waits for it. */
+export const changeQuality = async (api: Api, kind: MediaKind, externalId: number, quality: MediaQuality) => (
+    (await change<{ Outcome: AskOutcome }>(api, 'POST', 'Requests/Quality', { Kind: kind, ExternalId: externalId, Quality: quality })).Outcome
 );
 
 export const approveRequest = async (api: Api, id: string) => (await change<{ Outcome: AskOutcome }>(api, 'POST', `Requests/${id}/Approve`)).Outcome;
@@ -125,11 +159,15 @@ export const declineRequest = (api: Api, id: string, reason?: string, deleteFile
 
 export const removeRequest = (api: Api, id: string, deleteFiles = false) => change(api, 'DELETE', `Requests/${id}${deleteFiles ? '?deleteFiles=true' : ''}`);
 
+export const stopRequest = (api: Api, { Id }: MediaRequest, { isForEverybody, reason, deleteFiles }: StopAnswer) => (
+    isForEverybody ? declineRequest(api, Id, reason, deleteFiles) : removeRequest(api, Id, deleteFiles)
+);
+
 /** Whether friends see that this user waits for it. */
 export const hideRequest = (api: Api, id: string, isHidden: boolean) => change(api, 'POST', `Requests/${id}/Hidden?isHidden=${isHidden}`);
 
 export const markRequestsSeen = (api: Api) => request<void>(api, 'POST', 'Requests/Seen');
 
-export const saveRequestSettings = (api: Api, needsApproval: boolean, keepFreeGigabytes: number) => (
-    change(api, 'POST', 'Requests/Settings', { NeedsApproval: needsApproval, KeepFreeGigabytes: keepFreeGigabytes })
+export const saveRequestSettings = (api: Api, { NeedsApproval, KeepFreeGigabytes, Qualities, UsualQuality }: Omit<RequestSettings, 'Disks'>) => (
+    change(api, 'POST', 'Requests/Settings', { NeedsApproval, KeepFreeGigabytes, Qualities, UsualQuality })
 );

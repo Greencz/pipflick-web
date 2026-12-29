@@ -1,5 +1,5 @@
-import { canAskHere } from 'apps/modern/features/requests/api';
-import { getAskableSeries, openAskDialog } from 'apps/modern/features/requests/askStore';
+import { canAskHere, canGetBetter } from 'apps/modern/features/requests/api';
+import { getAskableFilm, getAskableSeries, openAskDialog } from 'apps/modern/features/requests/askStore';
 import { openSaveDialog } from 'apps/modern/features/social/saveStore';
 import { getSaveableItem } from 'apps/modern/features/social/utils';
 import { describeTrack } from 'apps/modern/features/subtitles/utils';
@@ -368,6 +368,24 @@ function showAskButton(page, item) {
     });
 }
 
+/** Offers a film in a better quality, when there is one to choose. */
+function showBetterButton(page, item) {
+    const button = page.querySelector('.btnGetBetter');
+    button.classList.add('hide');
+    button.dataset.itemId = item.Id;
+    const film = getAskableFilm(item);
+    if (!film) return;
+    const api = ServerConnections.getApi(item.ServerId);
+    canAskHere(api, ServerConnections.getApiClient(item.ServerId).getCurrentUserId())
+        .then(isPossible => isPossible && canGetBetter(api, film.ExternalId))
+        .then(isPossible => {
+            if (isPossible && button.dataset.itemId === item.Id) button.classList.remove('hide');
+        })
+        .catch(err => {
+            console.warn('[itemDetails] could not see whether there is a better quality', err);
+        });
+}
+
 function reloadPlayButtons(page, item) {
     let canPlay = false;
 
@@ -417,6 +435,7 @@ function reloadPlayButtons(page, item) {
 
     hideAll(page, 'btnSaveToList', !!getSaveableItem(item));
     showAskButton(page, item);
+    showBetterButton(page, item);
     hideAll(page, 'btnWatchTogether', canPlay && WATCH_TOGETHER_TYPES.includes(item.Type));
 
     return canPlay;
@@ -2097,6 +2116,10 @@ export default function (view, params) {
         openAskDialog(getAskableSeries(currentItem));
     }
 
+    function onGetBetterClick() {
+        openAskDialog(getAskableFilm(currentItem));
+    }
+
     function onWatchTogetherClick() {
         watchTogether.openPanel({
             id: currentItem.Id,
@@ -2214,6 +2237,7 @@ export default function (view, params) {
         bindAll(view, '.btnPlay', 'click', onPlayClick);
         bindAll(view, '.btnSaveToList', 'click', onSaveToListClick);
         bindAll(view, '.btnAskForMore', 'click', onAskForMoreClick);
+        bindAll(view, '.btnGetBetter', 'click', onGetBetterClick);
         bindAll(view, '.btnWatchTogether', 'click', onWatchTogetherClick);
         bindAll(view, '.btnReplay', 'click', onPlayClick);
         bindAll(view, '.btnInstantMix', 'click', onInstantMixClick);

@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import type { FoundMedia, MediaRequest } from './types';
-import { canRetry, countNews, describeWish, formatNumbers, formatSpace, getErrorText, getFoundText, getGenreName, getOutcomeText, getProgressText, getSeasonsText, getStateText, groupRequests, isMeToo } from './utils';
+import { formatSize, getExpectation, isBetter } from './quality';
+import type { FoundMedia, MediaRequest, QualityOffer } from './types';
+import { canRetry, countNews, describeWish, formatNumbers, formatSpace, getDownloadDetails, getErrorText, getFoundText, getGenreName, getNextTryText, getOutcomeText, getProgressText, getSeasonsText, getShortText, getStateText, groupRequests, isMeToo, withRequests } from './utils';
 
 vi.mock('lib/globalize', () => ({ default: { translate: (key: string, ...params: unknown[]) => [ key, ...params ].join('|'), getCurrentLocale: () => 'en-us' } }));
 vi.mock('scripts/datetime', () => ({ toLocaleDateString: (date: Date) => date.toISOString().slice(0, 10) }));
@@ -37,6 +38,39 @@ describe('requests', () => {
         expect(canRetry(on({ Problem: 'DownloadFailed' }))).toBe(true);
         expect(canRetry(on({}))).toBe(false);
         expect(canRetry(on({ State: 'Declined', Problem: 'NothingFound' }))).toBe(false);
+    });
+
+    it('says how long it takes and what happens when it is slow', () => {
+        const on = (more: Partial<MediaRequest>) => ({ State: 'OnItsWay', Step: 'Downloading', Problem: 'None', ...more }) as MediaRequest;
+        expect(getDownloadDetails(on({ MinutesLeft: 3, Size: 2.3e9, SizeLeft: 0.8e9, Quality: 'Hd' }))).toBe('RequestTimeLeft|3m · RequestSizeOf|1.5 GB|2.3 GB · QualityHd');
+        expect(getDownloadDetails(on({}))).toBe('');
+        expect(getShortText(on({ MinutesLeft: 3 }))).toBe('RequestTimeLeft|3m');
+        expect(getShortText(on({ MinutesLeft: 900, Problem: 'Slow' }))).toBe('RequestShortSlow');
+        expect(getShortText(on({ Problem: 'Paused' }))).toBe('RequestShortStuck');
+        const now = Date.parse('2026-01-01T10:00:00Z');
+        expect(getNextTryText('2026-01-01T10:11:30Z', now)).toBe('RequestNextTry|12m');
+        expect(getNextTryText('2026-01-01T09:59:00Z', now)).toBe('RequestTryingNow');
+        expect(getNextTryText(null, now)).toBe('RequestOnlyCopy');
+    });
+
+    it('expects a size and a time only when it can', () => {
+        const offer = { Qualities: [ { Quality: 'Hd', MegabytesPerMinute: 20 } ], Usual: 'Hd', MegabytesPerSecond: 10, CanChange: false } as QualityOffer;
+        expect(getExpectation(offer, 'Hd', 113)).toEqual({ size: '2.3 GB', time: '6m' });
+        expect(getExpectation({ ...offer, MegabytesPerSecond: null }, 'Hd', 113)).toEqual({ size: '2.3 GB', time: undefined });
+        expect(getExpectation(offer, 'Uhd', 113)).toEqual({});
+        expect(getExpectation(offer, 'Hd', null)).toEqual({});
+        expect([ formatSize(4e8), formatSize(15.2e9), formatSize(1.96e9) ]).toEqual([ '400 MB', '15 GB', '2 GB' ]);
+        expect([ isBetter('FullHd', 'Hd'), isBetter('Hd', 'Hd'), isBetter('Sd', 'Hd'), isBetter('Hd', null) ]).toEqual([ true, false, false, false ]);
+    });
+
+    it('puts what happens right now on something that was found earlier', () => {
+        const found = { Kind: 'Movie', ExternalId: 19, State: 'None', IsComing: false, AskedBy: [] as string[], Progress: 3 } as unknown as FoundMedia;
+        const ask = (UserId: string, State: MediaRequest['State'], Progress?: number) => ({ Kind: 'Movie', ExternalId: 19, UserId, UserName: UserId, State, Progress }) as MediaRequest;
+        expect(withRequests(found, [], 'anna')).toBe(found);
+        expect(withRequests(found, [ ask('anna', 'OnItsWay', 40) ], 'anna')).toMatchObject({ State: 'OnItsWay', Progress: 40, Request: { UserId: 'anna' } });
+        // What was declined for me is still on its way for somebody else
+        expect(withRequests(found, [ ask('anna', 'Declined'), ask('ben', 'OnItsWay', 7) ], 'anna')).toMatchObject({ State: 'Declined', IsComing: true, Request: { UserId: 'ben' } });
+        expect(withRequests(found, [ ask('anna', 'Arrived') ], 'anna').Request?.State).toBe('Arrived');
     });
 
     it('names the seasons', () => {

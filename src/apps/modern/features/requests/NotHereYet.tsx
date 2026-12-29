@@ -11,13 +11,14 @@ import AskDialog from './AskDialog';
 import FoundCard from './FoundCard';
 import PosterPlaces from './PosterPlaces';
 import type { FoundMedia } from './types';
+import { withRequests } from './utils';
 
 const FEW = 12;
 
 /** Films and series the server does not have, below the ones it has. */
 const NotHereYet: FC<{ term: string }> = ({ term }) => {
     const { user } = useApi();
-    const { data: requests } = useRequests();
+    const { data: requests } = useRequests(true);
     const { data, isLoading, isError } = useMediaSearch(term);
     const [ open, setOpen ] = useState<FoundMedia>();
     const [ isAll, setIsAll ] = useState(false);
@@ -39,7 +40,7 @@ const NotHereYet: FC<{ term: string }> = ({ term }) => {
             <ul className='posterGrid' aria-busy={isLoading}>
                 {isLoading && <PosterPlaces />}
                 {data?.Items.filter((_, place) => isAll || place < FEW).map(media => (
-                    <li key={`${media.Kind}${media.ExternalId}`}><FoundCard media={media} hasToWait={hasToWait} onOpen={setOpen} /></li>
+                    <li key={`${media.Kind}${media.ExternalId}`}><FoundCard media={withRequests(media, requests?.Items, user?.Id)} hasToWait={hasToWait} onOpen={setOpen} /></li>
                 ))}
             </ul>
             {!isAll && data && data.Items.length > FEW && (
