@@ -2,7 +2,11 @@ import { type Api, Jellyfin, type JellyfinParameters } from '@jellyfin/sdk';
 import type { ApiClient } from 'jellyfin-apiclient';
 
 import { getLanguages } from 'lib/globalize';
+import { tabName } from 'utils/tab';
 import { safeDecodeURIComponent } from 'utils/url';
+
+/** Where the SDK opens its connection for messages. */
+const SOCKET_PATH = 'socket';
 
 const getParameters = (apiClient: ApiClient): JellyfinParameters => ({
     // The SDK encodes these values when creating the authorization header,
@@ -24,11 +28,15 @@ const getParameters = (apiClient: ApiClient): JellyfinParameters => ({
  * @returns {Api} An equivalent SDK Api instance.
  */
 export const toApi = (apiClient: ApiClient): Api => {
-    return (new Jellyfin(getParameters(apiClient)))
+    const api = (new Jellyfin(getParameters(apiClient)))
         .createApi(
             apiClient.serverAddress(),
             apiClient.accessToken()
         );
+    // The server has to know which tab is at the other end
+    const getUri = api.getUri.bind(api);
+    api.getUri = (url, params) => getUri(url, url === SOCKET_PATH ? { ...params, tab: tabName } : params);
+    return api;
 };
 
 /**

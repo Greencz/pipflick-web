@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 
 import { useApi } from 'hooks/useApi';
 import { queryClient } from 'utils/query/queryClient';
+import { tabName } from 'utils/tab';
 
 import type { CheckedLink, WatchLink } from './links/types';
 import type { StatusReport } from './presence';
@@ -40,8 +41,11 @@ export const updateGroup = (api: Api, groupId: string, name: string | null, behi
 );
 
 export const connectToGroup = (api: Api, groupId: string, resume: boolean) => (
-    request<void>(api, 'POST', `Groups/${groupId}/Connect?resume=${resume}`)
+    request<void>(api, 'POST', `Groups/${groupId}/Connect?resume=${resume}&tab=${tabName}`)
 );
+
+/** Whether another tab of this browser is watching with a group right now. */
+export const isWatchedInAnotherTab = (api: Api) => request<boolean>(api, 'GET', `AnotherTab?tab=${tabName}`);
 
 export const leaveGroup = (api: Api, groupId: string) => request<void>(api, 'POST', `Groups/${groupId}/Leave`);
 

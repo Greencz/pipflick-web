@@ -129,10 +129,10 @@ const getPicture = (manager: SyncPlayManager): Picture | undefined => {
     } : undefined;
 };
 
-/** The same after a refresh, or the others would see this device twice for a while. */
+/** The same after a refresh and in every tab, of which only one watches. Or the others would see this device twice for a while. */
 const getKey = () => {
-    const key = sessionStorage.getItem(KEY_NAME) ?? Math.random().toString(36).slice(2);
-    sessionStorage.setItem(KEY_NAME, key);
+    const key = localStorage.getItem(KEY_NAME) ?? Math.random().toString(36).slice(2);
+    localStorage.setItem(KEY_NAME, key);
     return key;
 };
 

@@ -8,7 +8,7 @@ import { history } from 'RootAppRouter';
 import { finishWriting, quietKeys } from 'scripts/writing';
 import Events, { type Event } from 'utils/events';
 
-import { addLink, connectToGroup, getLinks, refreshGroups, setLinkRunTime } from './api';
+import { addLink, connectToGroup, getLinks, isWatchedInAnotherTab, refreshGroups, setLinkRunTime } from './api';
 import { heldStart } from './heldStart';
 import { linkStage, STAGE_PATH } from './links/linkStage';
 import { isInvitationPath } from './invitations/address';
@@ -42,6 +42,8 @@ interface State {
     isConnecting: boolean
     /** The browser wants a click before it plays anything, so ask for one. */
     needsClickId?: string
+    /** The group that another tab of this browser took over from this one. */
+    movedId?: string
     isPanelOpen: boolean
     /** Counts how often something asked for the panel. Whoever asks while it is open wants to go there too. */
     panelRequest: number
@@ -223,13 +225,30 @@ class WatchTogether {
         this.setState({ isPanelOpen: false, item: undefined, panelGroupId: undefined, panelPage: undefined });
     };
 
-    /** Opens a group by itself. Asks for a click when the browser would keep the film silent. */
+    /** Opens a group by itself, unless another tab has it. Asks for a click when the browser would keep the film silent. */
     async open(groupId: string) {
         this.setState({ isConnecting: true });
-        if (await canPlayWithoutClick()) {
+        if (await this.isElsewhere()) {
+            sessionStorage.removeItem(STORAGE_KEY);
+            this.setState({ isConnecting: false });
+        } else if (await canPlayWithoutClick()) {
             await this.enter(groupId);
         } else {
             this.setState({ needsClickId: groupId, isConnecting: false });
+        }
+    }
+
+    dismissMoved = () => {
+        this.setState({ movedId: undefined });
+    };
+
+    /** Only somebody who presses a button takes the film from another tab. */
+    private async isElsewhere() {
+        try {
+            return !!this.api && await isWatchedInAnotherTab(this.api);
+        } catch (err) {
+            console.debug('[WatchTogether] could not ask about other tabs', err);
+            return false;
         }
     }
 
@@ -256,7 +275,7 @@ class WatchTogether {
         const startPositionTicks = playing && playing.id === item?.id ? playing.startPositionTicks : item?.startPositionTicks;
         const attempt = ++this.attempt;
         this.steppedAway.delete(groupId);
-        this.setState({ needsClickId: undefined, isConnecting: true });
+        this.setState({ needsClickId: undefined, movedId: undefined, isConnecting: true });
         sessionStorage.setItem(STORAGE_KEY, groupId);
         try {
             await this.waitForSocket();
@@ -391,6 +410,19 @@ class WatchTogether {
         if (!isShort) this.hasReopened = false;
     }
 
+    /** Another tab of this browser goes on with the film, so this one stops. */
+    private onMoved(groupId: string) {
+        const manager = getSyncPlay()?.Manager;
+        this.attempt++;
+        sessionStorage.removeItem(STORAGE_KEY);
+        this.steppedAway.add(groupId);
+        this.setState({ movedId: groupId, isConnecting: false });
+        if (manager?.isSyncPlayEnabled()) manager.disableSyncPlay(false);
+        void linkStage.close();
+        if (getPlayingItem()) playbackManager.stop();
+        void refreshGroups();
+    }
+
     /** The server forgets a device when its connection drops, so say hello again. */
     private checkSocket() {
         const isOpen = this.isSocketOpen();
@@ -414,6 +446,14 @@ class WatchTogether {
                     return;
                 }
                 try {
+                    await this.waitForSocket();
+                    const isElsewhere = await this.isElsewhere();
+                    // Somebody closed it here in the meantime
+                    if (sessionStorage.getItem(STORAGE_KEY) !== groupId) continue;
+                    if (isElsewhere) {
+                        this.onMoved(groupId);
+                        return;
+                    }
                     await this.enter(groupId);
                     return;
                 } catch (err) {
