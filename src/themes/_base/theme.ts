@@ -90,6 +90,21 @@ export const DEFAULT_THEME_OPTIONS: ThemeOptions = {
                 }
             ]
         },
+        MuiButtonBase: {
+            styleOverrides: {
+                root: ({ theme }) => ({
+                    // A change of the colour alone is hard to see for whoever only uses the keys
+                    '&.Mui-focusVisible': {
+                        outline: `3px solid ${theme.vars.palette.text.primary}`,
+                        outlineOffset: 1
+                    },
+                    // What scrolls or stands at an edge would cut the line off
+                    '&.MuiTab-root.Mui-focusVisible, &.MuiListItemButton-root.Mui-focusVisible, &.MuiMenuItem-root.Mui-focusVisible': {
+                        outlineOffset: -3
+                    }
+                })
+            }
+        },
         MuiButtonGroup: {
             defaultProps: {
                 disableElevation: true

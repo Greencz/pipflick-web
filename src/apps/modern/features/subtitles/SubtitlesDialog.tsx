@@ -10,6 +10,7 @@ import Typography from '@mui/material/Typography';
 import { useQuery } from '@tanstack/react-query';
 import React, { type FC, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 
+import { useRequests } from 'apps/modern/features/requests/api';
 import { loadSubtitleFits } from 'components/playback/subtitleFits';
 import { useApi } from 'hooks/useApi';
 import { useBackToClose } from 'hooks/useBackToClose';
@@ -49,7 +50,18 @@ const useLanguagesHere = (sourceId: string) => {
     return { here: data, isLoading: isPending, isError };
 };
 
-const OpenDialog: FC<{ target: SubtitlesTarget }> = ({ target: { sourceId, name } }) => {
+/** The languages this person asked for together with the film. They come by themselves, or are looked for again now and then. */
+const useAskedLanguages = (askedId?: string) => {
+    const { user } = useApi();
+    const { data } = useRequests();
+    return useMemo(() => {
+        const isIt = (id?: string | null) => !!id && !!askedId && id.replace(/-/g, '') === askedId.replace(/-/g, '');
+        return [ ...new Set(data?.Items.filter(i => i.UserId === user?.Id && isIt(i.ItemId)).flatMap(i => i.SubtitleLanguages ?? [])) ];
+    }, [ askedId, data, user?.Id ]);
+};
+
+const OpenDialog: FC<{ target: SubtitlesTarget }> = ({ target: { sourceId, name, askedId } }) => {
+    const asked = useAskedLanguages(askedId);
     const { here, isLoading, isError } = useLanguagesHere(sourceId);
     const [ othersIn, setOthersIn ] = useState<string>();
     const nothing = useMemo<string[]>(() => [], []);
@@ -90,7 +102,7 @@ const OpenDialog: FC<{ target: SubtitlesTarget }> = ({ target: { sourceId, name 
             <Box sx={{ overflowY: 'auto', overscrollBehavior: 'contain', flexGrow: 1, pb: 1 }}>
                 {isLoading && <Box role='status' aria-label={globalize.translate('SubtitlesLanguagesLoading')} sx={{ p: 2 }}><CircularProgress size={24} /></Box>}
                 {isError && <Alert severity='info' sx={{ m: 1 }}>{globalize.translate('SubtitlesHereFailed')}</Alert>}
-                {!isLoading && !othersIn && <GetLanguage sourceId={sourceId} here={here ?? nothing} onChooseOthers={setOthersIn} />}
+                {!isLoading && !othersIn && <GetLanguage sourceId={sourceId} here={here ?? nothing} asked={here && asked} onChooseOthers={setOthersIn} />}
                 {othersIn && <FindSubtitles sourceId={sourceId} language={othersIn} onAdded={onAdded} />}
             </Box>
         </Dialog>

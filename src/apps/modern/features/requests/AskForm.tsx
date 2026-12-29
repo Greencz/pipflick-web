@@ -20,7 +20,7 @@ import { getExpectation, getQualityName } from './quality';
 import QualityCards from './QualityCards';
 import SeasonPicker from './SeasonPicker';
 import SubtitleChoice, { SubtitleList } from './SubtitleChoice';
-import type { AskOutcome, FoundMedia, MediaQuality, QualityOffer, SeriesSeasons } from './types';
+import type { AskOutcome, FoundMedia, MediaQuality, MediaRequest, QualityOffer, SeriesSeasons } from './types';
 import { useSubtitlePicks } from './useSubtitlePicks';
 import { getErrorText, getFoundText, getOutcomeText } from './utils';
 
@@ -143,13 +143,17 @@ interface AskFormProps {
     hasToWait: boolean
     /** Part of it is on its way already, which is said above. */
     isWaiting: boolean
+    /** This user asked for some of it already. */
+    isMine: boolean
+    /** What others asked for of the same. */
+    others: MediaRequest[]
     outcome?: AskOutcome
     onOutcome: (outcome: AskOutcome) => void
     onClose: () => void
 }
 
 /** Which seasons, how sharp, and the button to ask for it. */
-const AskForm: FC<PropsWithChildren<AskFormProps>> = ({ media, series, offer, minutes: length, hasToWait, isWaiting, outcome, onOutcome, onClose, children }) => {
+const AskForm: FC<PropsWithChildren<AskFormProps>> = ({ media, series, offer, minutes: length, hasToWait, isWaiting, isMine, others, outcome, onOutcome, onClose, children }) => {
     const { api } = useApi();
     const [ quality, setQuality ] = useState<MediaQuality>();
     const [ picked, setPicked ] = useState<number[]>();
@@ -161,7 +165,10 @@ const AskForm: FC<PropsWithChildren<AskFormProps>> = ({ media, series, offer, mi
     const [ error, setError ] = useState<string>();
     const isSeries = media.Kind === 'Series';
 
-    const chosen = picked ?? getFirstSeason(series);
+    // Whoever waits for some of it looks at how far that is, and only now and then wants more
+    const isExtra = isSeries && isMine;
+    const chosen = picked ?? (isExtra ? [] : getFirstSeason(series));
+    const hasChosen = !isSeries || chosen.length > 0 || wantsNew;
     // A title comes in one quality, so what is on its way already decides
     const isJoining = isWaiting || media.IsComing || media.AskedBy.length > 0;
     const wanted = isJoining ? undefined : quality ?? offer?.Usual;
@@ -191,24 +198,27 @@ const AskForm: FC<PropsWithChildren<AskFormProps>> = ({ media, series, offer, mi
     const canAsk = isSeries ? !!series && canAskForMore(series) : canAskForFilm(media);
     const canSave = !isWaiting && isMissing(media, series);
     const choice = canAsk && wanted ? offer : undefined;
+    const isAsking = canAsk && (hasChosen || !isExtra);
+    let text = choice && wanted && !hasToWait ? getChosenText(choice, wanted, minutes, !media.DateOut) : getAskText(media, hasToWait);
+    if (!hasChosen) text = globalize.translate('RequestSeasonFirst');
     return (
         <>
             <DialogContent sx={FADE}>
                 {children}
-                {series && canAsk && <SeasonPicker series={series} chosen={chosen} onChoose={setPicked} wantsNew={wantsNew} onWantsNew={setWantsNew} />}
+                {series && canAsk && <SeasonPicker series={series} isMore={isExtra} others={others} chosen={chosen} onChoose={setPicked} wantsNew={wantsNew} onWantsNew={setWantsNew} />}
                 {series && !canAsk && !isWaiting && <Alert severity='info'>{globalize.translate('RequestNothingMore')}</Alert>}
                 {isSeries && !isWaiting && <AskedBy media={media} />}
                 {!isSeries && <FilmStanding media={media} canAsk={canAsk} />}
                 {choice?.Qualities.length === 1 && wanted && <OnlyQuality offer={choice} quality={wanted} minutes={minutes} />}
                 {choice && choice.Qualities.length > 1 && <QualityCards offer={choice} qualities={choice.Qualities.map(i => i.Quality)} chosen={wanted} minutes={minutes} title={globalize.translate('QualityWhich')} onChoose={setQuality} />}
-                {canAsk && picks && <SubtitleChoice picks={picks} />}
-                {canAsk && <HideSwitch isHidden={isHidden} onHide={onHide} />}
+                {isAsking && picks && <SubtitleChoice picks={picks} />}
+                {isAsking && <HideSwitch isHidden={isHidden} onHide={onHide} />}
             </DialogContent>
             <AskButtons
-                canAsk={canAsk}
+                canAsk={isAsking}
                 canSave={canSave}
-                isDisabled={isBusy || (isSeries && !chosen.length && !wantsNew)}
-                text={choice && wanted && !hasToWait ? getChosenText(choice, wanted, minutes, !media.DateOut) : getAskText(media, hasToWait)}
+                isDisabled={isBusy || !hasChosen}
+                text={text}
                 error={error}
                 onAsk={onAsk}
                 onSave={onSave}

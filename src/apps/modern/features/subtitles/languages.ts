@@ -1,9 +1,10 @@
 import type { FoundSubtitle } from './types';
 
-/** What the server says about a language: its tag, and its English name for browsers that don't know it. */
+/** What the server says about a language: its tag and its English name. Browsers only know the most common ones, so also what the reader calls it. */
 export interface SubtitleLanguage {
     Tag: string
     Name: string
+    LocalName?: string | null
 }
 
 export interface LanguageOption {
@@ -14,7 +15,15 @@ export interface LanguageOption {
     ownName?: string
     /** What it can be found by, without accents: the two names and the English one. */
     searchText: [ name: string, ownName: string, englishName: string ]
+    /** Stands above the alphabet, because many people look for it. */
+    isLikely?: boolean
 }
+
+/** Most subtitles are wanted in these. */
+const COMMON = [ 'en', 'es', 'fr', 'de', 'it', 'pt', 'pt-BR', 'pl', 'ru', 'ar', 'zh', 'hi', 'ja', 'ko', 'tr', 'nl' ];
+
+/** What the server calls those the browser does not know. */
+const serverNames = new Map<string, string>();
 
 /** The regions that have subtitles of their own. */
 const REGIONS: Record<string, string> = {
@@ -76,7 +85,7 @@ const capitalize = (text: string, locale: string) => {
     }
 };
 
-export const getLanguageName = (language: string, locale: string) => getName(language, locale) || language;
+export const getLanguageName = (language: string, locale: string) => getName(language, locale) || serverNames.get(language) || language;
 
 const getOwnName = (tag: string) => {
     try {
@@ -95,8 +104,9 @@ export const foldText = (text: string) => (
 /** Names the languages for the reader, in the order of the alphabet. */
 export const getLanguageOptions = (languages: SubtitleLanguage[], locale: string): LanguageOption[] => {
     const known = new Set<string>();
-    return languages.map(({ Tag, Name }) => {
-        let name = capitalize(getName(Tag, locale) || Name, locale);
+    return languages.map(({ Tag, Name, LocalName }) => {
+        serverNames.set(Tag, LocalName || Name);
+        let name = capitalize(getName(Tag, locale) || LocalName || Name, locale);
         // Two entries with one name could not be told apart
         if (known.has(name)) name = `${name} (${Name})`;
         known.add(name);
@@ -110,11 +120,11 @@ export const getLanguageOptions = (languages: SubtitleLanguage[], locale: string
     }).sort((a, b) => a.name.localeCompare(b.name, locale));
 };
 
-/** Puts the languages somebody probably wants first, each once. */
+/** Puts the languages somebody probably wants first, each once, then the ones many people look for. */
 export const sortLanguages = (options: LanguageOption[], preferred: (string | null | undefined)[]) => {
-    const tags = [ ...new Set(preferred.map(toTag)) ];
+    const tags = [ ...new Set([ ...preferred.map(toTag), ...COMMON ]) ];
     const first = tags.map(tag => options.find(i => i.tag === tag)).filter((i): i is LanguageOption => !!i);
-    return [ ...first, ...options.filter(i => !first.includes(i)) ];
+    return [ ...first.map(i => ({ ...i, isLikely: true })), ...options.filter(i => !first.includes(i)) ];
 };
 
 /** Those that begin with the text come before those that only contain it, and Spanish before Latin American Spanish. */

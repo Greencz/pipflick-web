@@ -1,9 +1,10 @@
-import { canAskHere, canGetBetter } from 'apps/modern/features/requests/api';
+import { canAskHere, canGetBetter, watchRequests } from 'apps/modern/features/requests/api';
 import { getAskableFilm, getAskableSeries, openAskDialog } from 'apps/modern/features/requests/askStore';
 import { openSaveDialog } from 'apps/modern/features/social/saveStore';
 import { getSaveableItem } from 'apps/modern/features/social/utils';
 import { canFindSubtitles } from 'apps/modern/features/subtitles/api';
 import { subscribeToNewSubtitles } from 'apps/modern/features/subtitles/newSubtitles';
+import { getProgressText, getShortText } from 'apps/modern/features/requests/utils';
 import { openSubtitlesDialog } from 'apps/modern/features/subtitles/subtitlesDialogStore';
 import { describeTrack } from 'apps/modern/features/subtitles/utils';
 import { watchTogether } from 'apps/modern/features/watchTogether/watchTogether';
@@ -374,22 +375,61 @@ function showAskButton(page, item) {
     });
 }
 
-/** Offers a film in a better quality, when there is one to choose. */
-function showBetterButton(page, item) {
+let stopWatchingUpgrade;
+
+function forgetUpgrade() {
+    stopWatchingUpgrade?.();
+    stopWatchingUpgrade = undefined;
+}
+
+/** How far a better copy is, or the offer to get one. */
+function updateBetterButton(button, upgrade, isOffered) {
+    let caption = globalize.translate('DetailGetBetter');
+    let title = globalize.translate('QualityGetBetter');
+    if (upgrade) {
+        caption = typeof upgrade.Progress === 'number' ? globalize.translate('DetailBetterComing', upgrade.Progress) : getShortText(upgrade);
+        title = `${globalize.translate('QualityGetBetter')}: ${getProgressText(upgrade)}`;
+    }
+    button.querySelector('.detailButton-caption').textContent = caption;
+    button.title = title;
+    button.setAttribute('aria-label', title);
+    button.classList.toggle('hide', !upgrade && !isOffered);
+}
+
+/** Offers a film in a better quality, when there is one to choose, and shows how far it is once somebody did. */
+async function showBetterButton(page, item) {
     const button = page.querySelector('.btnGetBetter');
     button.classList.add('hide');
     button.dataset.itemId = item.Id;
+    forgetUpgrade();
     const film = getAskableFilm(item);
     if (!film) return;
+    // Another title may have been opened in the meantime
+    const isCurrent = () => button.dataset.itemId === item.Id;
     const api = ServerConnections.getApi(item.ServerId);
-    canAskHere(api, ServerConnections.getApiClient(item.ServerId).getCurrentUserId())
-        .then(isPossible => isPossible && canGetBetter(api, film.ExternalId))
-        .then(isPossible => {
-            if (isPossible && button.dataset.itemId === item.Id) button.classList.remove('hide');
-        })
-        .catch(err => {
-            console.warn('[itemDetails] could not see whether there is a better quality', err);
+    const userId = ServerConnections.getApiClient(item.ServerId).getCurrentUserId();
+    try {
+        if (!await canAskHere(api, userId) || !isCurrent()) return;
+        let isOffered = await canGetBetter(api, film.ExternalId);
+        if (!isCurrent()) return;
+        forgetUpgrade();
+        let last;
+        stopWatchingUpgrade = watchRequests(api, userId, requests => {
+            const upgrade = requests.find(i => i.Kind === 'Movie' && i.ExternalId === film.ExternalId && i.IsReplacement && i.State === 'OnItsWay');
+            updateBetterButton(button, upgrade, isOffered);
+            if (last && !upgrade) {
+                // It came or was stopped, so there may be something else to choose now
+                canGetBetter(api, film.ExternalId).then(isPossible => {
+                    isOffered = isPossible;
+                    if (isCurrent()) updateBetterButton(button, undefined, isOffered);
+                }).catch(err => console.warn('[itemDetails] could not see whether there is a better quality', err));
+            }
+            last = upgrade;
         });
+        updateBetterButton(button, undefined, isOffered);
+    } catch (err) {
+        console.warn('[itemDetails] could not see whether there is a better quality', err);
+    }
 }
 
 /** Bazarr knows films and episodes that have a file. */
@@ -2171,7 +2211,8 @@ export default function (view, params) {
     function onGetSubtitlesClick() {
         openSubtitlesDialog({
             sourceId: view.querySelector('.selectSource').value || currentItem.MediaSources[0].Id,
-            name: currentItem.Name
+            name: currentItem.Name,
+            askedId: currentItem.SeriesId || currentItem.Id
         });
     }
 
@@ -2360,6 +2401,7 @@ export default function (view, params) {
             itemShortcuts.on(view.querySelector('.nameContainer'));
         });
         view.addEventListener('viewbeforehide', function () {
+            forgetUpgrade();
             clearTimeout(prepareTimer);
             isShown = false;
             self._unsubscribeLibrary?.();

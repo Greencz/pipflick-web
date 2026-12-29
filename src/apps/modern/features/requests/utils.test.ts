@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { formatSize, getExpectation, isBetter } from './quality';
 import type { FoundMedia, MediaRequest, QualityOffer } from './types';
-import { canRetry, countNews, describeWish, formatNumbers, formatSpace, getDownloadDetails, getErrorText, getFoundText, getGenreName, getNextTryText, getOutcomeText, getProgressText, getSeasonsText, getShortText, getStateText, groupRequests, isMeToo, withRequests } from './utils';
+import { canRetry, countNews, describeWish, formatNumbers, formatSpace, getDownloadDetails, getErrorText, getFoundText, getGenreName, getNextTryText, getOthersText, getOutcomeText, getProgressText, getSeasonFans, getSeasonsText, getShortText, getStateText, groupRequests, isMeToo, withRequests } from './utils';
 
 vi.mock('lib/globalize', () => ({ default: { translate: (key: string, ...params: unknown[]) => [ key, ...params ].join('|'), getCurrentLocale: () => 'en-us' } }));
 vi.mock('scripts/datetime', () => ({ toLocaleDateString: (date: Date) => date.toISOString().slice(0, 10) }));
@@ -83,9 +83,23 @@ describe('requests', () => {
     });
 
     it('puts the same wishes of several people together', () => {
-        const ask = (UserName: string, Seasons: number[]) => ({ Kind: 'Series', ExternalId: 1, State: 'OnItsWay', UserName, Seasons, WantsNewEpisodes: false }) as MediaRequest;
+        const ask = (UserName: string, Seasons: number[]) => ({ Kind: 'Series', ExternalId: 1, State: 'OnItsWay', UserId: UserName, UserName, Seasons, WantsNewEpisodes: false }) as MediaRequest;
         const groups = groupRequests([ ask('anna', [ 1 ]), ask('ben', [ 2 ]), ask('cyril', [ 1 ]) ]);
         expect(groups.map(i => i.map(j => j.UserName).join())).toEqual([ 'anna,cyril', 'ben' ]);
+
+        // Whoever only looks after their own sees every title once
+        const mine = groupRequests([ ask('anna', [ 1 ]), ask('ben', [ 2 ]), ask('cyril', [ 1 ]) ], 'anna');
+        expect(mine.map(i => i.map(j => j.UserName).join())).toEqual([ 'anna,ben,cyril' ]);
+        expect(getOthersText(mine[0][0], mine[0].slice(1, 2), true)).toBe('ben: RequestOneSeason|2');
+        expect(getOthersText(mine[0][0], mine[0].slice(2), true)).toBe('RequestAlsoBy|cyril');
+        expect(getSeasonFans(2, mine[0])).toEqual([ 'ben' ]);
+    });
+
+    it('says what comes after a download that failed', () => {
+        const failed = (Step: MediaRequest['Step']) => ({ State: 'OnItsWay', Step, Problem: 'DownloadFailed' }) as MediaRequest;
+        expect(getProgressText(failed('Downloading'))).toBe('RequestProblemDownloadFailed');
+        expect(getProgressText(failed('Searching'))).toBe('RequestFailedLooking');
+        expect(getShortText(failed('Searching'))).toBe('RequestShortNothing');
     });
 
     it('says who else waits for something', () => {

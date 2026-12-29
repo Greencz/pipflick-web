@@ -69,6 +69,7 @@ const QualityCards: FC<QualityCardsProps> = ({ offer, qualities, chosen, minutes
                     {[ getQualityHelp(chosen), ...[ about?.size, about?.time ].filter((i): i is string => !!i).map(i => globalize.translate('RequestAbout', i)) ].join(' · ')}
                 </Typography>
             )}
+            {!about?.time && <Typography variant='body2' sx={{ mt: 0.5, color: 'text.secondary' }}>{globalize.translate('QualityTimeLater')}</Typography>}
         </>
     );
 };

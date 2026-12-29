@@ -85,7 +85,13 @@ export const describeWish = (wish: MediaTitle, requests: MediaRequest[] | undefi
     withRequests({ ...wish, SeasonCount: 0, SeasonsHere: 0, State: 'None', IsComing: false, AskedBy: [] }, requests, userId)
 );
 
-export const getProblemText = (problem: RequestProblem) => problem === 'None' ? '' : globalize.translate(`RequestProblem${problem}`);
+/** Whether the last download failed and there is nothing to go on with yet. */
+export const isLookedForAgain = ({ Problem, Step }: MediaRequest) => Problem === 'DownloadFailed' && Step === 'Searching';
+
+export const getProblemText = (request: MediaRequest) => {
+    if (request.Problem === 'None') return '';
+    return globalize.translate(isLookedForAgain(request) ? 'RequestFailedLooking' : `RequestProblem${request.Problem}`);
+};
 
 /** "Comes out 3 May", or what is known about the rest of a series */
 const getDateText = ({ DateOut, EpisodesHere }: MediaRequest) => {
@@ -116,7 +122,7 @@ export const getProgressText = (request: MediaRequest) => {
     if (State === 'Waiting' && Problem === 'NoSpace') return globalize.translate('RequestWaitsForSpace');
     if (State === 'Arrived' && WantsNewEpisodes) return globalize.translate('RequestArrivedMore');
     if (State !== 'OnItsWay') return getStateText(State);
-    return getProblemText(Problem) || getStepText(request);
+    return getProblemText(request) || getStepText(request);
 };
 
 /** "1.5 of 2.3 GB · HD" */
@@ -132,10 +138,11 @@ export const getDownloadDetails = (request: MediaRequest) => [
 ].filter(Boolean).join(' · ');
 
 /** The few words that fit on a poster. */
-export const getShortText = ({ State, Step, Problem, MinutesLeft }: MediaRequest) => {
+export const getShortText = (request: MediaRequest) => {
+    const { State, Step, Problem, MinutesLeft } = request;
     if (State === 'Waiting') return globalize.translate(Problem === 'NoSpace' ? 'RequestShortNoSpace' : 'RequestWaiting');
     if (Problem === 'Slow') return globalize.translate('RequestShortSlow');
-    if (Problem === 'NothingFound') return globalize.translate('RequestShortNothing');
+    if (Problem === 'NothingFound' || isLookedForAgain(request)) return globalize.translate('RequestShortNothing');
     if (Problem !== 'None') return globalize.translate('RequestShortStuck');
     switch (Step) {
         case 'Downloading': return MinutesLeft ? globalize.translate('RequestTimeLeft', formatMinutes(MinutesLeft)) : globalize.translate('RequestDownloadingStart');
@@ -176,15 +183,34 @@ export const getSeasonsText = ({ Kind, Seasons, WantsNewEpisodes }: MediaRequest
     return WantsNewEpisodes ? globalize.translate('RequestAndNew', text) : text;
 };
 
-/** Everybody who asked for the same gets one answer, so an administrator sees them together. */
-export const groupRequests = (requests: MediaRequest[]) => {
+/**
+ * Everybody who asked for the same gets one answer, so an administrator sees them together.
+ * @param userId Whoever only looks after their own requests sees every title once, whichever seasons others chose.
+ */
+export const groupRequests = (requests: MediaRequest[], userId?: string) => {
     const groups = new Map<string, MediaRequest[]>();
+    const getTitle = ({ Kind, ExternalId, State }: MediaRequest) => [ Kind, ExternalId, State ].join('|');
+    const mine = new Set(requests.filter(i => !!userId && i.UserId === userId).map(getTitle));
     for (const request of requests) {
-        const key = [ request.Kind, request.ExternalId, request.State, request.Seasons.join(), request.WantsNewEpisodes ].join('|');
+        const title = getTitle(request);
+        const key = mine.has(title) ? title : [ title, request.Seasons.join(), request.WantsNewEpisodes ].join('|');
         groups.set(key, [ ...(groups.get(key) ?? []), request ]);
     }
     return [ ...groups.values() ];
 };
+
+/** Who else waits for it, and for which seasons when those are not the same. */
+export const getOthersText = (request: MediaRequest, others: MediaRequest[], isMine: boolean) => {
+    if (!others.length) return '';
+    const seasons = getSeasonsText(request);
+    if (others.some(i => getSeasonsText(i) !== seasons)) return others.map(i => `${i.UserName}: ${getSeasonsText(i)}`).join(', ');
+    return globalize.translate(isMine ? 'RequestAlsoBy' : 'RequestBy', others.map(i => i.UserName).join(', '));
+};
+
+/** Who gets a season already. */
+export const getSeasonFans = (season: number, others: MediaRequest[]) => (
+    others.filter(i => isLive(i) && (!i.Seasons.length || i.Seasons.includes(season))).map(i => i.UserName)
+);
 
 /** What to say after asking. */
 export const getOutcomeText = (outcome: AskOutcome, dateOut?: string | null) => (

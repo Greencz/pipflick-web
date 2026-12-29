@@ -17,19 +17,22 @@ import globalize from 'lib/globalize';
 
 import { useSubtitleLanguages } from './api';
 import { filterLanguages, type LanguageOption } from './languages';
+import { describeProblem } from './problems';
 
 interface LanguageRowProps {
     language: LanguageOption
     isChosen?: boolean
     action: string
     isFirst: boolean
+    /** The alphabet begins here. */
+    isDivided: boolean
     onPick: (tag: string) => void
 }
 
-const LanguageRow: FC<LanguageRowProps> = ({ language: { tag, name, ownName }, isChosen, action, isFirst, onPick }) => {
+const LanguageRow: FC<LanguageRowProps> = ({ language: { tag, name, ownName }, isChosen, action, isFirst, isDivided, onPick }) => {
     const onClick = useCallback(() => onPick(tag), [ onPick, tag ]);
     return (
-        <li>
+        <li style={isDivided ? { marginTop: 8, paddingTop: 8, borderTop: '1px solid rgba(205, 192, 224, .28)' } : undefined}>
             {/* Tab goes past the list, the arrows go through it */}
             <ListItemButton
                 component='button'
@@ -114,19 +117,12 @@ const LanguagePicker: FC<LanguagePickerProps> = ({ onPick, chosen, hidden, actio
         );
     }
 
-    if (state === 'NotConnected') {
-        return (
-            <Alert severity='info' sx={{ m: 1 }}>
-                {globalize.translate('SubtitlesNotConnected')} {globalize.translate(user?.Policy?.IsAdministrator ? 'SubtitlesConnectHint' : 'SubtitlesAskOwner')}
-            </Alert>
-        );
-    }
-
     if (state !== 'Done') {
+        const { text: problem, canRetry } = describeProblem(state ?? 'Failed', user?.Policy?.IsAdministrator);
         return (
             <Alert severity='info' sx={{ m: 1 }}>
-                {globalize.translate('SubtitlesSearchFailed')}
-                <Box><Button variant='text' color='inherit' size='small' onClick={onRetry} sx={{ minHeight: 44 }}>{globalize.translate('SubtitlesTryAgain')}</Button></Box>
+                {problem}
+                {canRetry && <Box><Button variant='text' color='inherit' size='small' onClick={onRetry} sx={{ minHeight: 44 }}>{globalize.translate('SubtitlesTryAgain')}</Button></Box>}
             </Alert>
         );
     }
@@ -164,6 +160,7 @@ const LanguagePicker: FC<LanguagePickerProps> = ({ onPick, chosen, hidden, actio
                         isChosen={chosen?.includes(language.tag)}
                         action={action ?? globalize.translate('SubtitlesLanguageGet')}
                         isFirst={!index}
+                        isDivided={!text.trim() && !language.isLikely && !!shown[index - 1]?.isLikely}
                         onPick={onPick}
                     />
                 ))}

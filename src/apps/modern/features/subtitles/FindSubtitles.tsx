@@ -17,22 +17,9 @@ import globalize from 'lib/globalize';
 
 import { downloadSubtitles, searchSubtitles } from './api';
 import { getLanguageName, sortResults } from './languages';
+import { describeProblem } from './problems';
 import type { FoundSubtitle, SubtitleSearch } from './types';
 import { getLanguages } from './utils';
-
-const SEARCH_PROBLEMS = {
-    NotConnected: 'SubtitlesNotConnected',
-    NotKnown: 'SubtitlesNotKnown',
-    NoLanguages: 'SubtitlesNoLanguages',
-    UnknownLanguage: 'SubtitlesUnknownLanguage',
-    Failed: 'SubtitlesSearchFailed'
-} as const;
-
-const DOWNLOAD_PROBLEMS = {
-    Expired: 'SubtitlesExpired',
-    Failed: 'SubtitlesDownloadFailed',
-    NotVisible: 'SubtitlesNotVisible'
-} as const;
 
 interface ResultProps {
     result: FoundSubtitle
@@ -73,6 +60,7 @@ interface FindSubtitlesProps {
 /** Looks for subtitles on the internet and adds the chosen ones to the film. */
 const FindSubtitles: FC<FindSubtitlesProps> = ({ sourceId, language: wantedLanguage, onAdded }) => {
     const { api, user } = useApi();
+    const isAdministrator = !!user?.Policy?.IsAdministrator;
     const [ search, setSearch ] = useState<SubtitleSearch>();
     const [ attempt, setAttempt ] = useState(0);
     const [ language, setLanguage ] = useState<string>();
@@ -109,7 +97,8 @@ const FindSubtitles: FC<FindSubtitlesProps> = ({ sourceId, language: wantedLangu
             if (result.State === 'Done' && result.Index != null) {
                 await onAdded(result.Index, picked);
             } else {
-                setProblem(globalize.translate(DOWNLOAD_PROBLEMS[result.State as keyof typeof DOWNLOAD_PROBLEMS] || 'SubtitlesDownloadFailed'));
+                // Others may still work, so this is not the text for the whole search
+                setProblem(result.State === 'Failed' ? globalize.translate('SubtitlesDownloadFailed') : describeProblem(result.State, isAdministrator).text);
             }
         } catch (err) {
             console.error('[FindSubtitles] download failed', err);
@@ -117,7 +106,7 @@ const FindSubtitles: FC<FindSubtitlesProps> = ({ sourceId, language: wantedLangu
         } finally {
             setLoadingId(undefined);
         }
-    }, [ api, onAdded, search, sourceId ]);
+    }, [ api, isAdministrator, onAdded, search, sourceId ]);
     const onPickResult = useCallback((id: string) => {
         void onPick(id);
     }, [ onPick ]);
@@ -141,13 +130,11 @@ const FindSubtitles: FC<FindSubtitlesProps> = ({ sourceId, language: wantedLangu
     );
 
     if (search.State !== 'Done') {
-        const text = SEARCH_PROBLEMS[search.State as keyof typeof SEARCH_PROBLEMS] || 'SubtitlesSearchFailed';
-        const isAdmin = !!user?.Policy?.IsAdministrator;
+        const { text, canRetry } = describeProblem(search.State, isAdministrator);
         return (
             <Alert severity='info' sx={{ m: 1 }}>
-                {globalize.translate(text)}
-                {search.State === 'NotConnected' && ` ${globalize.translate(isAdmin ? 'SubtitlesConnectHint' : 'SubtitlesAskOwner')}`}
-                {search.State !== 'NotConnected' && <Box>{retry}</Box>}
+                {text}
+                {canRetry && <Box>{retry}</Box>}
             </Alert>
         );
     }

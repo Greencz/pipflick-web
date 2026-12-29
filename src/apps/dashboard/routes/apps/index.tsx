@@ -20,8 +20,9 @@ const Overview: FC<{ apps: ConnectedApps }> = ({ apps }) => {
     const isInTheMiddle = apps.SetupStep !== 'Start' && apps.SetupStep !== 'Done';
     return (
         <Stack spacing={3}>
-            <SummaryNote used={used} isLooking={isLooking} troubled={troubled} />
-            {isInTheMiddle && <Typography>{globalize.translate('ConnectedAppsInTheMiddle')}</Typography>}
+            {/* "Everything works" would say that nothing is left to do */}
+            {isInTheMiddle && <Alert severity='info'>{globalize.translate('ConnectedAppsInTheMiddle')}</Alert>}
+            {(!isInTheMiddle || troubled.length > 0) && <SummaryNote used={used} isLooking={isLooking} troubled={troubled} />}
             <Stack direction='row' sx={{ gap: 1, flexWrap: 'wrap' }}>
                 <Button component={Link} to={`/dashboard/apps/setup?step=${isInTheMiddle ? apps.SetupStep : 'Start'}`} variant={used.length && !isInTheMiddle ? 'outlined' : 'contained'} color={used.length && !isInTheMiddle ? 'inherit' : 'primary'} sx={{ minHeight: 48 }}>
                     {globalize.translate(isInTheMiddle ? 'ConnectedAppsGoOn' : 'ConnectedAppsStepByStep')}

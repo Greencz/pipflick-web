@@ -16,11 +16,14 @@ interface OnlyQualityProps {
 const OnlyQuality: FC<OnlyQualityProps> = ({ offer, quality, minutes }) => {
     const { size, time } = getExpectation(offer, quality, minutes);
     return (
-        <Typography sx={{ mt: 2 }}>
-            {`${globalize.translate('Quality')}: `}
-            <strong>{getQualityName(quality)}</strong>
-            {[ size, time ].filter((i): i is string => !!i).map(i => ` · ${globalize.translate('RequestAbout', i)}`).join('')}
-        </Typography>
+        <>
+            <Typography sx={{ mt: 2 }}>
+                {`${globalize.translate('Quality')}: `}
+                <strong>{getQualityName(quality)}</strong>
+                {[ size, time ].filter((i): i is string => !!i).map(i => ` · ${globalize.translate('RequestAbout', i)}`).join('')}
+            </Typography>
+            {!time && <Typography variant='body2' sx={{ mt: 0.5, color: 'text.secondary' }}>{globalize.translate('QualityTimeLater')}</Typography>}
+        </>
     );
 };
 

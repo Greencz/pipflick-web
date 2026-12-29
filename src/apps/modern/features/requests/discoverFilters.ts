@@ -30,11 +30,8 @@ export const FILM_LANGUAGES = [
     'ko', 'lt', 'lv', 'mk', 'ml', 'mr', 'ms', 'nl', 'no', 'pa', 'pl', 'pt', 'ro', 'ru', 'sk', 'sl', 'sq', 'sr', 'sv', 'ta', 'te', 'th', 'tl', 'tr', 'uk', 'ur', 'vi', 'zh'
 ];
 
-/** In minutes, of a film or of one episode. */
-const MINUTES: Record<MediaKind, Record<Length, { from?: number, to?: number }>> = {
-    Movie: { Short: { to: 90 }, Medium: { from: 90, to: 120 }, Long: { from: 120 } },
-    Series: { Short: { to: 30 }, Medium: { from: 30, to: 60 }, Long: { from: 60 } }
-};
+/** In minutes. */
+const MINUTES: Record<Length, { from?: number, to?: number }> = { Short: { to: 90 }, Medium: { from: 90, to: 120 }, Long: { from: 120 } };
 
 /** The film database writes Cantonese in its own way. */
 export const getFilmLanguageName = (language: string) => {
@@ -43,8 +40,12 @@ export const getFilmLanguageName = (language: string) => {
     return name.charAt(0).toLocaleUpperCase(locale) + name.slice(1);
 };
 
-/** What is new or not out yet has its year already, and nobody has rated what is not out. */
-export const isFilterFor = (name: FilterName, list: DiscoverList) => {
+/**
+ * What is new or not out yet has its year already, and nobody has rated what is not out. How long the episodes of a
+ * series are is mostly missing or wrong in the film database.
+ */
+export const isFilterFor = (name: FilterName, kind: MediaKind, list: DiscoverList) => {
+    if (name === 'length') return kind === 'Movie';
     if (name === 'years') return list === 'Popular';
     return name !== 'rating' || list !== 'ComingSoon';
 };
@@ -63,17 +64,17 @@ export const toQuery = (filters: DiscoverFilters, kind: MediaKind, list: Discove
     const add = (name: string, value?: string | number) => {
         if (value) query[name] = String(value);
     };
-    if (filters.years && isFilterFor('years', list)) {
+    if (filters.years && isFilterFor('years', kind, list)) {
         const [ from, to ] = filters.years.split('-');
         add('yearFrom', from);
         add('yearTo', to);
     }
-    if (filters.length) {
-        const { from, to } = MINUTES[kind][filters.length];
+    if (filters.length && isFilterFor('length', kind, list)) {
+        const { from, to } = MINUTES[filters.length];
         add('minutesFrom', from);
         add('minutesTo', to);
     }
-    if (isFilterFor('rating', list)) add('rating', filters.rating);
+    if (isFilterFor('rating', kind, list)) add('rating', filters.rating);
     add('originalLanguage', filters.language);
     return query;
 };
@@ -85,10 +86,10 @@ const getYearsText = (years: string) => {
 };
 
 /** A few words for one of the choices, like "At least 7". */
-export const getFilterText = (name: FilterName, value: string, kind: MediaKind) => {
+export const getFilterText = (name: FilterName, value: string) => {
     switch (name) {
         case 'years': return getYearsText(value);
-        case 'length': return globalize.translate(`Discover${kind === 'Series' ? 'Episode' : 'Film'}${value}`);
+        case 'length': return globalize.translate(`DiscoverFilm${value}`);
         case 'rating': return globalize.translate('DiscoverRatingFrom', value);
         default: return getFilmLanguageName(value);
     }

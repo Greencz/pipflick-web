@@ -8,6 +8,7 @@ import globalize from '../../../lib/globalize';
 import { clearBackdrop } from '../../../components/backdrop/backdrop';
 import layoutManager from '../../../components/layoutManager';
 import CinemaHero from '../../../components/cinemaHero/CinemaHero';
+import DiscoverRow from '../features/home/DiscoverRow';
 import TogetherRow from '../features/home/TogetherRow';
 import EmptyState from '../../../components/EmptyState';
 import Page from '../../../components/Page';
@@ -183,6 +184,7 @@ const Home = () => {
                     <CinemaHero />
                     <div className='homeRows'>
                         <TogetherRow />
+                        <DiscoverRow />
                         <div className='sections'></div>
                     </div>
                 </div>

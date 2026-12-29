@@ -2,6 +2,8 @@
 export interface SubtitlesTarget {
     sourceId: string
     name: string
+    /** What was asked for: the film itself, or the series of an episode. */
+    askedId?: string
 }
 
 let target: SubtitlesTarget | null = null;

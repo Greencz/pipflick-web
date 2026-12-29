@@ -1,4 +1,5 @@
 import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
 import Tab from '@mui/material/Tab';
@@ -28,6 +29,9 @@ import 'apps/modern/features/social/social.scss';
 
 const LISTS: DiscoverList[] = [ 'Popular', 'New', 'ComingSoon' ];
 const SEARCH = 'search';
+
+/** A phone held sideways has little room above the first posters. */
+const LOW_SCREEN = '@media (max-height: 500px)';
 
 /** Everything that is chosen stands in the address, and is there again the next time. */
 const useChoice = () => {
@@ -99,11 +103,11 @@ const Discover: FC = () => {
     return (
         <Page id='discoverPage' className='mainAnimatedPage libraryPage' title={globalize.translate('Discover')} isBackButtonEnabled>
             <div className='socialPage'>
-                <Stack direction='row' spacing={2} sx={{ alignItems: 'baseline', justifyContent: 'space-between' }}>
+                <Stack direction='row' spacing={2} sx={{ alignItems: 'baseline', justifyContent: 'space-between', [LOW_SCREEN]: { display: 'none' } }}>
                     <Typography variant='h1' sx={{ fontSize: '1.75rem', fontWeight: 700 }}>{globalize.translate('Discover')}</Typography>
                     <Link to='/requests' style={{ color: 'inherit', display: 'inline-flex', alignItems: 'center', minHeight: 44 }}>{globalize.translate('Requests')}</Link>
                 </Stack>
-                <Typography sx={{ mb: 1.5, color: 'text.secondary' }}>{globalize.translate('DiscoverHelp')}</Typography>
+                <Typography sx={{ mb: 1.5, color: 'text.secondary', [LOW_SCREEN]: { display: 'none' } }}>{globalize.translate('DiscoverHelp')}</Typography>
                 {requests && !requests.IsAvailable && <EmptyState title={globalize.translate('RequestsNotSet')} />}
                 {(!requests || requests.IsAvailable) && (
                     <>
@@ -112,15 +116,18 @@ const Discover: FC = () => {
                         {isSearching && term.length > 1 && <SearchResults term={term} />}
                         {!isSearching && (
                             <>
-                                {kinds.length > 1 && (
-                                    <Tabs value={kind} onChange={onKind} aria-label={globalize.translate('Discover')} sx={{ minHeight: 48 }}>
-                                        <Tab value='Movie' label={globalize.translate('RequestFilms')} sx={{ minHeight: 48 }} />
-                                        <Tab value='Series' label={globalize.translate('Series')} sx={{ minHeight: 48 }} />
+                                <Box sx={{ mb: 1.5, [LOW_SCREEN]: { display: 'flex', flexWrap: 'wrap', columnGap: 3, mb: 0.5 } }}>
+                                    {kinds.length > 1 && (
+                                        <Tabs value={kind} onChange={onKind} aria-label={globalize.translate('Discover')} sx={{ minHeight: 48 }}>
+                                            <Tab value='Movie' label={globalize.translate('RequestFilms')} sx={{ minHeight: 48 }} />
+                                            <Tab value='Series' label={globalize.translate('Series')} sx={{ minHeight: 48 }} />
+                                        </Tabs>
+                                    )}
+                                    <Tabs value={list} onChange={onList} variant='scrollable' scrollButtons={false} aria-label={globalize.translate('DiscoverWhich')} sx={{ minHeight: 48 }}>
+                                        {LISTS.map(i => <Tab key={i} value={i} label={globalize.translate(`Discover${i}`)} sx={{ minHeight: 48 }} />)}
                                     </Tabs>
-                                )}
-                                <Tabs value={list} onChange={onList} variant='scrollable' scrollButtons={false} aria-label={globalize.translate('DiscoverWhich')} sx={{ minHeight: 48, mb: 1.5 }}>
-                                    {LISTS.map(i => <Tab key={i} value={i} label={globalize.translate(`Discover${i}`)} sx={{ minHeight: 48 }} />)}
-                                </Tabs>
+                                    <Box component={Link} to='/requests' sx={{ display: 'none', [LOW_SCREEN]: { display: 'inline-flex', alignItems: 'center', minHeight: 44, ml: 'auto', color: 'inherit' } }}>{globalize.translate('Requests')}</Box>
+                                </Box>
                                 <div className='chipRow' role='group' aria-label={globalize.translate('Genres')}>
                                     <FilterButton filters={filters} kind={kind} list={list} onChange={onFilter} onClear={onClear} />
                                     {!!genres.length && <ChoiceChip label={globalize.translate('DiscoverAllGenres')} isChosen={!genre} onChoose={onGenre} />}

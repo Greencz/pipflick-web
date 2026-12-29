@@ -8,13 +8,13 @@ import { Link } from 'react-router-dom';
 import { useApi } from 'hooks/useApi';
 import globalize from 'lib/globalize';
 
-import { approveRequest, askFor, hideRequest, removeRequest, retryRequest, stopRequest } from './api';
+import { approveRequest, hideRequest, removeRequest, retryRequest, stopRequest } from './api';
 import { openAskDialog } from './askStore';
 import MediaPoster from './MediaPoster';
 import Progress from './Progress';
 import StopDialog, { type StopAnswer } from './StopDialog';
 import type { MediaRequest } from './types';
-import { canRetry, getErrorText, getProgressText, getSeasonsText, getSizeText } from './utils';
+import { canRetry, getErrorText, getOthersText, getProgressText, getSeasonsText, getSizeText } from './utils';
 
 interface RequestRowProps {
     /** The same thing, asked for by one or more people. */
@@ -51,7 +51,6 @@ const RequestRow: FC<RequestRowProps> = ({ group, onError }) => {
         if (await approveRequest(it, request.Id) === 'WaitsForSpace') onError(globalize.translate('RequestDiskFull'));
     }), [ onError, request.Id, run ]);
     const onRetry = useCallback(() => run(it => retryRequest(it, request.Id)), [ request.Id, run ]);
-    const onMeToo = useCallback(() => run(it => askFor(it, request.Kind, request.ExternalId, { seasons: request.Seasons, wantsNewEpisodes: request.WantsNewEpisodes })), [ request, run ]);
     const onHide = useCallback(() => run(it => hideRequest(it, request.Id, !request.IsHidden)), [ request.Id, request.IsHidden, run ]);
     const onForget = useCallback(() => run(it => Promise.all((mine ? [ mine ] : group).map(i => removeRequest(it, i.Id)))), [ group, mine, run ]);
     const onAskStop = useCallback(() => setIsStopping(true), []);
@@ -66,7 +65,7 @@ const RequestRow: FC<RequestRowProps> = ({ group, onError }) => {
         request.Year,
         getSeasonsText(request),
         request.IsHidden && globalize.translate('RequestIsHidden'),
-        others.length > 0 && globalize.translate(mine ? 'RequestAlsoBy' : 'RequestBy', others.map(i => i.UserName).join(', '))
+        getOthersText(request, others, !!mine)
     ].filter(Boolean).join(', ');
     const isPartlyHere = request.Kind === 'Series' && request.State === 'OnItsWay' && !!request.EpisodesHere && !!request.EpisodesWanted;
     const isDownloading = request.State === 'OnItsWay' && request.Step === 'Downloading' && typeof request.Progress === 'number';
@@ -91,20 +90,21 @@ const RequestRow: FC<RequestRowProps> = ({ group, onError }) => {
                 <Stack direction='row' sx={{ mt: 1, gap: 1, flexWrap: 'wrap' }}>
                     {canAnswer && <Button variant='contained' disabled={isBusy} onClick={onApprove} sx={{ minHeight: 44 }}>{globalize.translate('RequestApprove')}</Button>}
                     {request.ItemId && !isComingIn && <Button variant='contained' component={Link} to={`/details?id=${request.ItemId}`} sx={{ minHeight: 44 }}>{globalize.translate('RequestOpen')}</Button>}
-                    {isLive && !canAnswer && <Button variant='outlined' color='inherit' onClick={onDetails} aria-label={`${globalize.translate('RequestDetails')}: ${request.Title}`} sx={{ minHeight: 44 }}>{globalize.translate('RequestDetails')}</Button>}
-                    {!mine && isLive && !canAnswer && <Button variant='outlined' color='inherit' disabled={isBusy} onClick={onMeToo} sx={{ minHeight: 44 }}>{globalize.translate('RequestMeToo')}</Button>}
+                    {canDecide && isLive && !canAnswer && <Button variant='outlined' color='inherit' onClick={onDetails} aria-label={`${globalize.translate('RequestDetails')}: ${request.Title}`} sx={{ minHeight: 44 }}>{globalize.translate('RequestDetails')}</Button>}
+                    {/* In the same window, because the subtitles can still be chosen */}
+                    {!mine && isLive && !canAnswer && <Button variant='outlined' color='inherit' onClick={onDetails} aria-label={`${globalize.translate('RequestMeToo')}: ${request.Title}`} sx={{ minHeight: 44 }}>{globalize.translate('RequestMeToo')}</Button>}
                     {isAdministrator && request.Problem === 'NotInLibrary' && <Button variant='contained' component={Link} to={`/dashboard/apps/setup?step=${request.Kind === 'Movie' ? 'Radarr' : 'Sonarr'}Folder`} sx={{ minHeight: 44 }}>{globalize.translate('RequestCheckFolders')}</Button>}
                     {canDecide && canRetry(request) && <Button variant='outlined' color='inherit' disabled={isBusy} onClick={onRetry} sx={{ minHeight: 44 }}>{globalize.translate('RequestRetry')}</Button>}
                     {canDecide && isLive && (
                         <Button variant='text' color='inherit' disabled={isBusy} onClick={onAskStop} sx={{ minHeight: 44 }}>
-                            {globalize.translate(canAnswer && !mine ? 'RequestDecline' : 'RequestCancel')}
+                            {globalize.translate(canAnswer && !mine ? 'RequestDecline' : 'RequestStop')}
                         </Button>
                     )}
                     {mine && isLive && <Button variant='text' color='inherit' disabled={isBusy} onClick={onHide} sx={{ minHeight: 44 }}>{globalize.translate(request.IsHidden ? 'RequestShow' : 'RequestHide')}</Button>}
                     {canDecide && !isLive && <Button variant='text' color='inherit' disabled={isBusy} onClick={onForget} sx={{ minHeight: 44 }}>{globalize.translate('RequestForget')}</Button>}
                 </Stack>
             </Stack>
-            {isStopping && <StopDialog request={request} isMine={!!mine} canStopForAll={isAdministrator && others.length > 0} onKeep={onKeep} onStop={onStop} />}
+            {isStopping && <StopDialog request={request} isMine={!!mine} others={others.map(i => i.UserName)} canStopForAll={isAdministrator && others.length > 0} onKeep={onKeep} onStop={onStop} />}
         </Stack>
     );
 };

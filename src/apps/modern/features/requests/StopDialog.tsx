@@ -14,6 +14,8 @@ import React, { type ChangeEvent, type FC, type FormEvent, useCallback, useState
 import { useBackToClose } from 'hooks/useBackToClose';
 import globalize from 'lib/globalize';
 
+import { listNames } from '../watchTogether/utils';
+
 import type { MediaRequest } from './types';
 
 export interface StopAnswer {
@@ -26,14 +28,30 @@ export interface StopAnswer {
 interface StopDialogProps {
     request: MediaRequest
     isMine: boolean
+    /** Who else waits for it. */
+    others: string[]
     /** An administrator, when others asked for the same. */
     canStopForAll: boolean
     onKeep: () => void
     onStop: (answer: StopAnswer) => void
 }
 
+/** What happens to it, and to what others asked for. */
+const getHelp = ({ State, IsReplacement }: MediaRequest, isForEverybody: boolean, others: string[]) => {
+    const isWaiting = State === 'Waiting';
+    if (isForEverybody) return globalize.translate(isWaiting ? 'RequestDeclineHelp' : 'RequestStopHelp');
+    if (isWaiting) return globalize.translate('RequestCancelWaitingHelp');
+    if (others.length) return globalize.translate('RequestCancelOthersHelp', listNames(others));
+    return globalize.translate(IsReplacement ? 'RequestCancelBetterHelp' : 'RequestCancelHelp');
+};
+
+const getTitle = ({ State, IsReplacement, Title }: MediaRequest, isForEverybody: boolean) => {
+    if (isForEverybody && State === 'Waiting') return globalize.translate('RequestDeclineTitle', Title);
+    return globalize.translate(IsReplacement ? 'RequestCancelBetterTitle' : 'RequestCancelTitle', Title);
+};
+
 /** Asks before something is stopped, and says what happens to what already came. */
-const StopDialog: FC<StopDialogProps> = ({ request, isMine, canStopForAll, onKeep, onStop }) => {
+const StopDialog: FC<StopDialogProps> = ({ request, isMine, others, canStopForAll, onKeep, onStop }) => {
     useBackToClose(true, onKeep);
     const canChoose = isMine && canStopForAll;
     const [ isForMe, setIsForMe ] = useState(isMine);
@@ -51,13 +69,10 @@ const StopDialog: FC<StopDialogProps> = ({ request, isMine, canStopForAll, onKee
         onStop({ isForEverybody, reason, deleteFiles: canDelete && deleteFiles });
     }, [ canDelete, deleteFiles, isForEverybody, onStop, reason ]);
 
-    let help = isWaiting ? 'RequestCancelWaitingHelp' : 'RequestCancelHelp';
-    if (isForEverybody) help = isWaiting ? 'RequestDeclineHelp' : 'RequestStopHelp';
-
     return (
         <Dialog open onClose={onKeep} fullWidth maxWidth='xs' aria-labelledby='stop-dialog-title'>
             <form onSubmit={onSubmit}>
-                <DialogTitle id='stop-dialog-title' sx={{ overflowWrap: 'anywhere' }}>{globalize.translate(isForEverybody && isWaiting ? 'RequestDeclineTitle' : 'RequestCancelTitle', request.Title)}</DialogTitle>
+                <DialogTitle id='stop-dialog-title' sx={{ overflowWrap: 'anywhere' }}>{getTitle(request, isForEverybody)}</DialogTitle>
                 <DialogContent>
                     {canChoose && (
                         <RadioGroup value={isForMe ? 'me' : 'all'} onChange={onWho} aria-labelledby='stop-dialog-title' sx={{ mb: 1 }}>
@@ -65,7 +80,7 @@ const StopDialog: FC<StopDialogProps> = ({ request, isMine, canStopForAll, onKee
                             <FormControlLabel value='all' control={<Radio />} label={globalize.translate('RequestCancelForAll')} sx={{ minHeight: 44 }} />
                         </RadioGroup>
                     )}
-                    <Typography sx={{ color: 'text.secondary' }}>{globalize.translate(help)}</Typography>
+                    <Typography sx={{ color: 'text.secondary' }}>{getHelp(request, isForEverybody, others)}</Typography>
                     {isForEverybody && (
                         <TextField
                             fullWidth

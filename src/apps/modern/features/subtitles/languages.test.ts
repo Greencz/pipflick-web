@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { filterLanguages, foldText, getLanguageOptions, sortLanguages, sortResults, toTag } from './languages';
+import { filterLanguages, foldText, getLanguageName, getLanguageOptions, sortLanguages, sortResults, toTag } from './languages';
 import type { FoundSubtitle } from './types';
 
 const LANGUAGES = [
@@ -47,10 +47,17 @@ describe('languages', () => {
         expect(foldText('Łódź Ø ß')).toBe('lodz o ss');
     });
 
+    it('takes the name of the server when the browser does not know one', () => {
+        expect(getLanguageName('x-new', 'cs')).toBe('x-new');
+        expect(getLanguageOptions([ { Tag: 'x-new', Name: 'Newish', LocalName: 'novština' } ], 'cs')[0].name).toBe('Novština');
+        expect(getLanguageName('x-new', 'cs')).toBe('novština');
+    });
+
     it('puts those somebody wants first, each once', () => {
         const options = getLanguageOptions(LANGUAGES, 'en');
         const tags = sortLanguages(options, [ 'spa', '', null, 'cze', 'cs', 'xx', 'en-us' ]).map(i => i.tag);
-        expect(tags.slice(0, 4)).toEqual([ 'es', 'cs', 'en', 'ar' ]);
+        expect(tags.slice(0, 6)).toEqual([ 'es', 'cs', 'en', 'pt', 'pt-BR', 'pl' ]);
+        expect(tags[tags.length - 1]).toBe('zh-TW');
         expect(tags).toHaveLength(LANGUAGES.length);
     });
 

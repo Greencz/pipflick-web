@@ -30,14 +30,14 @@ interface FilterBarProps {
 
 type GroupName = keyof typeof CHOICES;
 
-const FilterGroup: FC<{ name: GroupName, chosen?: string, kind: MediaKind, onChange: FilterBarProps['onChange'] }> = ({ name, chosen, kind, onChange }) => {
+const FilterGroup: FC<{ name: GroupName, chosen?: string, onChange: FilterBarProps['onChange'] }> = ({ name, chosen, onChange }) => {
     const onChoose = useCallback((value?: string) => onChange(name, value), [ name, onChange ]);
     return (
         <Box role='group' aria-labelledby={`filter-${name}`} sx={{ mb: 2.5 }}>
             <Typography id={`filter-${name}`} sx={{ mb: 1, fontWeight: 600 }}>{globalize.translate(`DiscoverFilter${name}`)}</Typography>
             <Stack direction='row' sx={{ flexWrap: 'wrap', gap: 1 }}>
                 <ChoiceChip label={globalize.translate('DiscoverAny')} isChosen={!chosen} onChoose={onChoose} />
-                {CHOICES[name].map(i => <ChoiceChip key={i} label={getFilterText(name, String(i), kind)} value={String(i)} isChosen={String(i) === chosen} onChoose={onChoose} />)}
+                {CHOICES[name].map(i => <ChoiceChip key={i} label={getFilterText(name, String(i))} value={String(i)} isChosen={String(i) === chosen} onChoose={onChoose} />)}
             </Stack>
         </Box>
     );
@@ -57,8 +57,8 @@ const FilterDialog: FC<FilterBarProps & { hasAny: boolean, onClose: () => void }
                 <IconButton onClick={onClose} aria-label={globalize.translate('ButtonClose')} sx={{ width: 44, height: 44 }}><Close /></IconButton>
             </Stack>
             <DialogContent>
-                {(Object.keys(CHOICES) as GroupName[]).filter(i => isFilterFor(i, list)).map(i => (
-                    <FilterGroup key={i} name={i} chosen={filters[i]?.toString()} kind={kind} onChange={onChange} />
+                {(Object.keys(CHOICES) as GroupName[]).filter(i => isFilterFor(i, kind, list)).map(i => (
+                    <FilterGroup key={i} name={i} chosen={filters[i]?.toString()} onChange={onChange} />
                 ))}
                 <Typography component='label' htmlFor='filter-language' sx={{ display: 'block', mb: 1, fontWeight: 600 }}>{globalize.translate('DiscoverFilterlanguage')}</Typography>
                 <TextField id='filter-language' select fullWidth hiddenLabel variant='filled' value={filters.language ?? ''} onChange={onLanguage} slotProps={{ select: { native: true }, htmlInput: { sx: { minHeight: 28 } } }}>
@@ -90,14 +90,14 @@ const FilterChip: FC<{ name: FilterName, text: string, onChange: FilterBarProps[
     );
 };
 
-const getActive = (filters: DiscoverFilters, list: DiscoverList) => FILTERS.filter(i => filters[i] && isFilterFor(i, list));
+const getActive = (filters: DiscoverFilters, kind: MediaKind, list: DiscoverList) => FILTERS.filter(i => filters[i] && isFilterFor(i, kind, list));
 
 /** Opens the filters, and says how many of them are on. */
 export const FilterButton: FC<FilterBarProps> = props => {
     const [ isOpen, setIsOpen ] = useState(false);
     const onOpen = useCallback(() => setIsOpen(true), []);
     const onClose = useCallback(() => setIsOpen(false), []);
-    const count = getActive(props.filters, props.list).length;
+    const count = getActive(props.filters, props.kind, props.list).length;
 
     return (
         <>
@@ -111,11 +111,11 @@ export const FilterButton: FC<FilterBarProps> = props => {
 
 /** The filters that are on. One press turns one of them off. */
 export const ActiveFilters: FC<FilterBarProps> = ({ filters, kind, list, onChange, onClear }) => {
-    const active = getActive(filters, list);
+    const active = getActive(filters, kind, list);
     if (!active.length) return null;
     return (
         <Stack direction='row' sx={{ flexWrap: 'wrap', gap: 1, mt: -0.5, mb: 2 }}>
-            {active.map(i => <FilterChip key={i} name={i} text={i === 'rating' ? globalize.translate('DiscoverRated', filters.rating) : getFilterText(i, String(filters[i]), kind)} onChange={onChange} />)}
+            {active.map(i => <FilterChip key={i} name={i} text={i === 'rating' ? globalize.translate('DiscoverRated', filters.rating) : getFilterText(i, String(filters[i]))} onChange={onChange} />)}
             {active.length > 1 && <Button variant='text' color='inherit' onClick={onClear} sx={{ minHeight: 44 }}>{globalize.translate('DiscoverClear')}</Button>}
         </Stack>
     );

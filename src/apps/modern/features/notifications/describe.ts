@@ -65,7 +65,10 @@ export const describeNotice = ({ Event, Who, Details }: Notice): Words => {
         case 'RequestStuck': return words('NoticeStuck', title, words(Details.Problem && Details.Problem !== 'None' ? `RequestProblem${Details.Problem}` : 'RequestProblemDownloadFailed'));
         case 'RequestAsked': return words('RequestAskedToast', askedBy, title);
         case 'RequestStarted': return words('RequestStartedToast', askedBy, title);
-        case 'RequestQualityChanged': return words('NoticeQuality', title, words(`Quality${Details.Quality ?? 'Hd'}`));
+        case 'RequestQualityChanged': {
+            const quality = words(`Quality${Details.Quality ?? 'Hd'}`);
+            return Details.AskedBy ? words('NoticeQualityBy', title, quality, Details.AskedBy) : words('NoticeQuality', title, quality);
+        }
         case 'DiskFull': return words('RequestDiskFullToast', askedBy, title);
         case 'AppStopped': return words('NoticeAppStopped', title);
         case 'FriendAsked': return words('FriendAskedToast', who);

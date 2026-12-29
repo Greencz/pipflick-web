@@ -1,7 +1,7 @@
 import type { Api } from '@jellyfin/sdk/lib/api';
 import { BaseItemKind } from '@jellyfin/sdk/lib/generated-client/models/base-item-kind';
 import { getLibraryApi } from '@jellyfin/sdk/lib/utils/api/library-api';
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { QueryObserver, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 
 import { useApi } from 'hooks/useApi';
 import globalize from 'lib/globalize';
@@ -29,12 +29,24 @@ export const canAskHere = async (api: Api, userId: string) => (
     (await queryClient.fetchQuery({ ...getRequestsQuery(api, userId), staleTime: 60 * 1000 })).IsAvailable
 );
 
+const getLookInterval = (requests?: MediaRequests) => (requests?.Items.some(i => i.State === 'OnItsWay') ? 5 : 60) * 1000;
+
+/** Follows what was asked for until the returned function is called. For pages that are not React. */
+export const watchRequests = (api: Api, userId: string, onChange: (requests: MediaRequest[]) => void) => (
+    new QueryObserver(queryClient, {
+        ...getRequestsQuery(api, userId),
+        refetchInterval: query => getLookInterval(query.state.data)
+    }).subscribe(({ data }) => {
+        if (data) onChange(data.Items);
+    })
+);
+
 /** What was asked for. Looks more often while something is being downloaded. */
 export const useRequests = (isWatching = false) => {
     const { api, user } = useApi();
     return useQuery({
         ...getRequestsQuery(api!, user?.Id ?? ''),
-        refetchInterval: query => (isWatching && query.state.data?.Items.some(i => i.State === 'OnItsWay') ? 5 : 60) * 1000,
+        refetchInterval: query => isWatching ? getLookInterval(query.state.data) : 60 * 1000,
         enabled: !!api && !!user
     });
 };

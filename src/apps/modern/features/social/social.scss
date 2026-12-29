@@ -63,6 +63,15 @@
     transform: scale(1.03);
 }
 
+a.poster:focus-visible {
+    outline: none;
+}
+
+a.poster:focus-visible .poster-image {
+    outline: 3px solid var(--jf-palette-text-primary);
+    outline-offset: 2px;
+}
+
 /* Something that is on a list, but not here yet */
 .wishPoster {
     display: block;

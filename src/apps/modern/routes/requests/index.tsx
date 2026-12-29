@@ -57,7 +57,7 @@ const Requests: FC = () => {
                         <Stack key={title} component='section' sx={{ mb: 4 }}>
                             <Typography variant='h2' sx={{ mb: 0.5, fontSize: '1.1rem', color: 'text.secondary' }}>{globalize.translate(title)}</Typography>
                             <Stack component='ul' sx={{ m: 0, p: 0, listStyle: 'none' }}>
-                                {groupRequests(some).map(group => <RequestRow key={group[0].Id} group={group} onError={setError} />)}
+                                {groupRequests(some, user?.Policy?.IsAdministrator ? undefined : user?.Id).map(group => <RequestRow key={group[0].Id} group={group} onError={setError} />)}
                             </Stack>
                         </Stack>
                     );

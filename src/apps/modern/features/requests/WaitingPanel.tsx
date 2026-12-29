@@ -19,7 +19,7 @@ import Progress from './Progress';
 import { formatSize, getQualityName } from './quality';
 import StopDialog, { type StopAnswer } from './StopDialog';
 import type { MediaRequest, QualityOffer } from './types';
-import { canRetry, getDownloadDetails, getErrorText, getNextTryText, getProblemText, getProgressText, isLive } from './utils';
+import { canRetry, getDownloadDetails, getErrorText, getNextTryText, getProblemText, getProgressText, getSeasonsText, isLive, isLookedForAgain } from './utils';
 
 import './requests.scss';
 
@@ -44,9 +44,10 @@ const Steps: FC<{ stage: number }> = ({ stage }) => (
 );
 
 /** The one thing to know first, and what it means, once something is wrong. */
-const getTrouble = ({ Problem, Quality }: MediaRequest, percent: string) => {
-    if (Problem === 'NothingFound') return { title: globalize.translate('RequestShortNothing'), help: Quality ? globalize.translate('RequestNothingIn', getQualityName(Quality)) : getProblemText(Problem) };
-    return { title: percent || globalize.translate('RequestShortStuck'), help: getProblemText(Problem) };
+const getTrouble = (request: MediaRequest, percent: string) => {
+    const { Problem, Quality } = request;
+    if (Problem === 'NothingFound') return { title: globalize.translate('RequestShortNothing'), help: Quality ? globalize.translate('RequestNothingIn', getQualityName(Quality)) : getProblemText(request) };
+    return { title: percent || globalize.translate(isLookedForAgain(request) ? 'RequestShortNothing' : 'RequestShortStuck'), help: getProblemText(request) };
 };
 
 /** The one thing to know first, and what it means. */
@@ -195,6 +196,7 @@ const WaitingPanel: FC<WaitingPanelProps> = ({ request, others, offer, minutes, 
     const isComing = request.State === 'OnItsWay';
     return (
         <>
+            {request.Kind === 'Series' && <Typography sx={{ mb: 0.5, fontWeight: 600 }}>{getSeasonsText(request)}</Typography>}
             <Standing request={request} />
             <WayOut request={request} canDecide={canDecide} isBusy={isBusy} onOther={onOther} />
             {error && <Alert severity='error' sx={{ mt: 2 }}>{error}</Alert>}
@@ -203,7 +205,7 @@ const WaitingPanel: FC<WaitingPanelProps> = ({ request, others, offer, minutes, 
             {isComing && !request.IsReplacement && <Subtitles languages={request.SubtitleLanguages ?? []} />}
             {isMine && isComing && request.Problem === 'None' && <Typography sx={{ mt: 1, color: 'text.secondary' }}>{globalize.translate('RequestYouWillBeTold')}</Typography>}
             <Buttons request={request} offer={offer} canDecide={canDecide} isBusy={isBusy} onRetry={onRetry} onChange={onChange} onAskStop={onAskStop} onClose={onClose} />
-            {isStopping && <StopDialog request={request} isMine={isMine} canStopForAll={isAdministrator && others.length > 0} onKeep={onKeep} onStop={onStop} />}
+            {isStopping && <StopDialog request={request} isMine={isMine} others={others} canStopForAll={isAdministrator && others.length > 0} onKeep={onKeep} onStop={onStop} />}
         </>
     );
 };

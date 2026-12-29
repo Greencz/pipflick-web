@@ -17,9 +17,9 @@ describe('discoverFilters', () => {
         expect(toQuery({ years: '-1979' }, 'Movie', 'Popular')).toEqual({ yearTo: '1979' });
     });
 
-    it('means something else by a long episode than by a long film', () => {
+    it('knows the length of films only', () => {
         expect(toQuery({ length: 'Long' }, 'Movie', 'Popular')).toEqual({ minutesFrom: '120' });
-        expect(toQuery({ length: 'Long' }, 'Series', 'Popular')).toEqual({ minutesFrom: '60' });
+        expect(toQuery({ length: 'Long' }, 'Series', 'Popular')).toEqual({});
     });
 
     it('does not ask for years and ratings that cannot be', () => {

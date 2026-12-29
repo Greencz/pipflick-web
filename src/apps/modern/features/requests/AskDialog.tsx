@@ -1,5 +1,6 @@
 import Close from '@mui/icons-material/Close';
 import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
 import Dialog from '@mui/material/Dialog';
 import DialogContent from '@mui/material/DialogContent';
 import IconButton from '@mui/material/IconButton';
@@ -47,6 +48,8 @@ const useMedia = (found: AskDialogProps['media']) => {
             Minutes: media.Minutes ?? film.data?.Minutes
         },
         series: series.data,
+        others: requests?.Items.filter(i => i.Kind === media.Kind && i.ExternalId === media.ExternalId && i.UserId !== user?.Id) ?? [],
+        isMine: !!media.Request && media.Request.UserId === user?.Id,
         areSeasonsMissing: series.isError,
         isLoading: series.isLoading,
         isOverviewLoading: film.isLoading && !media.Overview,
@@ -55,10 +58,18 @@ const useMedia = (found: AskDialogProps['media']) => {
     };
 };
 
+/** On a phone held sideways everything moves together, or the buttons would cover half of it. */
+const LOW_SCREEN = {
+    '@media (max-height: 500px)': {
+        '& .MuiDialog-paper': { display: 'block', maxHeight: 'calc(100% - 16px)', my: 1, overflowY: 'auto' },
+        '& .MuiDialogContent-root': { overflowY: 'visible' }
+    }
+} as const;
+
 /** What a film or series is about, and the button to ask for it. Once somebody asked, how far it is. */
 const AskDialog: FC<AskDialogProps> = ({ media: found, onClose }) => {
     useBackToClose(true, onClose);
-    const { media, series, areSeasonsMissing, isLoading, isOverviewLoading, hasOverviewFailed, hasToWait } = useMedia(found);
+    const { media, series, others, isMine, areSeasonsMissing, isLoading, isOverviewLoading, hasOverviewFailed, hasToWait } = useMedia(found);
     const { data: offer } = useQualities(media.Kind, media.ExternalId);
     const [ outcome, setOutcome ] = useState<AskOutcome>();
 
@@ -79,14 +90,14 @@ const AskDialog: FC<AskDialogProps> = ({ media: found, onClose }) => {
             )}
             {request && <WaitingPanel request={request} others={media.AskedBy} offer={offer} minutes={media.Minutes} isChoosing={found.isChoosing && request.State === 'Arrived'} onClose={onClose} />}
             {isHere && offer && <ChangeQuality kind={media.Kind} externalId={media.ExternalId} offer={offer} current={offer.Current} minutes={media.Minutes} isHere others={[]} onClose={onClose} />}
-            {!outcome && <AboutMedia kind={media.Kind} externalId={media.ExternalId} title={media.Title} />}
+            {!outcome && <Box sx={{ mt: request || isHere ? 3.5 : 0 }}><AboutMedia kind={media.Kind} externalId={media.ExternalId} title={media.Title} /></Box>}
             {isLoading && <Skeleton variant='rounded' height={160} sx={{ mb: 2 }} aria-label={globalize.translate('RequestSeasons')} />}
             {areSeasonsMissing && <Alert severity='warning'>{globalize.translate('RequestSeasonsFailed')}</Alert>}
         </>
     );
 
     return (
-        <Dialog open onClose={onClose} fullWidth maxWidth='sm' aria-labelledby='ask-dialog-title'>
+        <Dialog open onClose={onClose} fullWidth maxWidth='sm' aria-labelledby='ask-dialog-title' sx={LOW_SCREEN}>
             <Stack direction='row' spacing={1} sx={{ alignItems: 'flex-start', pl: 3, pr: 1, pt: 1.5 }}>
                 <Stack sx={{ flexGrow: 1, minWidth: 0, pt: 1 }}>
                     <Typography id='ask-dialog-title' variant='h2' sx={{ fontSize: '1.35rem', fontWeight: 700, overflowWrap: 'anywhere' }}>{media.Title}</Typography>
@@ -95,7 +106,7 @@ const AskDialog: FC<AskDialogProps> = ({ media: found, onClose }) => {
                 <IconButton onClick={onClose} aria-label={globalize.translate('ButtonClose')} sx={{ width: 44, height: 44 }}><Close /></IconButton>
             </Stack>
             {isSettled ? <DialogContent>{content}</DialogContent> : (
-                <AskForm media={media} series={series} offer={offer} minutes={media.Minutes} hasToWait={hasToWait} isWaiting={!!request} outcome={outcome} onOutcome={setOutcome} onClose={onClose}>
+                <AskForm media={media} series={series} offer={offer} minutes={media.Minutes} hasToWait={hasToWait} isWaiting={!!request} isMine={!!request && isMine} others={others} outcome={outcome} onOutcome={setOutcome} onClose={onClose}>
                     {content}
                 </AskForm>
             )}
