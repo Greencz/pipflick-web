@@ -22,6 +22,7 @@ import browser from './scripts/browser';
 import keyboardNavigation from './scripts/keyboardNavigation';
 import { enableLetterKeys } from './scripts/letterKeys';
 import { enableWriting } from './scripts/writing';
+import { enableSignedOut } from './scripts/signedOut';
 import { getPlugins } from './scripts/settings/webSettings';
 import taskButton from './scripts/taskbutton';
 import { pageClassOn, serverAddress } from './utils/dashboard';
@@ -136,6 +137,7 @@ build: ${__JF_BUILD_VERSION__}`);
 
     // Enable navigation controls
     enableWriting();
+    enableSignedOut();
     enableLetterKeys();
     keyboardNavigation.enable();
     autoFocuser.enable();

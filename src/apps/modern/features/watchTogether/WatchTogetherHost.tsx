@@ -62,7 +62,7 @@ const BUTTONS_BELOW = [ '/video', '/invitation' ];
 
 interface BannerProps {
     group: WatchGroup
-    /** Another tab of this browser took the film over. */
+    /** Another tab of this browser has the film. */
     isMoved?: boolean
     /** Without the picture, where there is not much room. */
     isSmall: boolean
@@ -162,6 +162,22 @@ const openGroup = (groupId: string) => {
     watchTogether.open(groupId).catch(err => {
         console.error('[WatchTogether] could not open the group', err);
     });
+};
+
+/** Whether another tab of this browser watches with this group, and not another device of the same person. Undefined until it is known. */
+const useIsElsewhere = (group?: WatchGroup) => {
+    const [ answer, setAnswer ] = useState<{ id: string, isElsewhere: boolean }>();
+    useEffect(() => {
+        if (!group) return;
+        let isWanted = true;
+        void watchTogether.isElsewhere().then(isElsewhere => {
+            if (isWanted) setAnswer({ id: group.Id, isElsewhere });
+        });
+        return () => {
+            isWanted = false;
+        };
+    }, [ group ]);
+    return group && answer?.id === group.Id ? answer.isElsewhere : undefined;
 };
 
 /** Invitations, groups that others started, and the panel. Present on every page. */
@@ -285,16 +301,21 @@ const WatchTogetherHost: FC = () => {
         if (connected) onHide(connected);
     }, [ connected, onHide ]);
 
+    const isWatchingWith = (group: WatchGroup) => group.Members.some(member => member.UserId === user?.Id && member.IsConnected);
+    // This person watches already, but not here
+    const own = groups?.find(group => group.Id !== connectedId && isWatchingWith(group));
+    const isOwnElsewhere = useIsElsewhere(own);
+
     if (!user || !groups) return null;
 
     const waiting = groups.find(group => group.Id === needsClickId);
     // As long as somebody still watches there
-    const moved = groups.find(group => (
-        group.Id === movedId && group.Id !== connectedId && group.Members.some(member => member.UserId === user.Id && member.IsConnected)
-    ));
+    const moved = groups.find(group => group.Id === movedId && group.Id !== connectedId && isWatchingWith(group))
+        ?? (own && isOwnElsewhere && !dismissed.includes(own.Id) ? own : undefined);
     const banners = groups.filter(group => (
         group.Id !== connectedId
         && group.Id !== moved?.Id
+        && !(group.Id === own?.Id && isOwnElsewhere === undefined)
         && group.Id !== invitationId
         && !dismissed.includes(group.Id)
         && !(group.Plan && !group.IsJoined && getMyAnswer(group.Plan, user.Id) === false)

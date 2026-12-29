@@ -243,7 +243,7 @@ class WatchTogether {
     };
 
     /** Only somebody who presses a button takes the film from another tab. */
-    private async isElsewhere() {
+    async isElsewhere() {
         try {
             return !!this.api && await isWatchedInAnotherTab(this.api);
         } catch (err) {
