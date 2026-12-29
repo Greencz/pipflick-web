@@ -191,7 +191,7 @@ h3,
 
 /* An invitation takes the whole width of a phone, so messages go to the top */
 @media (max-width: 599px) {
-    :root:has(.watchTogetherCards) .toastContainer {
+    :root:has(.watchTogetherCards, .MuiDialog-root .watchTogetherCard) .toastContainer {
         top: calc(4rem + env(safe-area-inset-top));
         bottom: auto;
         padding-bottom: 0;

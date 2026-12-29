@@ -105,6 +105,8 @@ const ChoosePage: FC<ChoosePageProps> = ({ group, item, isConnected, onPlanned }
         try {
             await suggest(api!, group.Id, pick);
             toast(globalize.translate('ChooseSuggested', name));
+            // The posters are far below the votes
+            page.current?.scrollIntoView({ block: 'start' });
         } finally {
             setIsBusy(false);
         }

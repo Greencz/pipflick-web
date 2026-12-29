@@ -21,8 +21,8 @@ import { useApi } from 'hooks/useApi';
 import globalize from 'lib/globalize';
 
 import { useAppHealth } from '../api';
-import type { AppHealth, AppKind } from '../types';
-import { canGetSomething, getProblemText, getStateText, isAppSet } from '../utils';
+import type { AppHealth, AppKind, SetupStep } from '../types';
+import { canGetSomething, getProblemText, getStateText, hasNoLibrary, isAppSet } from '../utils';
 
 import StepTitle from './StepTitle';
 import type { StepProps } from './types';
@@ -58,9 +58,17 @@ const Journey: FC<{ request: MediaRequest }> = ({ request }) => {
     );
 };
 
+const canArrive = (health?: AppHealth) => canGetSomething(health) && !hasNoLibrary(health);
+
+const getStepPath = (step: SetupStep) => `/dashboard/apps/setup?step=${step}`;
+
 /** Why one of them cannot get anything yet. */
 const Obstacles: FC<{ kind: AppKind, health?: AppHealth }> = ({ kind, health }) => {
-    if (!health || canGetSomething(health)) return null;
+    if (!health || canArrive(health)) return null;
+    if (canGetSomething(health)) {
+        const what = globalize.translate(kind === 'Radarr' ? 'Movies' : 'Shows');
+        return <Alert severity='info'>{globalize.translate('ConnectedAppsProofNoLibrary', what)}</Alert>;
+    }
     const { State, FoundApp, Problems } = health.Check;
     return (
         <Alert severity='warning'>
@@ -102,7 +110,7 @@ const ProofStep: FC<ProofStepProps> = ({ apps, onDone }) => {
     const [ picked, setPicked ] = useState<FoundMedia>();
     const [ error, setError ] = useState<string>();
     const [ term ] = useDebounceValue(typed.trim(), 500);
-    const canSearch = canGetSomething(radarr) || canGetSomething(sonarr);
+    const canSearch = canArrive(radarr) || canArrive(sonarr);
     const { data: found, isLoading: isSearching, isError } = useMediaSearch(canSearch ? term : '');
 
     const onType = useCallback((e: ChangeEvent<HTMLInputElement>) => setTyped(e.target.value), []);
@@ -127,7 +135,8 @@ const ProofStep: FC<ProofStepProps> = ({ apps, onDone }) => {
 
     const title = params.get('title');
     const followed = requests?.Items.find(i => i.UserId === user?.Id && `${i.Kind}.${i.ExternalId}` === title && i.State !== 'Declined');
-    const items = found?.Items.filter(i => canGetSomething(i.Kind === 'Movie' ? radarr : sonarr)).slice(0, FEW) ?? [];
+    const app = followed?.Kind === 'Series' ? 'Sonarr' : 'Radarr';
+    const items = found?.Items.filter(i => canArrive(i.Kind === 'Movie' ? radarr : sonarr)).slice(0, FEW) ?? [];
     const isLoading = isRadarrLoading || isSonarrLoading;
     return (
         <Stack spacing={3}>
@@ -141,8 +150,14 @@ const ProofStep: FC<ProofStepProps> = ({ apps, onDone }) => {
                     {followed.State === 'Arrived' && <Alert severity='success'>{globalize.translate('ConnectedAppsProven')}</Alert>}
                     {error && <Alert severity='error'>{error}</Alert>}
                     <ul style={{ margin: 0, padding: 0 }}><RequestRow group={[ followed ]} onError={setError} /></ul>
+                    {followed.Problem === 'NothingFound' && (
+                        <Alert severity='info'>
+                            <Typography>{globalize.translate('ConnectedAppsProofQuality', app)}</Typography>
+                            <Button component={Link} to={getStepPath(`${app}Quality`)} color='inherit' variant='outlined' sx={{ mt: 1.5, minHeight: 44 }}>{globalize.translate('ConnectedAppsProofOtherQuality')}</Button>
+                        </Alert>
+                    )}
                     {followed.Problem === 'NotInLibrary' && (
-                        <Button component={Link} to={`/dashboard/apps/setup?step=${followed.Kind === 'Movie' ? 'Radarr' : 'Sonarr'}Folder`} sx={{ minHeight: 48, alignSelf: 'flex-start' }}>{globalize.translate('ConnectedAppsHowToFix')}</Button>
+                        <Button component={Link} to={getStepPath(`${app}Folder`)} sx={{ minHeight: 48, alignSelf: 'flex-start' }}>{globalize.translate('ConnectedAppsHowToFix')}</Button>
                     )}
                     {followed.State !== 'Arrived' && <Typography sx={{ color: 'text.secondary' }}>{globalize.translate('ConnectedAppsProofLeave')}</Typography>}
                 </Stack>

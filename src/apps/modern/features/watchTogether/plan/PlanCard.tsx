@@ -55,7 +55,7 @@ const PlanCard: FC<PlanCardProps> = ({ group, plan, onChange }) => {
         });
     }, [ api, group.Id, isCancelling, run ]);
 
-    const getNames = (ids: string[]) => listNames(group.Members.filter(i => ids.includes(i.UserId)).map(i => (i.UserId === user?.Id ? globalize.translate('WatchTogetherMe') : i.Name)));
+    const getNames = (ids: string[]) => listNames(group.Members.filter(i => ids.includes(i.UserId)).map(i => (i.UserId === user?.Id ? globalize.translate('PlanMe') : i.Name)));
     const silent = group.Members.filter(i => !plan.Coming.includes(i.UserId) && !plan.NotComing.includes(i.UserId)).map(i => i.UserId);
     const lines = [ [ 'PlanComing', plan.Coming ], [ 'PlanNotComing', plan.NotComing ], [ 'PlanSilent', silent ] ] as const;
 

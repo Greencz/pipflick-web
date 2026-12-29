@@ -42,7 +42,10 @@
 
 /* Among the buttons of the player. A phone has a line of its own for them */
 .watchTogetherReactions:not(:empty) {
-    margin: 0 0.5em;
+    margin: 0 0.75em;
+    padding: 0 0.75em;
+    border: solid rgba(255, 255, 255, 0.25);
+    border-width: 0 1px;
 }
 
 @media (max-width: 43em) and (orientation: portrait) {
@@ -52,6 +55,8 @@
         justify-content: center;
         order: -1;
         margin: 0;
+        padding: 0;
+        border: 0;
     }
 }
 

@@ -22,6 +22,18 @@
     }
 }
 
+/* On a phone it would lie over the button that was just pressed to sign in */
+@media (max-width: 599px) {
+    body:has(#loginPage:not(.hide)) .toastContainer {
+        top: env(safe-area-inset-top);
+        bottom: auto;
+    }
+
+    body:has(#loginPage:not(.hide)) .toast:not(.toastVisible) {
+        transform: translateY(-16em);
+    }
+}
+
 .toast {
     min-width: 20em;
     box-sizing: border-box;

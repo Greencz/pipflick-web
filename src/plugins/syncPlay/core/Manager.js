@@ -231,7 +231,7 @@ class Manager {
                 Events.trigger(this, 'group-update', [ cmd.Data ]);
                 break;
             case 'StateUpdate':
-                Events.trigger(this, 'group-state-update', [cmd.Data.State, cmd.Data.Reason]);
+                Events.trigger(this, 'group-state-update', [cmd.Data.State, cmd.Data.Reason, cmd.Data.UserId]);
                 break;
             case 'GroupDoesNotExist':
                 toast(globalize.translate('MessageSyncPlayGroupDoesNotExist'));

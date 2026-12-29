@@ -126,6 +126,9 @@ export const canGetSomething = (health?: AppHealth) => (
     health?.Check.State === 'Connected' && !health.Check.Problems.some(i => NEEDED.includes(i))
 );
 
+/** Its titles have nowhere to go in PipFlick, so nothing it downloads would show up. */
+export const hasNoLibrary = (health?: AppHealth) => !!health?.Folders.length && health.Folders.every(i => i.Match === 'NoLibrary');
+
 /** The page of the app where its key is written, or nothing while there is no proper address. */
 export const getKeyPage = (typed: string) => {
     const text = typed.trim();

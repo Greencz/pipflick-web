@@ -16,10 +16,12 @@ import { useApi } from 'hooks/useApi';
 import { useBackToClose } from 'hooks/useBackToClose';
 import globalize from 'lib/globalize';
 import { isPageInUse } from 'scripts/keyboardNavigation';
+import Events from 'utils/events';
 
 import { leaveGroup, refreshGroups, reportStatus, useWatchGroups } from './api';
 import { receiveMessage } from './chat';
 import { useSlots } from './links/slots';
+import { forgetPause, notePause } from './pause';
 import { describePlan, getMyAnswer } from './plan/describePlan';
 import PlanAnswer from './plan/PlanAnswer';
 import StartCard from './plan/StartCard';
@@ -146,7 +148,7 @@ const WatchTogetherHost: FC = () => {
     const { api, __legacyApiClient__: apiClient, user } = useApi();
     const { connectedId, isConnecting, needsClickId } = useWatchTogether();
     const { data: groups } = useWatchGroups();
-    const { notices, isListed, shownId } = useSlots();
+    const { notices, isListed, isBellOpen, shownId, invitationId } = useSlots();
     const { pathname } = useLocation();
     const [ dismissed, setDismissed ] = useState<string[]>([]);
     const starting = useStarting(groups, user?.Id);
@@ -191,7 +193,13 @@ const WatchTogetherHost: FC = () => {
         }, () => {
             void refreshGroups();
         });
-        return () => presence.stop();
+        const onState = (_e: unknown, state: string, reason: string, userId?: string) => notePause(state, reason, userId);
+        Events.on(manager, 'group-state-update', onState);
+        return () => {
+            Events.off(manager, 'group-state-update', onState);
+            forgetPause();
+            presence.stop();
+        };
     }, [ api, connectedId ]);
 
     useEffect(() => {
@@ -230,14 +238,17 @@ const WatchTogetherHost: FC = () => {
     const waiting = groups.find(group => group.Id === needsClickId);
     const banners = groups.filter(group => (
         group.Id !== connectedId
+        && group.Id !== invitationId
         && !dismissed.includes(group.Id)
         && !(group.Plan && !group.IsJoined && getMyAnswer(group.Plan, user.Id) === false)
         && (!group.IsJoined || (group.IsLive && getWatchingNames(group, user.Id).length > 0))
     ));
 
-    const starts = starting.filter(group => group.Id !== connectedId && group.Id !== shownId && !dismissed.includes(`${group.Id}${group.Plan?.StartsAt}`));
+    const starts = starting.filter(group => (
+        ![ connectedId, shownId, invitationId ].includes(group.Id) && !dismissed.includes(`${group.Id}${group.Plan?.StartsAt}`)
+    ));
 
-    const isShowingBanners = !waiting && !isConnecting && !isListed && banners.length + starts.length > 0;
+    const isShowingBanners = !waiting && !isConnecting && !isListed && !isBellOpen && banners.length + starts.length > 0;
     const isAtTop = BUTTONS_BELOW.includes(pathname);
     // One at a time where somebody watches or writes, the next one comes after it
     const cards = [

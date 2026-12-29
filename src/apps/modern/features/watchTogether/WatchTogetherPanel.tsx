@@ -5,6 +5,7 @@ import Tune from '@mui/icons-material/Tune';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
+import ButtonBase from '@mui/material/ButtonBase';
 import Dialog from '@mui/material/Dialog';
 import DialogContent from '@mui/material/DialogContent';
 import IconButton from '@mui/material/IconButton';
@@ -56,15 +57,17 @@ const GroupRow: FC<GroupRowProps> = ({ group, item, isBusy, onStart, onDetails }
 
     return (
         <Stack direction='row' spacing={1.5} sx={{ alignItems: 'center', py: 1.25 }}>
-            <Stack direction='row' sx={{ '& > * + *': { ml: '-10px' } }}>
-                {group.Members.filter(member => member.UserId !== user?.Id).slice(0, 3).map(member => (
-                    <PersonDot key={member.UserId} name={member.Name} color={member.Color} />
-                ))}
-            </Stack>
-            <Box sx={{ flexGrow: 1, minWidth: 0 }}>
-                <Typography noWrap sx={{ fontWeight: 700 }}>{getGroupName(group, user?.Id)}</Typography>
-                <Typography variant='body2' sx={{ color: 'text.secondary', overflowWrap: 'anywhere' }}>{describeGroup(group, user?.Id)}</Typography>
-            </Box>
+            <ButtonBase onClick={onDetailsClick} sx={{ flexGrow: 1, gap: 1.5, justifyContent: 'flex-start', minWidth: 0, minHeight: 48, borderRadius: 2, textAlign: 'start' }}>
+                <Stack component='span' aria-hidden direction='row' sx={{ '& > * + *': { ml: '-10px' } }}>
+                    {group.Members.filter(member => member.UserId !== user?.Id).slice(0, 3).map(member => (
+                        <PersonDot key={member.UserId} name={member.Name} color={member.Color} />
+                    ))}
+                </Stack>
+                <Box component='span' sx={{ flexGrow: 1, minWidth: 0 }}>
+                    <Typography component='span' noWrap sx={{ display: 'block', fontWeight: 700 }}>{getGroupName(group, user?.Id)}</Typography>
+                    <Typography component='span' variant='body2' sx={{ display: 'block', color: 'text.secondary', overflowWrap: 'anywhere' }}>{describeGroup(group, user?.Id)}</Typography>
+                </Box>
+            </ButtonBase>
             {action && (
                 <Button variant='contained' onClick={onStartClick} disabled={isBusy} sx={{ flexShrink: 0, minHeight: 44 }}>
                     {globalize.translate(action)}

@@ -11,8 +11,10 @@ import globalize from 'lib/globalize';
 
 import { useWatchGroups } from './api';
 import { describePerson, describeReason } from './describePerson';
+import { usePause } from './pause';
 import PersonDot from './PersonDot';
 import { presence } from './presence';
+import type { WatchGroupMember } from './types';
 import { useWatchTogether } from './useWatchTogether';
 import { getMemberColor, getPeople, getScaleSeconds, listNames, type Person } from './utils';
 
@@ -59,13 +61,14 @@ const Strip: FC<{ people: Person[] }> = ({ people }) => {
 };
 
 /** Who is where, above the time bar. */
-export const PresenceRow: FC<{ people: Person[], onJump: () => void }> = ({ people, onJump }) => {
+export const PresenceRow: FC<{ people: Person[], pausedBy?: WatchGroupMember, onJump: () => void }> = ({ people, pausedBy, onJump }) => {
     const late = people.filter(person => person.isStalled || person.isWaitedFor || person.isSilent || person.behindSeconds !== 0);
     const me = people.find(person => person.isMe);
     return (
         <Box data-watch-together='presence' sx={{ mx: 1, mb: 0.5 }}>
             <Stack direction='row' sx={{ flexWrap: 'wrap', alignItems: 'center', columnGap: 2, minHeight: 24, fontSize: '0.9rem' }}>
-                {late.length === 0 && <Box component='span' sx={{ color: 'rgba(255, 255, 255, 0.8)' }}>{globalize.translate('WatchTogetherAllTogether')}</Box>}
+                {pausedBy && <span>{globalize.translate('WatchTogetherPaused', pausedBy.Name)}</span>}
+                {late.length === 0 && !pausedBy && <Box component='span' sx={{ color: 'rgba(255, 255, 255, 0.8)' }}>{globalize.translate('WatchTogetherAllTogether')}</Box>}
                 {late.map(person => (
                     <Box component='span' key={person.key} sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}>
                         <Box component='span' aria-hidden sx={{ width: 10, height: 10, borderRadius: '50%', bgcolor: getMemberColor(person.color) }} />
@@ -89,7 +92,10 @@ export const useGroupPeople = () => {
     const statuses = useSyncExternalStore(presence.subscribe, presence.getPeople);
     const isStanding = useSyncExternalStore(presence.subscribe, presence.getIsStanding);
     const group = user ? groups?.find(i => i.Id === connectedId) : undefined;
-    return { group, people: group ? getPeople(statuses, group, isStanding, user?.Id) : [] };
+    const pause = usePause();
+    // Whoever paused knows it
+    const pausedBy = pause.userId && pause.userId !== user?.Id ? group?.Members.find(i => i.UserId === pause.userId) : undefined;
+    return { group, people: group ? getPeople(statuses, group, isStanding, user?.Id) : [], pausedBy, isNewPause: pause.isNew };
 };
 
 /** Says who holds up the group, and why. */
@@ -117,34 +123,35 @@ export const useElement = (selector: string) => {
 
 /** Shows everybody's place in the film while watching together. */
 const PresenceBar: FC = () => {
-    const { group, people } = useGroupPeople();
+    const { group, people, pausedBy, isNewPause } = useGroupPeople();
     const bar = useElement('.watchTogetherBar');
     const markers = useElement('.watchTogetherMarkers');
     const onJump = useCallback(jumpToGroup, []);
 
     const holdingUp = people.length < 2 ? [] : people.filter(person => person.isWaitedFor || (person.isStalled && group?.BehindMode === 'PauseEveryone'));
     const isWaiting = holdingUp.length > 0;
+    const hasLine = isWaiting || (!!pausedBy && isNewPause && people.length > 1);
     // An invitation goes below what is said about the film
     useEffect(() => {
         const { style } = document.documentElement;
-        if (isWaiting) style.setProperty('--pf-waiting', '52px');
+        if (hasLine) style.setProperty('--pf-waiting', '52px');
         return () => {
             style.removeProperty('--pf-waiting');
         };
-    }, [ isWaiting ]);
+    }, [ hasLine ]);
 
     if (!group || people.length < 2) return null;
 
     return (
         <>
-            {bar && createPortal(<PresenceRow people={people} onJump={onJump} />, bar)}
+            {bar && createPortal(<PresenceRow people={people} pausedBy={pausedBy} onJump={onJump} />, bar)}
             {markers && createPortal(people.filter(person => !person.isMe && !person.isUnheard).map(person => (
                 <Box
                     key={person.key}
                     sx={{ position: 'absolute', top: -5, left: `${person.progress * 100}%`, width: 4, height: 10, ml: '-2px', borderRadius: 1, bgcolor: getMemberColor(person.color) }}
                 />
             )), markers)}
-            {isWaiting && (
+            {hasLine && (
                 <Box
                     role='status'
                     sx={{
@@ -165,8 +172,17 @@ const PresenceBar: FC = () => {
                         color: '#fff'
                     }}
                 >
-                    {holdingUp.slice(0, 3).map(person => <PersonDot key={person.key} name={person.name} color={person.color} size={26} />)}
-                    <WaitingText people={holdingUp} />
+                    {isWaiting ? (
+                        <>
+                            {holdingUp.slice(0, 3).map(person => <PersonDot key={person.key} name={person.name} color={person.color} size={26} />)}
+                            <WaitingText people={holdingUp} />
+                        </>
+                    ) : (
+                        <>
+                            <PersonDot name={pausedBy!.Name} color={pausedBy!.Color} size={26} />
+                            <span>{globalize.translate('WatchTogetherPaused', pausedBy!.Name)}</span>
+                        </>
+                    )}
                 </Box>
             )}
         </>

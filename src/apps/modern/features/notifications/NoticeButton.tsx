@@ -10,6 +10,7 @@ import useMediaQuery from '@mui/material/useMediaQuery';
 import React, { type FC, type MouseEvent, useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
+import { setSlots } from 'apps/modern/features/watchTogether/links/slots';
 import { useApi } from 'hooks/useApi';
 import { useBackToClose } from 'hooks/useBackToClose';
 import globalize from 'lib/globalize';
@@ -39,6 +40,12 @@ const NoticeButton: FC = () => {
     }, [ hasRoom, navigate ]);
     const onClose = useCallback(() => setAnchor(null), []);
     useBackToClose(isOpen, onClose);
+    // The cards in the corner would lie over the list
+    useEffect(() => {
+        if (!isOpen) return;
+        setSlots({ isBellOpen: true });
+        return () => setSlots({ isBellOpen: false });
+    }, [ isOpen ]);
 
     const label = unread ? globalize.translate('NoticesCount', unread) : globalize.translate('Notices');
     return (

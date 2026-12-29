@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import type { AppCheck, AppFolder, AppHealth, ConnectedApps, SetupStep } from './types';
-import { canGetSomething, formatSize, getFolderText, getKeyPage, getNeighbour, getPossibleStep, getStanding, getStateText, getSteps, pickChoices, pickLanguages } from './utils';
+import { canGetSomething, formatSize, getFolderText, getKeyPage, getNeighbour, getPossibleStep, getStanding, getStateText, getSteps, hasNoLibrary, pickChoices, pickLanguages } from './utils';
 
 vi.mock('lib/globalize', () => ({ default: { translate: (key: string, ...args: unknown[]) => [ key, ...args ].join('|'), getCurrentLocale: () => 'en-us' } }));
 
@@ -99,3 +99,12 @@ describe('the page with the key', () => {
     ])('%s', (typed, page) => expect(getKeyPage(typed)).toBe(page));
 });
 /* eslint-enable sonarjs/no-clear-text-protocols, sonarjs/code-eval */
+
+describe('a title to try', () => {
+    it('has nowhere to go without a library', () => {
+        expect(hasNoLibrary(health({ Folders: [ folder({ Match: 'NoLibrary' }) ] }))).toBe(true);
+        expect(hasNoLibrary(health({ Folders: [ folder({ Match: 'NoLibrary' }), folder() ] }))).toBe(false);
+        expect(hasNoLibrary(health())).toBe(false);
+        expect(hasNoLibrary()).toBe(false);
+    });
+});

@@ -68,6 +68,8 @@ const RequestRow: FC<RequestRowProps> = ({ group, onError }) => {
     ].filter(Boolean).join(', ');
     const isPartlyHere = request.Kind === 'Series' && request.State === 'OnItsWay' && !!request.EpisodesHere && !!request.EpisodesWanted;
     const isDownloading = request.State === 'OnItsWay' && request.Step === 'Downloading' && typeof request.Progress === 'number';
+    // Its file is not whole yet
+    const isComingIn = request.State === 'OnItsWay' && request.Step === 'Importing' && !isPartlyHere;
     const isStuck = isLive && request.Problem !== 'None';
     let color = 'text.secondary';
     if (isStuck) color = 'warning.light';
@@ -86,7 +88,7 @@ const RequestRow: FC<RequestRowProps> = ({ group, onError }) => {
                 {isDownloading && <LinearProgress variant='determinate' value={request.Progress ?? 0} aria-label={request.Title} sx={{ mt: 1, maxWidth: '20em', borderRadius: 1, bgcolor: 'rgba(255, 255, 255, .14)' }} />}
                 <Stack direction='row' sx={{ mt: 1, gap: 1, flexWrap: 'wrap' }}>
                     {canAnswer && <Button variant='contained' disabled={isBusy} onClick={onApprove} sx={{ minHeight: 44 }}>{globalize.translate('RequestApprove')}</Button>}
-                    {request.ItemId && <Button variant='contained' component={Link} to={`/details?id=${request.ItemId}`} sx={{ minHeight: 44 }}>{globalize.translate('RequestOpen')}</Button>}
+                    {request.ItemId && !isComingIn && <Button variant='contained' component={Link} to={`/details?id=${request.ItemId}`} sx={{ minHeight: 44 }}>{globalize.translate('RequestOpen')}</Button>}
                     {!mine && isLive && !canAnswer && <Button variant='outlined' color='inherit' disabled={isBusy} onClick={onMeToo} sx={{ minHeight: 44 }}>{globalize.translate('RequestMeToo')}</Button>}
                     {isAdministrator && request.Problem === 'NotInLibrary' && <Button variant='contained' component={Link} to={`/dashboard/apps/setup?step=${request.Kind === 'Movie' ? 'Radarr' : 'Sonarr'}Folder`} sx={{ minHeight: 44 }}>{globalize.translate('RequestCheckFolders')}</Button>}
                     {canDecide && canRetry(request) && <Button variant='outlined' color='inherit' disabled={isBusy} onClick={onRetry} sx={{ minHeight: 44 }}>{globalize.translate('RequestRetry')}</Button>}

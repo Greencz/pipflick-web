@@ -14,7 +14,7 @@ interface PlanAnswerProps {
     /** What was said before. */
     answer?: boolean
     isSmall?: boolean
-    onAnswered?: () => void
+    onAnswered?: (isComing: boolean) => void
 }
 
 /** Whether somebody comes. Anybody can change their mind. */
@@ -25,7 +25,7 @@ const PlanAnswer: FC<PlanAnswerProps> = ({ groupId, answer, isSmall, onAnswered 
         setIsBusy(true);
         answerPlan(api!, groupId, isComing).then(() => {
             toast(globalize.translate(isComing ? 'PlanYouCome' : 'PlanYouDont'));
-            onAnswered?.();
+            onAnswered?.(isComing);
         }).catch((err: unknown) => {
             console.error('[PlanAnswer] could not answer', err);
             toast(globalize.translate('WatchTogetherFailed'));

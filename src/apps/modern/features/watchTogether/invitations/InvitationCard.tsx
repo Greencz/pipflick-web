@@ -7,11 +7,16 @@ import React, { type FC, useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 
 import BrandMark from 'branding/BrandMark';
+import toast from 'components/toast/toast';
 import { useApi } from 'hooks/useApi';
 import globalize from 'lib/globalize';
 
 import { refreshGroups, useWatchGroups } from '../api';
 import PersonDot from '../PersonDot';
+import { setSlots } from '../links/slots';
+import { answerPlan } from '../plan/api';
+import { describePlan, getMyAnswer } from '../plan/describePlan';
+import PlanAnswer from '../plan/PlanAnswer';
 import { useWatchTogether } from '../useWatchTogether';
 import { describeGroup, getGroupName } from '../utils';
 import { watchTogether } from '../watchTogether';
@@ -98,7 +103,20 @@ const InvitationCard: FC<{ code: string }> = ({ code }) => {
     const [ isBusy, setIsBusy ] = useState(false);
     const [ hasFailed, setHasFailed ] = useState(false);
 
-    const join = useCallback(async (groupId: string) => {
+    const previewId = preview?.Group.Id;
+    // This page has the buttons already
+    useEffect(() => {
+        setSlots({ invitationId: previewId });
+        return () => setSlots({ invitationId: undefined });
+    }, [ previewId ]);
+
+    const openGroup = useCallback(async (groupId: string) => {
+        await refreshGroups();
+        navigate('/home', { replace: true });
+        watchTogether.openPanel(undefined, groupId);
+    }, [ navigate ]);
+
+    const join = useCallback(async (groupId: string, isComing: boolean) => {
         // Otherwise its film opens by itself as soon as this account is in the group, and once more from here
         watchTogether.steppedAway.add(groupId);
         const group = await joinInvitation(api!, code);
@@ -109,22 +127,32 @@ const InvitationCard: FC<{ code: string }> = ({ code }) => {
         }
         // Nobody watches right now. The film should start by itself when somebody does
         watchTogether.steppedAway.delete(groupId);
-        await refreshGroups();
-        navigate('/home', { replace: true });
-        watchTogether.openPanel(undefined, group.Id);
-    }, [ api, code, navigate ]);
+        if (isComing) {
+            await answerPlan(api!, groupId, true);
+            toast(globalize.translate('PlanYouCome'));
+        }
+        await openGroup(groupId);
+    }, [ api, code, openGroup ]);
 
     const onJoin = useCallback(() => {
         if (!preview) return;
         setIsBusy(true);
         setHasFailed(false);
-        join(preview.Group.Id).catch((err: unknown) => {
+        join(preview.Group.Id, !!preview.Group.Plan).catch((err: unknown) => {
             console.error('[Invitation] could not join', getStatus(err) ?? (err as Error).message);
             const found = getInvitationProblem(err);
             if (found === 'NoAnswer') setHasFailed(true);
             else setProblem(found);
         }).finally(() => setIsBusy(false));
     }, [ join, preview, setProblem ]);
+
+    const onOpen = useCallback(() => {
+        if (previewId) void openGroup(previewId);
+    }, [ openGroup, previewId ]);
+    const onAnswered = useCallback((isComing: boolean) => {
+        if (isComing) onOpen();
+        else navigate('/home', { replace: true });
+    }, [ navigate, onOpen ]);
 
     if (problem) return <ProblemText problem={problem} onRetry={retry} />;
     if (!preview) return <CircularProgress aria-label={globalize.translate('InvitationOpening')} />;
@@ -134,24 +162,43 @@ const InvitationCard: FC<{ code: string }> = ({ code }) => {
 
     const current = groups?.find(({ Id }) => Id === connectedId && Id !== group.Id);
     const members = group.Members.filter(member => member.IsJoined && member.UserId !== user?.Id);
+    // While they watch, the plan can wait
+    const plan = group.IsLive ? undefined : group.Plan;
+    // Asked by a friend as well, so there is somebody to answer
+    const isKnown = group.Members.some(member => member.UserId === user?.Id);
+    const joinLabel = plan ? 'PlanYes' : 'WatchTogetherJoin';
     return (
         <>
             <Typography variant='h1' sx={{ fontSize: '1.8rem', fontWeight: 800, overflowWrap: 'anywhere' }}>
-                {globalize.translate('InvitationWho', InvitedBy)}
+                {group.IsJoined ? globalize.translate('InvitationAlreadyIn') : globalize.translate('InvitationWho', InvitedBy)}
             </Typography>
             <Stack spacing={1} sx={{ alignItems: 'center', maxWidth: '100%' }}>
                 <Stack direction='row' aria-hidden sx={{ '& > * + *': { ml: '-10px' } }}>
                     {members.slice(0, 5).map(member => <PersonDot key={member.UserId} name={member.Name} color={member.Color} size={44} />)}
                 </Stack>
                 <Typography sx={{ fontWeight: 700, overflowWrap: 'anywhere' }}>{globalize.translate('InvitationGroup', getGroupName(group, user?.Id))}</Typography>
-                <Typography sx={{ color: 'text.secondary', overflowWrap: 'anywhere' }}>{describeGroup(group, user?.Id)}</Typography>
+                {plan ?
+                    <Typography sx={{ fontSize: '1.2rem', overflowWrap: 'anywhere' }}>{describePlan(plan)}</Typography> :
+                    <Typography sx={{ color: 'text.secondary', overflowWrap: 'anywhere' }}>{describeGroup(group, user?.Id)}</Typography>}
             </Stack>
             {current && <Alert severity='info'>{globalize.translate('InvitationElsewhere', getGroupName(current, user?.Id))}</Alert>}
-            {group.IsJoined && <Typography>{globalize.translate('InvitationAlreadyIn')}</Typography>}
             {hasFailed && <Alert severity='error'>{globalize.translate('WatchTogetherFailed')}</Alert>}
-            <Button variant='contained' size='large' onClick={onJoin} disabled={isBusy} sx={{ minWidth: 240, minHeight: 64, fontSize: '1.3rem', borderRadius: 4 }}>
-                {globalize.translate(isBusy ? 'InvitationJoining' : 'WatchTogetherJoin')}
-            </Button>
+            {plan && <Typography sx={{ fontWeight: 700 }}>{globalize.translate('PlanAsk')}</Typography>}
+            {plan && isKnown && (
+                <Stack sx={{ width: '100%', maxWidth: 340 }}>
+                    <PlanAnswer groupId={group.Id} answer={getMyAnswer(plan, user?.Id)} onAnswered={onAnswered} />
+                </Stack>
+            )}
+            {group.IsJoined && !group.IsLive && (
+                <Button variant={plan ? 'outlined' : 'contained'} size='large' onClick={onOpen} sx={{ minWidth: 240, minHeight: plan ? 48 : 64, fontSize: plan ? undefined : '1.3rem', borderRadius: 4 }}>
+                    {globalize.translate('WatchTogetherOpenGroup')}
+                </Button>
+            )}
+            {(group.IsLive || !isKnown || (!group.IsJoined && !plan)) && (
+                <Button variant='contained' size='large' onClick={onJoin} disabled={isBusy} sx={{ minWidth: 240, minHeight: 64, fontSize: '1.3rem', borderRadius: 4 }}>
+                    {globalize.translate(isBusy ? 'InvitationJoining' : joinLabel)}
+                </Button>
+            )}
             <Button component={Link} to='/home' replace color='inherit' size='large' sx={{ minHeight: 48 }}>{globalize.translate('WatchTogetherNotNow')}</Button>
             {user?.Name && <Typography variant='body2' sx={{ color: 'text.secondary' }}>{globalize.translate('InvitationSignedIn', user.Name)}</Typography>}
         </>

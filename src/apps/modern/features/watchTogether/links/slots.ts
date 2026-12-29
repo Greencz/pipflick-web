@@ -10,6 +10,10 @@ interface Slots {
     isListed?: boolean
     /** The group the panel shows. What its page says needs no card over it. */
     shownId?: string
+    /** The list of the bell is open, and tells the same. */
+    isBellOpen?: boolean
+    /** The group whose invitation fills the page, with its own buttons. */
+    invitationId?: string
 }
 
 let slots: Slots = {};
