@@ -343,20 +343,6 @@ class QueueCore {
             return;
         }
 
-        // Estimate start position ticks from last playback command, if available.
-        const playbackCommand = this.manager.getLastPlaybackCommand();
-        let startPositionTicks = 0;
-
-        if (playbackCommand && playbackCommand.EmittedAt.getTime() >= this.getLastUpdateTime()) {
-            // Prefer playback commands as they're more frequent (and also because playback position is PlaybackCore's concern).
-            startPositionTicks = this.manager.getPlaybackCore().estimateCurrentTicks(playbackCommand.PositionTicks, playbackCommand.When);
-        } else {
-            // A PlayQueueUpdate is emited only on queue changes so it's less reliable for playback position syncing.
-            const oldStartPositionTicks = this.getStartPositionTicks();
-            const lastQueueUpdateDate = this.getLastUpdate();
-            startPositionTicks = this.manager.getPlaybackCore().estimateCurrentTicks(oldStartPositionTicks, lastQueueUpdateDate);
-        }
-
         if (this.getCurrentItem()?.IsLink) {
             this.startLink(apiClient);
             return;
@@ -384,7 +370,8 @@ class QueueCore {
         const hasLinks = this.playlist.some(item => item.IsLink);
         playerWrapper.localPlay({
             ids: hasLinks ? [currentItem.Id] : this.getPlaylistAsItemIds(),
-            startPositionTicks: startPositionTicks,
+            // The server says where the group is now, so the age of the queue must not be added to it.
+            startPositionTicks: Math.round(this.getGroupMillis() * Helper.TicksPerMillisecond),
             startIndex: hasLinks ? 0 : this.getCurrentPlaylistIndex(),
             serverId: serverId
         }).catch((error) => {
