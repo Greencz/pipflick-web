@@ -47,6 +47,7 @@ describe('writing', () => {
     });
     beforeEach(() => {
         now += 1000000;
+        document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
         vi.spyOn(performance, 'now').mockImplementation(() => now);
         vi.spyOn(FocusEvent.prototype, 'timeStamp', 'get').mockImplementation(() => now);
         vi.spyOn(Element.prototype, 'getClientRects').mockImplementation(() => [ {} ] as unknown as DOMRectList);
@@ -61,7 +62,7 @@ describe('writing', () => {
     it('lasts as long as there is something in the field, and a moment after it was left', () => {
         expect(isWriting()).toBe(false);
         type('search', 'mad');
-        now += 60000;
+        now += 25000;
         expect(isWriting()).toBe(true);
         get('search').blur();
         expect(isWriting()).toBe(false);
@@ -70,6 +71,18 @@ describe('writing', () => {
         now += 2000;
         expect(isWriting()).toBe(true);
         now += 3000;
+        expect(isWriting()).toBe(false);
+    });
+
+    it('is over when the text was left alone, and not while somebody scrolls', () => {
+        type('search', 'mad');
+        now += 25000;
+        const scroll = new Event('wheel', { bubbles: true });
+        Object.defineProperty(scroll, 'timeStamp', { value: now });
+        document.body.dispatchEvent(scroll);
+        now += 25000;
+        expect(isWriting()).toBe(true);
+        now += 6000;
         expect(isWriting()).toBe(false);
     });
 
@@ -128,15 +141,46 @@ describe('writing', () => {
         }
     });
 
-    it('waits for a quiet keyboard when the player opened by itself', () => {
+    it('leaves the keys to whoever was in no field when the player opened by itself', () => {
         openPlayer();
         quietKeys();
+        now += 200;
+        expect(reachesPlayer('k')).toBe(true);
+    });
+
+    it('lets a key through that is pressed again and again, and every key after a while', () => {
+        for (const keys of [ '   ', ' k'.repeat(12) ]) {
+            window.location.hash = '#/search';
+            document.body.innerHTML = '<input id="search">';
+            get('search').focus();
+            quietKeys();
+            openPlayer();
+            const answers = [ ...keys ].map(key => {
+                now += 1000;
+                return reachesPlayer(key);
+            });
+            expect(answers[0]).toBe(false);
+            expect(answers.at(-1)).toBe(true);
+        }
+    });
+
+    it('waits for a quiet keyboard after a field, however long they were thinking', () => {
+        get('search').focus();
+        now += 12000;
+        quietKeys();
+        openPlayer();
+        now += 7000;
+        expect(reachesPlayer('m')).toBe(false);
         now += 500;
         expect(reachesPlayer('k')).toBe(false);
         now += 1600;
         expect(reachesPlayer('k')).toBe(true);
+        window.location.hash = '#/search';
+        document.body.innerHTML = '<input id="search">';
+        get('search').focus();
         finishWriting();
         quietKeys();
+        openPlayer();
         expect(reachesPlayer('k')).toBe(true);
     });
 
