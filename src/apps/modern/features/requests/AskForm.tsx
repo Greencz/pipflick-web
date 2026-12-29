@@ -4,6 +4,7 @@ import Button from '@mui/material/Button';
 import DialogContent from '@mui/material/DialogContent';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import Stack from '@mui/material/Stack';
+import type { SxProps, Theme } from '@mui/material/styles';
 import Switch from '@mui/material/Switch';
 import Typography from '@mui/material/Typography';
 import React, { type ChangeEvent, type FC, type PropsWithChildren, useCallback, useState } from 'react';
@@ -14,6 +15,7 @@ import globalize from 'lib/globalize';
 import { openSaveDialog } from '../social/saveStore';
 
 import { askFor } from './api';
+import OnlyQuality from './OnlyQuality';
 import { getExpectation, getQualityName } from './quality';
 import QualityCards from './QualityCards';
 import SeasonPicker from './SeasonPicker';
@@ -21,6 +23,20 @@ import SubtitleChoice, { SubtitleList } from './SubtitleChoice';
 import type { AskOutcome, FoundMedia, MediaQuality, QualityOffer, SeriesSeasons } from './types';
 import { useSubtitlePicks } from './useSubtitlePicks';
 import { getErrorText, getFoundText, getOutcomeText } from './utils';
+
+/** The end of the window fades as long as there is more below it. */
+const FADE = {
+    pb: 0,
+    '&::after': {
+        content: '""',
+        display: 'block',
+        position: 'sticky',
+        bottom: 0,
+        height: 40,
+        background: theme => `linear-gradient(transparent, ${theme.palette.background.paper})`,
+        pointerEvents: 'none'
+    }
+} as const satisfies SxProps<Theme>;
 
 /** What is in the library is saved from its own page. */
 const isMissing = ({ Kind, ItemId }: FoundMedia, series?: SeriesSeasons) => !ItemId && (Kind === 'Movie' || (!!series && !series.ItemId));
@@ -177,13 +193,14 @@ const AskForm: FC<PropsWithChildren<AskFormProps>> = ({ media, series, offer, mi
     const choice = canAsk && wanted ? offer : undefined;
     return (
         <>
-            <DialogContent>
+            <DialogContent sx={FADE}>
                 {children}
                 {series && canAsk && <SeasonPicker series={series} chosen={chosen} onChoose={setPicked} wantsNew={wantsNew} onWantsNew={setWantsNew} />}
                 {series && !canAsk && !isWaiting && <Alert severity='info'>{globalize.translate('RequestNothingMore')}</Alert>}
                 {isSeries && !isWaiting && <AskedBy media={media} />}
                 {!isSeries && <FilmStanding media={media} canAsk={canAsk} />}
-                {choice && <QualityCards offer={choice} qualities={choice.Qualities.map(i => i.Quality)} chosen={wanted} minutes={minutes} title={globalize.translate('QualityWhich')} onChoose={setQuality} />}
+                {choice?.Qualities.length === 1 && wanted && <OnlyQuality offer={choice} quality={wanted} minutes={minutes} />}
+                {choice && choice.Qualities.length > 1 && <QualityCards offer={choice} qualities={choice.Qualities.map(i => i.Quality)} chosen={wanted} minutes={minutes} title={globalize.translate('QualityWhich')} onChoose={setQuality} />}
                 {canAsk && picks && <SubtitleChoice picks={picks} />}
                 {canAsk && <HideSwitch isHidden={isHidden} onHide={onHide} />}
             </DialogContent>
