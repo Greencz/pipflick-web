@@ -1202,6 +1202,7 @@
     "PhoneAppGet": "Stáhnout aplikaci ({0} MB)",
     "PhoneAppStep1": "Stiskni tlačítko nahoře. Prohlížeč stáhne aplikaci.",
     "PhoneAppStep2": "Otevři stažený soubor. Android se jednou zeptá, jestli smí prohlížeč instalovat aplikace. Povol to.",
+    "PhoneAppGoogle": "Google může nabídnout kontrolu aplikace, protože není z Obchodu Play. Nech ji zkontrolovat, nebo zvol Další podrobnosti a Instalovat bez kontroly.",
     "PhoneAppStep3": "Vrať se sem a stiskni tlačítko dole. Aplikace pak zná tuto adresu.",
     "PhoneAppOpen": "Otevřít v aplikaci",
     "PhoneAppMissing": "V tomto telefonu aplikace ještě není. Tady je návod, jak ji získat.",

@@ -1,0 +1,45 @@
+/* The small window of the phone shows the picture and nothing else. See smallWindow.ts */
+.inSmallWindow {
+    overflow: hidden;
+
+    body > :not(.videoPlayerContainer) {
+        visibility: hidden !important;
+    }
+
+    .videoPlayerContainer {
+        inset: 0 !important;
+    }
+
+    /* As big as the window allows, whatever somebody chose for the whole screen */
+    .videoSubtitles {
+        font-size: 5vw !important;
+    }
+
+    .videoSubtitlesInner,
+    .videoSecondarySubtitlesInner {
+        max-width: 96% !important;
+        margin-bottom: 0.4em !important;
+        font-size: inherit !important;
+    }
+
+    /* Those that the browser draws by itself */
+    .htmlvideoplayer::cue {
+        font-size: 5vw !important;
+    }
+
+    .linkPage {
+        inset: 0;
+        padding: 0;
+    }
+
+    .linkPage-picture {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 640px;
+        height: 360px;
+        transform: scale(var(--small-window-scale, 0.4));
+        transform-origin: 0 0;
+        visibility: visible;
+    }
+}

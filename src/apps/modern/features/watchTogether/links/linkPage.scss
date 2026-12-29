@@ -112,6 +112,32 @@
     }
 }
 
+/* Full screen on a phone that lies on its side: the whole height is the picture, and the buttons stand beside it */
+@media (orientation: landscape) and (max-height: 499px) {
+    :fullscreen .linkPage {
+        grid-template: minmax(0, 1fr) / minmax(0, 1fr) 160px;
+        grid-template-areas: "picture below";
+        overflow: hidden;
+    }
+
+    :fullscreen .linkPage-header,
+    :fullscreen .linkPage-queueButton,
+    :fullscreen .linkPage-aside {
+        display: none;
+    }
+
+    :fullscreen .linkPage-below {
+        overflow: hidden auto;
+        overscroll-behavior: contain;
+        scrollbar-width: none;
+    }
+
+    :fullscreen .linkPage-below .MuiStack-root {
+        flex-wrap: wrap;
+        justify-content: center;
+    }
+}
+
 /* More than one message at once would reach up to the picture */
 :root:has(.linkPage) .toastContainer > .toast:not(:last-child) {
     display: none;

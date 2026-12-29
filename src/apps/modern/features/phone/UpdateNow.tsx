@@ -38,6 +38,7 @@ const UpdateNow: FC<UpdateNowProps> = ({ state: { update, step, percent }, onSta
             <Typography sx={{ fontWeight: 700 }}>{globalize.translate('PhoneUpdate', update?.version ?? '')}</Typography>
             {update?.news && <Typography sx={{ mt: 0.5, color: 'text.secondary', whiteSpace: 'pre-line' }}>{update.news}</Typography>}
             {shown && <Alert severity={shown === 'PhoneUpdateFailed' ? 'error' : 'info'} sx={{ mt: 1.5 }}>{globalize.translate(shown)}</Alert>}
+            {isBusy && <Typography variant='body2' sx={{ mt: 1.5, color: 'text.secondary' }}>{globalize.translate('PhoneAppGoogle')}</Typography>}
             <Button variant='contained' onClick={onUpdate} disabled={isBusy} sx={{ mt: 1.5, mr: 1, minHeight: 48 }}>{globalize.translate(label, percent)}</Button>
             {children}
         </Paper>

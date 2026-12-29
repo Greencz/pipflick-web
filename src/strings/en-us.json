@@ -564,6 +564,7 @@
     "PhoneAppGet": "Get the app ({0} MB)",
     "PhoneAppStep1": "Press the button above. Your browser downloads the app.",
     "PhoneAppStep2": "Open the downloaded file. Android asks once whether your browser may install apps. Allow it.",
+    "PhoneAppGoogle": "Google may offer to scan the app, because it does not come from the Play Store. Scan it, or choose More details and Install without scanning.",
     "PhoneAppStep3": "Come back here and press the button below. The app then knows this address.",
     "PhoneAppOpen": "Open in the app",
     "PhoneAppMissing": "The app is not on this phone yet. Here is how to get it.",

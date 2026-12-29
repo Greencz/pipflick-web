@@ -1,7 +1,7 @@
 import Button from '@mui/material/Button';
 import Paper from '@mui/material/Paper';
 import Typography from '@mui/material/Typography';
-import React, { type FC, useCallback, useState } from 'react';
+import React, { type FC, useCallback, useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 
 import toast from 'components/toast/toast';
@@ -14,6 +14,7 @@ import CardStack from '../watchTogether/CardStack';
 
 import { useAppState } from './api';
 import { isInApp } from './phone';
+import { keepWindowInformed } from './smallWindow';
 import UpdateNow from './UpdateNow';
 
 const LATER_KEY = 'pipflick-update-later';
@@ -54,6 +55,8 @@ const PhoneHost: FC = () => {
     const update = state?.update?.version;
     const isPutOff = update === later;
     const offerKey = user?.Id && getOfferKey(user.Id);
+
+    useEffect(() => (isInApp() ? keepWindowInformed() : undefined), []);
 
     const onLater = useCallback(() => {
         if (!update) return;

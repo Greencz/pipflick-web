@@ -1578,6 +1578,8 @@ export default function (view) {
         }
     });
     view.addEventListener('viewbeforehide', function () {
+        // Also when the film ended by itself, or an app would stay sideways
+        shell.disableFullscreen();
         if (statsOverlay) {
             statsOverlay.enabled(false);
         }

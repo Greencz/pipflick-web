@@ -34,8 +34,15 @@ const forward = () => seekTo(linkStage.getTime() + STEP);
 const next = () => getSyncPlayManager()?.getController().nextItem();
 const formatTime = (ms: number) => datetime.getDisplayRunningTime(ms * TICKS_PER_MS);
 
+/** A film is wider than high, so a phone turns. Computers and some browsers don't know how, and the app does it by itself. */
+const turn = () => {
+    // eslint-disable-next-line compat/compat -- where it is missing, nothing turns
+    const orientation = window.screen.orientation as { lock?: (to: string) => Promise<void> } | undefined;
+    if (screenfull.isFullscreen) orientation?.lock?.('landscape').catch(() => { /* it stays as it is */ });
+};
+
 const toggleFullscreen = () => {
-    screenfull.toggle().catch(() => { /* the browser said no */ });
+    screenfull.toggle().then(turn).catch(() => { /* the browser said no */ });
 };
 
 const useFullscreen = () => {
@@ -147,7 +154,7 @@ const LinkControls: FC<LinkControlsProps> = ({ people, isQueueOpen, onQueue }) =
                     sx={{ display: { xs: 'none', sm: 'block' }, width: 100, mx: 1 }}
                 />
                 <Box sx={{ flexGrow: 1 }} />
-                <IconButton color='inherit' onClick={onQueue} aria-pressed={isQueueOpen} aria-label={globalize.translate('WatchLinkUpNext')} title={globalize.translate('WatchLinkUpNext')} sx={BUTTON}><QueuePlayNext /></IconButton>
+                <IconButton className='linkPage-queueButton' color='inherit' onClick={onQueue} aria-pressed={isQueueOpen} aria-label={globalize.translate('WatchLinkUpNext')} title={globalize.translate('WatchLinkUpNext')} sx={BUTTON}><QueuePlayNext /></IconButton>
                 {screenfull.isEnabled && (
                     <IconButton color='inherit' onClick={toggleFullscreen} aria-label={fullLabel} title={fullLabel} sx={BUTTON}>{isFull ? <FullscreenExit /> : <Fullscreen />}</IconButton>
                 )}

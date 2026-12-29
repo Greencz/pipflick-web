@@ -20,7 +20,7 @@ const MEGABYTE = 1024 * 1024;
 const QR_SIZE = 232;
 const QR_EDGE = 4;
 
-const STEPS = [ 'PhoneAppStep1', 'PhoneAppStep2', 'PhoneAppStep3' ];
+const STEPS = [ 'PhoneAppStep1', 'PhoneAppStep2', 'PhoneAppGoogle', 'PhoneAppStep3' ];
 
 /** The button on an Android phone, and a code for that phone everywhere else. */
 const GetTheApp: FC = () => {

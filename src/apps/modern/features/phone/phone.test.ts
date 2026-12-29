@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { askPhone, isInApp } from './phone';
+import { askPhone, isInApp, listenToWindow } from './phone';
 
 interface FakeChannel {
     postMessage: (message: string) => void
@@ -40,6 +40,17 @@ describe('asking the phone', () => {
         const [ on, allow ] = await Promise.all([ askPhone('pushOn', { key: 'abc' }), askPhone('pushAllow') ]);
         expect(on.endpoint).toBe('for abc');
         expect(allow.isAllowed).toBe(true);
+    });
+
+    it('hears about the small window in between', async () => {
+        const modes: string[] = [];
+        const stop = listenToWindow(mode => modes.push(mode));
+        attach(() => ({ answer: null }));
+        await askPhone('picture', { width: 16, height: 9, isPlaying: true });
+        target.PipFlickPhone?.onmessage?.({ data: '{"window":"small"}' });
+        stop();
+        target.PipFlickPhone?.onmessage?.({ data: '{"window":"full"}' });
+        expect(modes).toEqual([ 'small' ]);
     });
 
     it('fails when the phone does, and when it stays silent', async () => {

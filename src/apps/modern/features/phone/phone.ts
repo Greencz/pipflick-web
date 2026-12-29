@@ -31,6 +31,8 @@ interface PhoneQuestions {
     /** Not allowed when somebody does not let the app install its own updates. */
     appUpdate: { details: undefined, answer: { isAllowed: boolean } }
     appLock: { details: { isOn: boolean }, answer: { isOn: boolean } }
+    /** How a picture is shaped that goes on in a small window, zero without one. The screen stays on while it plays. */
+    picture: { details: { width: number, height: number, isPlaying: boolean }, answer: null }
     pushState: { details: undefined, answer: { isAvailable: boolean, isAllowed: boolean, endpoint: string | null } }
     pushAllow: { details: undefined, answer: { isAllowed: boolean } }
     pushOn: { details: { key: string }, answer: { endpoint: string, publicKey: string, secret: string } }
@@ -40,6 +42,9 @@ interface PhoneQuestions {
     pushSettings: { details: undefined, answer: null }
 }
 
+/** Small when somebody left the app, and closed when they did not want the small one either. */
+export type WindowMode = 'small' | 'full' | 'closed';
+
 type Question = keyof PhoneQuestions;
 
 const TIMEOUT = 40000;
@@ -48,6 +53,7 @@ const ASKS_SOMEBODY: Question[] = [ 'pushAllow', 'appLock', 'appUpdate' ];
 
 const waiting = new Map<number, { resolve: (answer: unknown) => void, reject: (error: Error) => void }>();
 let lastId = 0;
+let onWindow: ((mode: WindowMode) => void) | undefined;
 
 const getChannel = () => (window as { PipFlickPhone?: PhoneChannel }).PipFlickPhone;
 
@@ -55,7 +61,11 @@ const getChannel = () => (window as { PipFlickPhone?: PhoneChannel }).PipFlickPh
 export const isInApp = () => !!getChannel();
 
 const onAnswer = ({ data }: { data: string }) => {
-    const { id, answer, error } = JSON.parse(data) as PhoneAnswer;
+    const { id, answer, error, window: mode } = JSON.parse(data) as PhoneAnswer & { window?: WindowMode };
+    if (mode) {
+        onWindow?.(mode);
+        return;
+    }
     const asked = waiting.get(id);
     waiting.delete(id);
     if (error === undefined) asked?.resolve(answer);
@@ -80,3 +90,11 @@ export const askPhone = <Q extends Question>(ask: Q, details?: PhoneQuestions[Q]
     }
     channel.postMessage(JSON.stringify({ id, ask, ...details }));
 });
+
+/** The app says by itself when its window gets small. Returns how to stop listening. */
+export const listenToWindow = (listener: (mode: WindowMode) => void) => {
+    onWindow = listener;
+    return () => {
+        onWindow = undefined;
+    };
+};
