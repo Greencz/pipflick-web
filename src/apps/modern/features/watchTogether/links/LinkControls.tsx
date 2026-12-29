@@ -13,13 +13,14 @@ import IconButton from '@mui/material/IconButton';
 import Slider from '@mui/material/Slider';
 import Stack from '@mui/material/Stack';
 import React, { type FC, useCallback, useEffect, useState } from 'react';
-import screenfull from 'screenfull';
 
+import { useBackToClose } from 'hooks/useBackToClose';
 import globalize from 'lib/globalize';
 import datetime from 'scripts/datetime';
 import { hasOwnKeys } from 'scripts/keyboardNavigation';
 
 import { getMemberColor, type Person } from '../utils';
+import { canBeFull, leaveFullPage, toggleFullPage, useFullPage, useIsFullInApp } from './fullPage';
 import { getSyncPlayManager, useLinkStage, useSharedQueue, useStageTime } from './hooks';
 import { linkStage } from './linkStage';
 
@@ -34,35 +35,13 @@ const forward = () => seekTo(linkStage.getTime() + STEP);
 const next = () => getSyncPlayManager()?.getController().nextItem();
 const formatTime = (ms: number) => datetime.getDisplayRunningTime(ms * TICKS_PER_MS);
 
-/** A film is wider than high, so a phone turns. Computers and some browsers don't know how, and the app does it by itself. */
-const turn = () => {
-    // eslint-disable-next-line compat/compat -- where it is missing, nothing turns
-    const orientation = window.screen.orientation as { lock?: (to: string) => Promise<void> } | undefined;
-    if (screenfull.isFullscreen) orientation?.lock?.('landscape').catch(() => { /* it stays as it is */ });
-};
-
-const toggleFullscreen = () => {
-    screenfull.toggle().then(turn).catch(() => { /* the browser said no */ });
-};
-
-const useFullscreen = () => {
-    const [ isFull, setIsFull ] = useState(screenfull.isFullscreen);
-    useEffect(() => {
-        if (!screenfull.isEnabled) return;
-        const update = () => setIsFull(screenfull.isFullscreen);
-        screenfull.on('change', update);
-        return () => screenfull.off('change', update);
-    }, []);
-    return isFull;
-};
-
 const toggleMute = () => {
     const { volume, isMuted } = linkStage.getState();
     linkStage.setVolume(volume || 0.5, !isMuted);
 };
 
 const KEYS: Record<string, () => void> = {
-    ' ': playPause, k: playPause, m: toggleMute, ArrowLeft: back, j: back, ArrowRight: forward, l: forward, f: toggleFullscreen
+    ' ': playPause, k: playPause, m: toggleMute, ArrowLeft: back, j: back, ArrowRight: forward, l: forward, f: toggleFullPage
 };
 
 const isArrow = (key: string) => key.startsWith('Arrow');
@@ -99,8 +78,10 @@ const LinkControls: FC<LinkControlsProps> = ({ people, isQueueOpen, onQueue }) =
     const { positionMs, durationMs, isPlaying } = useStageTime();
     const { items, current } = useSharedQueue();
     const [ dragged, setDragged ] = useState<number>();
-    const isFull = useFullscreen();
+    const isFull = useFullPage();
     useKeys();
+    useBackToClose(useIsFullInApp(), leaveFullPage);
+    useEffect(() => leaveFullPage, []);
 
     const onDrag = useCallback((_e: unknown, value: number | number[]) => setDragged(value as number), []);
     const onDrop = useCallback((_e: unknown, value: number | number[]) => {
@@ -155,8 +136,8 @@ const LinkControls: FC<LinkControlsProps> = ({ people, isQueueOpen, onQueue }) =
                 />
                 <Box sx={{ flexGrow: 1 }} />
                 <IconButton className='linkPage-queueButton' color='inherit' onClick={onQueue} aria-pressed={isQueueOpen} aria-label={globalize.translate('WatchLinkUpNext')} title={globalize.translate('WatchLinkUpNext')} sx={BUTTON}><QueuePlayNext /></IconButton>
-                {screenfull.isEnabled && (
-                    <IconButton color='inherit' onClick={toggleFullscreen} aria-label={fullLabel} title={fullLabel} sx={BUTTON}>{isFull ? <FullscreenExit /> : <Fullscreen />}</IconButton>
+                {canBeFull() && (
+                    <IconButton color='inherit' onClick={toggleFullPage} aria-label={fullLabel} title={fullLabel} sx={BUTTON}>{isFull ? <FullscreenExit /> : <Fullscreen />}</IconButton>
                 )}
             </Stack>
         </Box>
