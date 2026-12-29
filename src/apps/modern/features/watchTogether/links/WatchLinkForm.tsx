@@ -54,8 +54,8 @@ const useFilms = (search: string, hasSeries?: boolean) => {
     });
 };
 
-const FilmHit: FC<{ item: BaseItemDto, isBusy: boolean, onAdd: (id: string) => void }> = ({ item, isBusy, onAdd }) => {
-    const onClick = useCallback(() => onAdd(item.Id!), [ item.Id, onAdd ]);
+const FilmHit: FC<{ item: BaseItemDto, isBusy: boolean, onAdd: (id: string, name: string) => void }> = ({ item, isBusy, onAdd }) => {
+    const onClick = useCallback(() => onAdd(item.Id!, item.Name ?? ''), [ item, onAdd ]);
     return (
         <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
             <Typography sx={{ flexGrow: 1, minWidth: 0, overflowWrap: 'anywhere' }}>{getFilmName(item)}</Typography>
@@ -68,7 +68,7 @@ interface WatchLinkFormProps {
     /** Gets an address that plays here. */
     onLink: (link: CheckedLink) => Promise<void> | void
     /** Where films from the library can be added as well. */
-    onFilm?: (id: string) => Promise<void>
+    onFilm?: (id: string, name: string) => Promise<void>
     /** Finds whole series instead of their episodes. */
     hasSeries?: boolean
     /** Whoever opened it wants to write into it. */
@@ -129,8 +129,8 @@ const WatchLinkForm: FC<WatchLinkFormProps> = ({ onLink, onFilm, hasSeries, isWa
         const checked = checkLink(text, place.current);
         void run(async () => onLink(await checked));
     }, [ isBusy, onLink, run, text ]);
-    const onAddFilm = useCallback((id: string) => {
-        void run(() => onFilm!(id));
+    const onAddFilm = useCallback((id: string, name: string) => {
+        void run(() => onFilm!(id, name));
     }, [ onFilm, run ]);
 
     // Only where the page came over https

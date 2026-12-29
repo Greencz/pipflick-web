@@ -31,7 +31,7 @@ const FILM_PATH = '/video';
 const TICKS_PER_MS = 10000;
 
 /** Without one, it is the group itself. */
-export type PanelPage = 'choose';
+export type PanelPage = 'choose' | 'plan';
 
 interface State {
     /** The group this device is watching with. */

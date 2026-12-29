@@ -12,7 +12,7 @@ import Stack from '@mui/material/Stack';
 import { type Theme } from '@mui/material/styles';
 import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
-import React, { type FC, type PropsWithChildren, useCallback, useEffect, useState } from 'react';
+import React, { type ComponentProps, type FC, type PropsWithChildren, useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 
@@ -31,6 +31,9 @@ import type { CheckedLink } from './links/types';
 import WatchLinkForm from './links/WatchLinkForm';
 import NewGroup from './NewGroup';
 import PersonDot from './PersonDot';
+import { describePlan, getMyAnswer } from './plan/describePlan';
+import PlanAnswer from './plan/PlanAnswer';
+import PlanPage from './plan/PlanPage';
 import type { WatchGroup, WatchItem } from './types';
 import { useWatchTogether } from './useWatchTogether';
 import { describeGroup, getGroupName, getStartLabel } from './utils';
@@ -83,8 +86,17 @@ interface InvitationRowProps {
 
 /** An invitation that was put aside. */
 const InvitationRow: FC<InvitationRowProps> = ({ group, isBusy, onJoin, onDecline }) => {
+    const { user } = useApi();
     const onJoinClick = useCallback(() => onJoin(group.Id), [ group.Id, onJoin ]);
     const onDeclineClick = useCallback(() => onDecline(group.Id), [ group.Id, onDecline ]);
+    if (group.Plan) {
+        return (
+            <Stack spacing={1} sx={{ py: 1.25 }}>
+                <Typography sx={{ overflowWrap: 'anywhere' }}>{globalize.translate('PlanInvites', group.InvitedBy ?? '', describePlan(group.Plan))}</Typography>
+                <PlanAnswer groupId={group.Id} answer={getMyAnswer(group.Plan, user?.Id)} isSmall />
+            </Stack>
+        );
+    }
     return (
         <Stack direction='row' spacing={1} sx={{ alignItems: 'center', py: 1.25 }}>
             <Typography sx={{ flexGrow: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
@@ -118,6 +130,26 @@ const Frame: FC<PropsWithChildren<{ isOpen: boolean }>> = ({ isOpen, children })
             {children}
         </Dialog>
     );
+};
+
+interface PageOfGroupProps extends ComponentProps<typeof GroupDetails> {
+    page?: PanelPage
+    onClosePage: () => void
+}
+
+/** A group, or what it plans and votes about. */
+const PageOfGroup: FC<PageOfGroupProps> = ({ page, onClosePage, ...props }) => {
+    const { group, item, isConnected } = props;
+    if (page === 'choose') return <ChoosePage group={group} item={item} isConnected={isConnected} />;
+    if (page === 'plan') return <PlanPage group={group} item={item} onDone={onClosePage} />;
+    return <GroupDetails {...props} />;
+};
+
+const getTitle = (userId?: string, group?: WatchGroup, page?: PanelPage | 'link', item?: WatchItem) => {
+    if (page === 'link') return globalize.translate('WatchLink');
+    if (page) return globalize.translate(page === 'plan' ? 'Plan' : 'Choose');
+    if (group) return getGroupName(group, userId);
+    return item ? globalize.translate('WatchTogetherItem', item.name) : globalize.translate('WatchTogether');
 };
 
 /** Everything about watching together: pick people, start, and look after a group. */
@@ -160,7 +192,7 @@ const WatchTogetherPanel: FC = () => {
     const invitations = groups.filter(group => !group.IsJoined);
     const details = joined.find(group => group.Id === detailsId);
 
-    const isChoosing = !isLinkOpen && !!details && page === 'choose';
+    const openPage = !isLinkOpen && details ? page : undefined;
 
     const isListed = isPanelOpen && !isLinkOpen && !details;
     useEffect(() => {
@@ -210,6 +242,18 @@ const WatchTogetherPanel: FC = () => {
         });
     }, [ api, item, run ]);
 
+    const onPlanNew = useCallback((userIds: string[], name: string) => {
+        void run(async () => {
+            // With the same people, the server gives back the group they have
+            const group = await createGroup(api!, userIds);
+            if (name) await updateGroup(api!, group.Id, name, group.BehindMode);
+            await refreshGroups();
+            setDetailsId(group.Id);
+            setIsFromList(true);
+            setPage('plan');
+        });
+    }, [ api, run ]);
+
     const onCreateAlone = useCallback(() => {
         void run(async () => {
             const group = await createGroup(api!, []);
@@ -232,6 +276,7 @@ const WatchTogetherPanel: FC = () => {
     const onOpenLink = useCallback(() => setIsLinkOpen(true), []);
     const onCloseLink = useCallback(() => setIsLinkOpen(false), []);
     const onChoose = useCallback(() => setPage('choose'), []);
+    const onPlan = useCallback(() => setPage('plan'), []);
     const onClosePage = useCallback(() => setPage(undefined), []);
     const onLink = useCallback(async (link: CheckedLink) => {
         const target = detailsId ?? connectedId;
@@ -259,18 +304,14 @@ const WatchTogetherPanel: FC = () => {
 
     useBackToClose(isPanelOpen, watchTogether.closePanel);
     useBackToClose(isPanelOpen && !!details && isFromList, onBack);
-    useBackToClose(isPanelOpen && isChoosing, onClosePage);
+    useBackToClose(isPanelOpen && !!openPage, onClosePage);
     useBackToClose(isPanelOpen && isLinkOpen, onCloseLink);
 
     let onUp = onBack;
     if (isLinkOpen) onUp = onCloseLink;
-    else if (isChoosing) onUp = onClosePage;
+    else if (openPage) onUp = onClosePage;
 
-    let title = globalize.translate('WatchTogether');
-    if (isLinkOpen) title = globalize.translate('WatchLink');
-    else if (isChoosing) title = globalize.translate('Choose');
-    else if (details) title = getGroupName(details, user?.Id);
-    else if (item) title = globalize.translate('WatchTogetherItem', item.name);
+    const title = getTitle(user?.Id, details, isLinkOpen ? 'link' : openPage, item);
 
     return (
         <Frame isOpen={isPanelOpen}>
@@ -286,10 +327,11 @@ const WatchTogetherPanel: FC = () => {
                 {hasFailed && <Alert severity='error' sx={{ mb: 2 }}>{globalize.translate('WatchTogetherFailed')}</Alert>}
 
                 {isLinkOpen && <WatchLinkForm onLink={onLink} isWanted />}
-                {isChoosing && <ChoosePage key={details.Id} group={details} item={item} isConnected={details.Id === connectedId} />}
-                {!isLinkOpen && details && !isChoosing && (
-                    <GroupDetails
+                {!isLinkOpen && details && (
+                    <PageOfGroup
                         key={details.Id}
+                        page={page}
+                        onClosePage={onClosePage}
                         group={details}
                         item={item}
                         isNew={details.Id === createdId}
@@ -301,6 +343,7 @@ const WatchTogetherPanel: FC = () => {
                         onLeft={onBack}
                         onLink={onOpenLink}
                         onChoose={onChoose}
+                        onPlan={onPlan}
                         onError={onError}
                     />
                 )}
@@ -324,7 +367,7 @@ const WatchTogetherPanel: FC = () => {
                                 ))}
                             </Box>
                         )}
-                        <NewGroup groups={joined} people={people} item={item} isBusy={isBusy} onCreate={onCreate} onCreateAlone={onCreateAlone} onUse={onUse} />
+                        <NewGroup groups={joined} people={people} item={item} isBusy={isBusy} onCreate={onCreate} onPlan={onPlanNew} onCreateAlone={onCreateAlone} onUse={onUse} />
                     </Stack>
                 )}
             </DialogContent>

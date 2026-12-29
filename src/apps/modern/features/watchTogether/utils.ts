@@ -1,6 +1,7 @@
 import globalize from 'lib/globalize';
 import datetime from 'scripts/datetime';
 
+import { describePlan } from './plan/describePlan';
 import type { Presence, WatchGroup, WatchItem, WatchMessage } from './types';
 
 /** One colour per person, used for the dot, the time bar and the chat. */
@@ -40,11 +41,13 @@ export const getWatchingNames = (group: WatchGroup, userId?: string) => (
 /** Whether somebody else is watching with it right now. */
 export const isOthersLive = (group: WatchGroup, userId?: string) => group.IsLive && getWatchingNames(group, userId).length > 0;
 
-/** "Anna is watching Charade" or "Charade, stopped at 1:20". */
+/** "Anna is watching Charade", "Next: Charade, tomorrow at 20:00" or "Charade, stopped at 1:20". */
 export const describeGroup = (group: WatchGroup, userId?: string) => {
-    if (!group.ItemName) return globalize.translate('WatchTogetherNoFilm');
     const watching = getWatchingNames(group, userId);
-    if (group.IsLive && watching.length) {
+    const isWatching = !!group.ItemName && group.IsLive && watching.length > 0;
+    if (group.Plan && !isWatching) return globalize.translate('PlanNext', describePlan(group.Plan));
+    if (!group.ItemName) return globalize.translate('WatchTogetherNoFilm');
+    if (isWatching) {
         return globalize.translate(watching.length > 1 ? 'WatchTogetherAreWatching' : 'WatchTogetherIsWatching', listNames(watching), group.ItemName);
     }
     return globalize.translate('WatchTogetherStoppedAt', group.ItemName, datetime.getDisplayRunningTime(group.PositionTicks));

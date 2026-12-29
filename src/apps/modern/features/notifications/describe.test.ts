@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import cs from 'strings/cs.json';
 import en from 'strings/en-us.json';
 
-import { describeNotice, fillWords, getHeadline, getNoticePath, isAbout, NOTICE_TEXTS } from './describe';
+import { describeNotice, fillWords, getHeadline, getNoticePath, isAbout, LOCALE_KEY, NOTICE_TEXTS } from './describe';
 import type { Notice, NoticeDetails, NoticeEvent, NoticeKind } from './types';
 
 const notice = (Kind: NoticeKind, Event: NoticeEvent, details: Partial<NoticeDetails> = {}, Who = 'Anna'): Notice => ({
@@ -41,6 +41,18 @@ describe('what a notification says', () => {
         const translate = (key: string) => (en as Record<string, string>)[key];
         expect(getHeadline(notice('Chat', 'ChatMessage'), translate)).toEqual({ title: 'Chat messages', body: 'Anna wrote to your group' });
         expect(getHeadline(notice('Chat', 'ChatMessage', { Text: 'Hi {0}' }), translate)).toEqual({ title: 'Anna wrote to your group', body: 'Hi {0}' });
+    });
+
+    it('says when, in the language of whoever reads it', () => {
+        const details = { Title: 'Charade', StartsAt: new Date('2027-01-02T20:00:00').toISOString() };
+        const translate = (strings: Record<string, string>, locale: string) => (key: string) => (key === LOCALE_KEY ? locale : strings[key]);
+        const speak = (event: NoticeEvent, more = {}) => fillWords(describeNotice(notice('Plan', event, { ...details, ...more })), translate(en, 'en-GB'));
+        expect(speak('PlanMade')).toMatch(/^Anna plans Charade, Saturday,? 2 January at 20:00\. Are you coming\?$/);
+        expect(speak('PlanSoon')).toBe('Charade starts at 20:00');
+        expect(speak('PlanCancelled', { Title: null })).toContain('a movie night');
+        expect(fillWords(describeNotice(notice('Plan', 'PlanMade', details)), translate(cs, 'cs'))).toMatch(/^Anna plánuje: Charade, sobota 2\. ledna v 20:00\. Přijdeš\?$/);
+        // Texts from before the update have no language
+        expect(fillWords(describeNotice(notice('Plan', 'PlanSoon', details)), translate(en, undefined as unknown as string))).toContain('Charade starts at');
     });
 
     it('has words in both languages', () => {

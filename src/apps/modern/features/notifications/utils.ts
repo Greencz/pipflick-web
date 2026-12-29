@@ -11,10 +11,10 @@ import { getWatchingNames } from '../watchTogether/utils';
 import { watchTogether } from '../watchTogether/watchTogether';
 
 import { markRead } from './api';
-import { describeNotice, fillWords, getNoticePath } from './describe';
+import { describeNotice, fillWords, getNoticePath, LOCALE_KEY } from './describe';
 import type { Notice } from './types';
 
-export const getNoticeText = (notice: Notice) => fillWords(describeNotice(notice), key => globalize.translate(key));
+export const getNoticeText = (notice: Notice) => fillWords(describeNotice(notice), key => (key === LOCALE_KEY ? globalize.getCurrentDateTimeLocale() ?? '' : globalize.translate(key)));
 
 /** "2 minutes ago". Never in the future, when the clock of the server is a little ahead. */
 export const getAgo = (date: string) => formatDistanceToNow(Math.min(parseISO(date).getTime(), Date.now()), getLocaleWithSuffix());

@@ -7,11 +7,16 @@ import { isOthersLive } from '../watchTogether/utils';
 const MAX_GROUPS = 4;
 const MAX_LISTS = 3;
 
-/** Groups with something to go on with or to vote about, those where somebody is watching right now first. */
+const getStart = (group: WatchGroup) => (group.Plan ? new Date(group.Plan.StartsAt).getTime() : Infinity);
+
+/** Groups with something to go on with, to vote about or to come to. Where somebody is watching first, then what is planned next. */
 export const getHomeGroups = (groups: WatchGroup[], userId?: string) => (
     groups
-        .filter(group => group.IsJoined && (group.ItemId || group.SuggestionCount) && group.Members.length > 1)
-        .sort((a, b) => Number(isOthersLive(b, userId)) - Number(isOthersLive(a, userId)))
+        .filter(group => group.IsJoined && (group.ItemId || group.SuggestionCount || group.Plan) && group.Members.length > 1)
+        .sort((a, b) => (
+            Number(isOthersLive(b, userId)) - Number(isOthersLive(a, userId))
+            || (getStart(a) === getStart(b) ? 0 : getStart(a) - getStart(b))
+        ))
         .slice(0, MAX_GROUPS)
 );
 

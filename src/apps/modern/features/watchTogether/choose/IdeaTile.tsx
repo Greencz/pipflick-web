@@ -19,12 +19,12 @@ export const Cover: FC<{ item?: BaseItemDto, name: string, isLink?: boolean }> =
 };
 
 /** Something this user could suggest. One press does it. */
-export const IdeaTile: FC<{ item: BaseItemDto, isBusy: boolean, onSuggest: (id: string) => void }> = ({ item, isBusy, onSuggest }) => {
-    const onClick = useCallback(() => onSuggest(item.Id!), [ item.Id, onSuggest ]);
+export const IdeaTile: FC<{ item: BaseItemDto, isBusy: boolean, onSuggest: (id: string, name: string) => void }> = ({ item, isBusy, onSuggest }) => {
     const name = item.Name ?? '';
+    const onClick = useCallback(() => onSuggest(item.Id!, name), [ item.Id, name, onSuggest ]);
     return (
         <li>
-            <button type='button' className='ideaTile' disabled={isBusy} onClick={onClick} aria-label={globalize.translate('ChooseSuggestTitle', name)}>
+            <button type='button' className='ideaTile' disabled={isBusy} onClick={onClick} aria-label={globalize.translate('ChooseThis', name)}>
                 <Cover item={item} name={name} />
                 <span className='ideaTile-name'>{name}</span>
             </button>

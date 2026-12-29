@@ -1,3 +1,4 @@
+import Event from '@mui/icons-material/Event';
 import QrCode2 from '@mui/icons-material/QrCode2';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -20,6 +21,8 @@ interface NewGroupProps {
     item?: WatchItem
     isBusy: boolean
     onCreate: (userIds: string[], name: string) => void
+    /** Together, but not now. */
+    onPlan: (userIds: string[], name: string) => void
     /** Nobody to choose from, or not the right ones. */
     onCreateAlone: () => void
     /** They have a group already, so go on with that one. */
@@ -27,7 +30,7 @@ interface NewGroupProps {
 }
 
 /** Choose people, give it a name, create it. */
-const NewGroup: FC<NewGroupProps> = ({ groups, people, item, isBusy, onCreate, onCreateAlone, onUse }) => {
+const NewGroup: FC<NewGroupProps> = ({ groups, people, item, isBusy, onCreate, onPlan, onCreateAlone, onUse }) => {
     const { user } = useApi();
     const [ selected, setSelected ] = useState<string[]>([]);
     const [ name, setName ] = useState('');
@@ -40,6 +43,8 @@ const NewGroup: FC<NewGroupProps> = ({ groups, people, item, isBusy, onCreate, o
         if (existing) onUse(existing.Id);
         else onCreate(selected, name.trim());
     }, [ existing, isBusy, name, onCreate, onUse, selected ]);
+
+    const onPlanClick = useCallback(() => onPlan(selected, name.trim()), [ name, onPlan, selected ]);
 
     let label = item ? 'WatchTogetherCreateStart' : 'WatchTogetherMakeGroup';
     if (existing) label = item ? 'WatchTogetherStart' : 'WatchTogetherOpenGroup';
@@ -67,6 +72,11 @@ const NewGroup: FC<NewGroupProps> = ({ groups, people, item, isBusy, onCreate, o
                     <Button type='submit' fullWidth variant='contained' size='large' disabled={isBusy || !selected.length} sx={{ minHeight: 52 }}>
                         {globalize.translate(label)}
                     </Button>
+                    {selected.length > 0 && (
+                        <Button fullWidth variant='outlined' size='large' startIcon={<Event />} onClick={onPlanClick} disabled={isBusy} sx={{ mt: 1, minHeight: 48 }}>
+                            {globalize.translate('PlanLater')}
+                        </Button>
+                    )}
                     {!selected.length && (
                         <Typography variant='body2' sx={{ mt: 1, color: 'text.secondary', textAlign: 'center' }}>{globalize.translate('WatchTogetherPickFirst')}</Typography>
                     )}

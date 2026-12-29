@@ -9,18 +9,16 @@ import toast from 'components/toast/toast';
 import { useApi } from 'hooks/useApi';
 import globalize from 'lib/globalize';
 
-import { type CheckedLink, getProblem, type LinkProblem } from '../links/types';
-import WatchLinkForm from '../links/WatchLinkForm';
+import { getProblem, type LinkProblem } from '../links/types';
 import type { WatchGroup, WatchItem } from '../types';
 import { isOthersLive, listNames } from '../utils';
 import { watchTogether } from '../watchTogether';
 import { decide, finish, suggest, takeBack, useSuggestions, vote } from './api';
-import { IdeaTile } from './IdeaTile';
+import PickIdeas from './PickIdeas';
 import { getLeaders, getSilent, MAX_SUGGESTIONS } from './rules';
 import { startPick } from './startPick';
 import SuggestionRow from './SuggestionRow';
 import type { NewPick } from './types';
-import { useIdeas } from './useIdeas';
 
 import './choose.scss';
 
@@ -42,7 +40,6 @@ const ChoosePage: FC<ChoosePageProps> = ({ group, item, isConnected }) => {
 
     const ids = useMemo(() => (suggestions ?? []).flatMap(i => i.Pick.ItemId ?? []), [ suggestions ]);
     const { data: items } = useItems(ids);
-    const ideas = useIdeas(group, ids);
 
     const leaders = getLeaders(suggestions ?? []);
     const silent = getSilent(group, suggestions ?? [], userId);
@@ -68,25 +65,19 @@ const ChoosePage: FC<ChoosePageProps> = ({ group, item, isConnected }) => {
         setProblem(found ?? 'Failed');
     }, []);
 
-    const add = useCallback(async (pick: NewPick, name?: string) => {
+    const add = useCallback(async (pick: NewPick, name: string) => {
         setProblem(undefined);
-        await suggest(api!, group.Id, pick);
-        toast(name ? globalize.translate('ChooseSuggested', name) : globalize.translate('ChooseSuggestedIt'));
+        setIsBusy(true);
+        try {
+            await suggest(api!, group.Id, pick);
+            toast(globalize.translate('ChooseSuggested', name));
+        } finally {
+            setIsBusy(false);
+        }
     }, [ api, group.Id ]);
-    const onIdea = useCallback((id: string) => {
-        setIsBusy(true);
-        const name = [ ...ideas.saved, ...ideas.unseen ].find(i => i.Id === id)?.Name ?? undefined;
-        add({ itemId: id }, name).catch(fail).finally(() => setIsBusy(false));
-    }, [ add, fail, ideas ]);
     const onItem = useCallback(() => {
-        if (!item) return;
-        setIsBusy(true);
-        add(item.link ? { link: item.link } : { itemId: item.id }, item.name).catch(fail).finally(() => setIsBusy(false));
+        if (item) add(item.link ? { link: item.link } : { itemId: item.id }, item.name).catch(fail);
     }, [ add, fail, item ]);
-    // The form says itself what is wrong
-    const onLink = useCallback((link: CheckedLink) => add({ link }, link.title), [ add ]);
-    const onFilm = useCallback((id: string) => add({ itemId: id }), [ add ]);
-
     const onVote = useCallback((id: string, isWanted: boolean) => {
         setProblem(undefined);
         vote(api!, group.Id, id, userId, isWanted).catch(fail);
@@ -163,19 +154,7 @@ const ChoosePage: FC<ChoosePageProps> = ({ group, item, isConnected }) => {
                     {isItemNew && (
                         <Button variant='outlined' size='large' onClick={onItem} disabled={isBusy} sx={{ minHeight: 48 }}>{globalize.translate('ChooseSuggestTitle', item.name)}</Button>
                     )}
-                    <WatchLinkForm onLink={onLink} onFilm={onFilm} hasSeries />
-                    {ideas.saved.length > 0 && (
-                        <>
-                            <Typography variant='h4' sx={{ fontSize: '1rem', color: 'text.secondary' }}>{globalize.translate('ChooseFromLists')}</Typography>
-                            <ul className='ideas'>{ideas.saved.map(i => <IdeaTile key={i.Id} item={i} isBusy={isBusy} onSuggest={onIdea} />)}</ul>
-                        </>
-                    )}
-                    {ideas.unseen.length > 0 && (
-                        <>
-                            <Typography variant='h4' sx={{ fontSize: '1rem', color: 'text.secondary' }}>{globalize.translate('ChooseUnseen')}</Typography>
-                            <ul className='ideas'>{ideas.unseen.map(i => <IdeaTile key={i.Id} item={i} isBusy={isBusy} onSuggest={onIdea} />)}</ul>
-                        </>
-                    )}
+                    <PickIdeas group={group} takenIds={ids} isBusy={isBusy} onPick={add} onError={fail} />
                 </Stack>
             )}
         </Stack>

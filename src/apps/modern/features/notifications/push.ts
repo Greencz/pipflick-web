@@ -5,7 +5,7 @@ import globalize from 'lib/globalize';
 import browser from 'scripts/browser';
 
 import { fetchDevices, refreshDevices, registerDevice, removeDevice } from './api';
-import { NOTICE_TEXTS, TEXTS_CACHE, TEXTS_URL } from './describe';
+import { LOCALE_KEY, NOTICE_TEXTS, TEXTS_CACHE, TEXTS_URL } from './describe';
 import type { Notice } from './types';
 
 /* eslint-disable compat/compat, @eslint-community/eslint-comments/disable-enable-pair -- getObstacle asks for everything that is used here */
@@ -72,7 +72,7 @@ let savedTexts: string | undefined;
 
 /** Keeps the texts for the service worker, which speaks no language itself. */
 const saveTexts = async () => {
-    const texts = JSON.stringify(Object.fromEntries(NOTICE_TEXTS.map(key => [ key, globalize.translate(key) ])));
+    const texts = JSON.stringify({ ...Object.fromEntries(NOTICE_TEXTS.map(key => [ key, globalize.translate(key) ])), [LOCALE_KEY]: globalize.getCurrentDateTimeLocale() });
     if (texts === savedTexts || !('caches' in window)) return;
     const cache = await caches.open(TEXTS_CACHE);
     await cache.put(TEXTS_URL, new Response(texts, { headers: { 'Content-Type': 'application/json' } }));

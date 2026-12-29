@@ -1,6 +1,7 @@
 import Bookmarks from '@mui/icons-material/Bookmarks';
 import ChatBubble from '@mui/icons-material/ChatBubble';
 import Download from '@mui/icons-material/Download';
+import Event from '@mui/icons-material/Event';
 import Group from '@mui/icons-material/Group';
 import Settings from '@mui/icons-material/Settings';
 import Storage from '@mui/icons-material/Storage';
@@ -27,6 +28,7 @@ import { getAgo, getNoticeText, openNotice } from './utils';
 
 const ICONS: Record<NoticeKind, ReactNode> = {
     Group: <BrandMark kind='together' size={34} />,
+    Plan: <Event />,
     Chat: <ChatBubble />,
     Request: <Download />,
     NewEpisode: <Tv />,

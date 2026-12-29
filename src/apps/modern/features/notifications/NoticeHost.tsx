@@ -13,7 +13,7 @@ import type { Notice, NoticeUpdate } from './types';
 import { getNoticeText } from './utils';
 
 /** A card in the corner asks about these already, with buttons to join. */
-const hasCard = ({ Event }: Notice) => Event === 'GroupInvited' || Event === 'GroupStarted';
+const hasCard = ({ Event }: Notice) => Event === 'GroupInvited' || Event === 'GroupStarted' || Event === 'PlanSoon';
 
 /** Says what just happened, and knows what was seen. Present on every page, also in the player. */
 const NoticeHost: FC = () => {
@@ -60,7 +60,7 @@ const NoticeHost: FC = () => {
         const onLook = () => {
             // eslint-disable-next-line compat/compat -- where it is missing, the page counts as visible
             if (document.hidden) return;
-            const seen = unread.filter(i => isAbout(i, pathname, search) || (isPanelOpen && i.Kind === 'Group')).map(i => i.Id);
+            const seen = unread.filter(i => isAbout(i, pathname, search) || (isPanelOpen && (i.Kind === 'Group' || i.Kind === 'Plan'))).map(i => i.Id);
             if (seen.length) markRead(api, seen).catch((err: unknown) => console.warn('[Notifications] could not mark them as read', err));
         };
         onLook();

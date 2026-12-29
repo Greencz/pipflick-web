@@ -1,6 +1,7 @@
 import type { BehindMode } from 'plugins/syncPlay/core/catchUp';
 
 import type { CheckedLink } from './links/types';
+import type { WatchPlan } from './plan/types';
 import type { Reaction } from './reactions/types';
 
 export type { BehindMode };
@@ -32,6 +33,8 @@ export interface WatchGroup {
     IsPaused: boolean
     /** How many titles the group votes about. */
     SuggestionCount?: number
+    /** When it meets next. */
+    Plan?: WatchPlan | null
     /** An invitation with a code still works, so somebody new can come at any time. */
     HasInvitation?: boolean
 }

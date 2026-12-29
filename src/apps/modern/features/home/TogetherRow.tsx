@@ -9,6 +9,9 @@ import type { SavedList } from 'apps/modern/features/social/types';
 import { getListName } from 'apps/modern/features/social/utils';
 import { useWatchGroups } from 'apps/modern/features/watchTogether/api';
 import PersonDot from 'apps/modern/features/watchTogether/PersonDot';
+import { getMyAnswer } from 'apps/modern/features/watchTogether/plan/describePlan';
+import { startPlan } from 'apps/modern/features/watchTogether/plan/startPlan';
+import { usePlanTime } from 'apps/modern/features/watchTogether/plan/usePlanTime';
 import type { WatchGroup } from 'apps/modern/features/watchTogether/types';
 import { describeGroup, getGroupName, isOthersLive } from 'apps/modern/features/watchTogether/utils';
 import { watchTogether } from 'apps/modern/features/watchTogether/watchTogether';
@@ -25,34 +28,48 @@ import './togetherRow.scss';
 const PICTURE_WIDTH = 700;
 const POSTERS = 3;
 
+/** What comes next says more than what was. */
+const getPictureId = (group: WatchGroup) => (group.Plan && !group.IsLive ? group.Plan.Pick?.ItemId : group.ItemId);
+
 const GroupCard: FC<{ group: WatchGroup, item?: BaseItemDto }> = ({ group, item }) => {
-    const { user, __legacyApiClient__: apiClient } = useApi();
+    const { api, user, __legacyApiClient__: apiClient } = useApi();
     const [ isBusy, setIsBusy ] = useState(false);
     const picture = item && apiClient ? getItemBackdropImageUrl(apiClient, item, { maxWidth: PICTURE_WIDTH }) : undefined;
 
-    const onContinue = useCallback(() => {
+    const run = useCallback((action: Promise<void>) => {
         setIsBusy(true);
-        watchTogether.connect(group.Id).catch((err: unknown) => {
+        action.catch((err: unknown) => {
             console.error('[TogetherRow] could not start', err);
             toast(globalize.translate('WatchTogetherFailed'));
         }).finally(() => setIsBusy(false));
-    }, [ group.Id ]);
+    }, []);
+    const onContinue = useCallback(() => run(watchTogether.connect(group.Id)), [ group.Id, run ]);
+    const onStart = useCallback(() => run(startPlan(api!, user!.Id!, group)), [ api, group, run, user ]);
+    const onOpen = useCallback(() => watchTogether.openPanel(undefined, group.Id), [ group.Id ]);
 
     const onVote = useCallback(() => watchTogether.openPanel(undefined, group.Id, 'choose'), [ group.Id ]);
 
-    const goOn = group.ItemId && (
-        <button type='button' className='togetherCard-action' disabled={isBusy} onClick={onContinue}>
-            {globalize.translate(isOthersLive(group, user?.Id) ? 'WatchTogetherJoin' : 'WatchTogetherContinue')}
-        </button>
-    );
-    const choose = !!group.SuggestionCount && (
-        <button type='button' className={`togetherCard-action${goOn ? ' togetherCard-second' : ''}`} onClick={onVote}>
-            {globalize.translate('ChooseCount', group.SuggestionCount)}
-        </button>
-    );
+    const isLive = isOthersLive(group, user?.Id);
+    const isNow = usePlanTime(group.Plan) && !isLive;
+    const { Plan: plan } = group;
+    const isAsked = !!plan && getMyAnswer(plan, user?.Id) === undefined;
+
+    // At most two, the most urgent first
+    const actions = [
+        isNow && { key: 'start', label: globalize.translate(plan!.Pick ? 'PlanStart' : 'Choose'), onClick: onStart },
+        isLive && { key: 'join', label: globalize.translate('WatchTogetherJoin'), onClick: onContinue },
+        !isNow && !isLive && isAsked && { key: 'answer', label: globalize.translate('PlanAsk'), onClick: onOpen },
+        !!group.SuggestionCount && { key: 'choose', label: globalize.translate('ChooseCount', group.SuggestionCount), onClick: onVote },
+        !isLive && group.ItemId && !plan && { key: 'continue', label: globalize.translate('WatchTogetherContinue'), onClick: onContinue },
+        !isNow && !isLive && !!plan && !isAsked && { key: 'open', label: globalize.translate('PlanShow'), onClick: onOpen }
+    ].filter(i => !!i).slice(0, 2);
+    const buttons = actions.map(({ key, label, onClick }, i) => (
+        <button key={key} type='button' className={`togetherCard-action${i ? ' togetherCard-second' : ''}`} disabled={isBusy} onClick={onClick}>{label}</button>
+    ));
+    const hasTwo = buttons.length > 1;
 
     return (
-        <li className={`togetherCard${goOn && choose ? ' togetherCard-group' : ''}`}>
+        <li className={`togetherCard${hasTwo ? ' togetherCard-group' : ''}`}>
             {picture && <img className='togetherCard-picture' src={picture} alt='' loading='lazy' />}
             <span className='togetherCard-shade' />
             <span className='togetherCard-people'>
@@ -65,9 +82,9 @@ const GroupCard: FC<{ group: WatchGroup, item?: BaseItemDto }> = ({ group, item 
                     <h3 className='togetherCard-name'>{globalize.translate('WatchTogetherWith', getGroupName(group, user?.Id))}</h3>
                     <p className='togetherCard-about'>{describeGroup(group, user?.Id)}</p>
                 </div>
-                {!(goOn && choose) && (goOn || choose)}
+                {!hasTwo && buttons}
             </div>
-            {goOn && choose && <div className='togetherCard-actions'>{goOn}{choose}</div>}
+            {hasTwo && <div className='togetherCard-actions'>{buttons}</div>}
         </li>
     );
 };
@@ -131,7 +148,7 @@ const TogetherRow: FC = () => {
 
     const shownGroups = useMemo(() => getHomeGroups(groups ?? [], user?.Id), [ groups, user?.Id ]);
     const shownLists = useMemo(() => getHomeLists(lists ?? []), [ lists ]);
-    const { data: items } = useItems(useMemo(() => shownGroups.flatMap(i => i.ItemId ?? []), [ shownGroups ]));
+    const { data: items } = useItems(useMemo(() => shownGroups.flatMap(i => getPictureId(i) ?? []), [ shownGroups ]));
 
     if (!people || !lists || user?.Policy?.SyncPlayAccess === 'None') return null;
 
@@ -148,7 +165,7 @@ const TogetherRow: FC = () => {
                 )}
             </div>
             <ul className='togetherRow-cards padded-left padded-right focuscontainer-x'>
-                {shownGroups.map(group => <GroupCard key={group.Id} group={group} item={items?.find(i => i.Id === group.ItemId)} />)}
+                {shownGroups.map(group => <GroupCard key={group.Id} group={group} item={items?.find(i => i.Id === getPictureId(group))} />)}
                 {shownLists.map(list => <ListCard key={list.Id} list={list} />)}
                 {hasFriends && <StartCard hasLink={!isLinkAbove} />}
                 {!hasFriends && !shownGroups.length && !shownLists.length && (

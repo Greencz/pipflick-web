@@ -20,6 +20,10 @@ import { isPageInUse } from 'scripts/keyboardNavigation';
 import { leaveGroup, refreshGroups, reportStatus, useWatchGroups } from './api';
 import { receiveMessage } from './chat';
 import { useSlots } from './links/slots';
+import { describePlan, getMyAnswer } from './plan/describePlan';
+import PlanAnswer from './plan/PlanAnswer';
+import StartCard from './plan/StartCard';
+import { useStarting } from './plan/usePlanTime';
 import { presence } from './presence';
 import { receiveReaction } from './reactions/reactions';
 import type { WatchGroup, WatchUpdate } from './types';
@@ -38,6 +42,7 @@ const connect = (groupId: string) => {
 
 const getMessage = (group: WatchGroup, userId?: string) => {
     if (!group.IsJoined) {
+        if (group.Plan) return globalize.translate('PlanInvites', group.InvitedBy ?? '', describePlan(group.Plan));
         return group.ItemName ?
             globalize.translate('WatchTogetherInvitesItem', group.InvitedBy ?? '', group.ItemName) :
             globalize.translate('WatchTogetherInvites', group.InvitedBy ?? '');
@@ -64,13 +69,16 @@ const Banner: FC<BannerProps> = ({ group, isSmall, onHide, onDecline }) => {
     const onHideClick = useCallback(() => onHide(group), [ group, onHide ]);
     const onDeclineClick = useCallback(() => onDecline(group), [ group, onDecline ]);
 
+    const isPlan = !group.IsJoined && !!group.Plan;
     const buttons = (
         <>
-            <Button variant='contained' size='large' onClick={onJoin} sx={{ flexGrow: 1, minHeight: isSmall ? 44 : 48 }}>{globalize.translate('WatchTogetherJoin')}</Button>
+            {isPlan ?
+                <PlanAnswer groupId={group.Id} isSmall={isSmall} /> :
+                <Button variant='contained' size='large' onClick={onJoin} sx={{ flexGrow: 1, minHeight: isSmall ? 44 : 48 }}>{globalize.translate('WatchTogetherJoin')}</Button>}
             <Button size='large' color='inherit' onClick={onHideClick} sx={{ minHeight: isSmall ? 44 : 48 }}>
                 {globalize.translate(group.IsJoined ? 'WatchTogetherNotNow' : 'WatchTogetherLater')}
             </Button>
-            {!group.IsJoined && (
+            {!group.IsJoined && !isPlan && (
                 <Button size='large' color='inherit' onClick={onDeclineClick} sx={{ minHeight: isSmall ? 44 : 48 }}>{globalize.translate('WatchTogetherDecline')}</Button>
             )}
         </>
@@ -102,7 +110,7 @@ const Banner: FC<BannerProps> = ({ group, isSmall, onHide, onDecline }) => {
                 <BrandMark kind='together' size={64} />
                 <Typography sx={{ fontWeight: 600 }}>{getMessage(group, user?.Id)}</Typography>
             </Stack>
-            <Stack direction='row' spacing={1}>{buttons}</Stack>
+            <Stack direction='row' spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>{buttons}</Stack>
         </Paper>
     );
 };
@@ -141,6 +149,7 @@ const WatchTogetherHost: FC = () => {
     const { notices, isListed } = useSlots();
     const { pathname } = useLocation();
     const [ dismissed, setDismissed ] = useState<string[]>([]);
+    const starting = useStarting(groups, user?.Id);
     const before = useRef<WatchGroup[] | null>(null);
 
     useEffect(() => {
@@ -206,6 +215,8 @@ const WatchTogetherHost: FC = () => {
     }, [ groups, user?.Id ]);
 
     const onHide = useCallback((group: WatchGroup) => setDismissed(ids => [ ...ids, group.Id ]), []);
+    /** A plan that is moved deserves a new question. */
+    const onHidePlan = useCallback((group: WatchGroup) => setDismissed(ids => [ ...ids, `${group.Id}${group.Plan?.StartsAt}` ]), []);
     const onDecline = useCallback((group: WatchGroup) => {
         onHide(group);
         if (!api) return;
@@ -220,13 +231,19 @@ const WatchTogetherHost: FC = () => {
     const banners = groups.filter(group => (
         group.Id !== connectedId
         && !dismissed.includes(group.Id)
+        && !(group.Plan && !group.IsJoined && getMyAnswer(group.Plan, user.Id) === false)
         && (!group.IsJoined || (group.IsLive && getWatchingNames(group, user.Id).length > 0))
     ));
 
-    const isShowingBanners = !waiting && !isConnecting && !isListed && banners.length > 0;
+    const starts = starting.filter(group => group.Id !== connectedId && !dismissed.includes(`${group.Id}${group.Plan?.StartsAt}`));
+
+    const isShowingBanners = !waiting && !isConnecting && !isListed && banners.length + starts.length > 0;
     const isAtTop = BUTTONS_BELOW.includes(pathname);
     // One at a time where somebody watches or writes, the next one comes after it
-    const cards = banners.slice(0, notices || isAtTop ? 1 : 2).map(group => <Banner key={group.Id} group={group} isSmall={!!notices || isAtTop} onHide={onHide} onDecline={onDecline} />);
+    const cards = [
+        ...starts.map(group => <StartCard key={`plan-${group.Id}`} group={group} onHide={onHidePlan} />),
+        ...banners.map(group => <Banner key={group.Id} group={group} isSmall={!!notices || isAtTop} onHide={onHide} onDecline={onDecline} />)
+    ].slice(0, notices || isAtTop ? 1 : 2);
 
     return (
         <>

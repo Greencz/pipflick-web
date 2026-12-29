@@ -1,11 +1,13 @@
 import type { RequestProblem } from '../requests/types';
 
 /** What can be switched on and off, in the order it is shown. */
-export const NOTICE_KINDS = [ 'Group', 'Chat', 'Request', 'NewEpisode', 'Friend', 'List', 'AdminRequest', 'AdminDisk' ] as const;
+export const NOTICE_KINDS = [ 'Group', 'Plan', 'Chat', 'Request', 'NewEpisode', 'Friend', 'List', 'AdminRequest', 'AdminDisk' ] as const;
 
 export type NoticeKind = typeof NOTICE_KINDS[number];
 
-export type NoticeEvent = 'Test' | 'GroupInvited' | 'GroupStarted' | 'GroupJoined' | 'ChoiceStarted' | 'ChatMessage' |
+export type NoticeEvent = 'Test' | 'GroupInvited' | 'GroupStarted' | 'GroupJoined' | 'ChoiceStarted' |
+    'PlanMade' | 'PlanChanged' | 'PlanCancelled' | 'PlanSoon' | 'PlanAccepted' | 'PlanDeclined' |
+    'ChatMessage' |
     'RequestApproved' | 'RequestDeclined' | 'RequestPartlyHere' | 'RequestHere' | 'RequestStuck' | 'RequestAsked' | 'RequestStarted' |
     'DiskFull' | 'FriendAsked' | 'FriendAccepted' | 'NewEpisodes' | 'ListAdded';
 
@@ -28,6 +30,8 @@ export interface NoticeDetails {
     EpisodesWanted?: number | null
     Reason?: string | null
     Problem?: RequestProblem | null
+    /** When a group meets, in UTC. */
+    StartsAt?: string | null
     /** What somebody wrote. */
     Text?: string | null
 }

@@ -1,4 +1,5 @@
 import AddLink from '@mui/icons-material/AddLink';
+import Event from '@mui/icons-material/Event';
 import HowToVote from '@mui/icons-material/HowToVote';
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
@@ -21,6 +22,7 @@ import { useSlots } from './links/slots';
 import UpNext from './links/UpNext';
 import PeoplePicker from './PeoplePicker';
 import PersonDot from './PersonDot';
+import PlanCard from './plan/PlanCard';
 import type { BehindMode, WatchGroup, WatchGroupMember, WatchItem } from './types';
 import { getStartLabel, listNames } from './utils';
 
@@ -50,12 +52,14 @@ interface GroupDetailsProps {
     onLink: () => void
     /** Lets everybody vote about what to watch. */
     onChoose: () => void
+    /** Sets a day and a time, or changes them. */
+    onPlan: () => void
     onLeft: () => void
     onError: () => void
 }
 
 /** Who is in a group, its settings, and the way out. */
-const GroupDetails: FC<GroupDetailsProps> = ({ group, item, isNew, isInvitationWanted, isConnected, isBusy, onStart, onChooseFilm, onLink, onChoose, onLeft, onError }) => {
+const GroupDetails: FC<GroupDetailsProps> = ({ group, item, isNew, isInvitationWanted, isConnected, isBusy, onStart, onChooseFilm, onLink, onChoose, onPlan, onLeft, onError }) => {
     const { api, user } = useApi();
     const [ isInviting, setIsInviting ] = useState(false);
     const [ selected, setSelected ] = useState<string[]>([]);
@@ -105,6 +109,7 @@ const GroupDetails: FC<GroupDetailsProps> = ({ group, item, isNew, isInvitationW
                     {invited.length > 0 && ` ${globalize.translate('WatchTogetherInvitationSent', listNames(invited))}`}
                 </Alert>
             )}
+            {group.Plan && <PlanCard group={group} plan={group.Plan} onChange={onPlan} />}
             {!isConnected && (startLabel ? (
                 <Button variant='contained' size='large' onClick={onStartClick} disabled={isBusy} sx={{ minHeight: 52 }}>{globalize.translate(startLabel)}</Button>
             ) : (
@@ -116,9 +121,14 @@ const GroupDetails: FC<GroupDetailsProps> = ({ group, item, isNew, isInvitationW
             {!isConnected && !item && (
                 <Button variant='outlined' size='large' startIcon={<AddLink />} onClick={onLink} disabled={isBusy} sx={{ minHeight: 48 }}>{globalize.translate('WatchLink')}</Button>
             )}
-            <Button variant='outlined' size='large' startIcon={<HowToVote />} onClick={onChoose} sx={{ minHeight: 48 }}>
-                {group.SuggestionCount ? globalize.translate('ChooseCount', group.SuggestionCount) : globalize.translate('Choose')}
-            </Button>
+            <Stack direction='row' spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
+                <Button variant='outlined' size='large' startIcon={<HowToVote />} onClick={onChoose} sx={{ flex: '1 1 auto', minHeight: 48 }}>
+                    {group.SuggestionCount ? globalize.translate('ChooseCount', group.SuggestionCount) : globalize.translate('Choose')}
+                </Button>
+                {!group.Plan && (
+                    <Button variant='outlined' size='large' startIcon={<Event />} onClick={onPlan} sx={{ flex: '1 1 auto', minHeight: 48 }}>{globalize.translate('Plan')}</Button>
+                )}
+            </Stack>
             {/* The page of links shows it anyway */}
             {isConnected && !panel && <UpNext group={group} />}
             <Stack spacing={1.5}>
