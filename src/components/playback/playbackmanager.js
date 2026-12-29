@@ -37,6 +37,7 @@ import { getMediaError } from 'utils/mediaError';
 import { bindSkipSegment } from './skipsegment.ts';
 import { reloadTimings } from './subtitleTimings';
 import { findStream, getChosenTrack, rememberTrack } from './trackChoice';
+import { waitForServer } from './waitForServer';
 import * as bitrateTest from 'utils/bitrateTest';
 
 const UNLIMITED_ITEMS = -1;
@@ -1839,6 +1840,7 @@ export class PlaybackManager {
             const playerData = getPlayerData(player);
 
             playerData.streamInfo = streamInfo;
+            player.isPausedByPerson = false;
 
             return player.play(streamInfo).then(function () {
                 playerData.isChangingStream = false;
@@ -2804,6 +2806,7 @@ export class PlaybackManager {
                     playerData.isChangingStream = false;
                     playerData.maxStreamingBitrate = maxBitrate;
                     playerData.streamInfo = streamInfo;
+                    player.isPausedByPerson = false;
 
                     return player.play(streamInfo).then(function () {
                         loading.hide();
@@ -3525,11 +3528,36 @@ export class PlaybackManager {
         }
 
         /**
+         * The browser gives up on a film when the connection drops, and without the server nothing else can be
+         * asked for. So the same film goes on once the server answers again, or when it is played again if
+         * somebody paused it.
+         */
+        function continueWithServer(player, e, streamInfo) {
+            if (streamInfo.isWaitingForServer) return;
+            streamInfo.isWaitingForServer = true;
+
+            const apiClient = ServerConnections.getApiClient(streamInfo.item.ServerId);
+            const ask = () => fetch(apiClient.getUrl('System/Ping'), { cache: 'no-store' }).then(response => {
+                if (!response.ok) throw new Error('The server is not ready');
+                if (player.isPausedByPerson) throw new Error('Nobody wants to go on yet');
+            });
+            waitForServer(ask, () => getPlayerData(player).streamInfo === streamInfo && !streamInfo.ended).then(wasAway => {
+                streamInfo.isWaitingForServer = false;
+                if (wasAway) {
+                    changeStream(player, getCurrentTicks(player) || streamInfo.playerStartPositionTicks, {});
+                } else if (wasAway === false) {
+                    onPlaybackError.call(player, e, { type: MediaError.NETWORK_ERROR, streamInfo, isServerThere: true });
+                }
+            });
+        }
+
+        /**
          * Playback error handler.
          * @param {Error} e
          * @param {object} error
          * @param {object} error.streamInfo
          * @param {MediaError} error.type
+         * @param {boolean} [error.isServerThere] Whether the server just answered
          */
         function onPlaybackError(e, error) {
             const player = this;
@@ -3540,6 +3568,11 @@ export class PlaybackManager {
             console.warn('[playbackmanager] onPlaybackError:', e, error);
 
             const streamInfo = error.streamInfo || getPlayerData(player).streamInfo;
+
+            if (errorType === MediaError.NETWORK_ERROR && streamInfo?.item?.Id && !error.isServerThere) {
+                continueWithServer(player, e, streamInfo);
+                return;
+            }
 
             if (streamInfo?.url) {
                 const isAlreadyFallbacking = streamInfo.url.toLowerCase().includes('transcodereasons');
@@ -4145,12 +4178,14 @@ export class PlaybackManager {
 
     pause(player = this._currentPlayer) {
         if (player) {
+            player.isPausedByPerson = !this.syncPlayEnabled;
             player.pause();
         }
     }
 
     unpause(player = this._currentPlayer) {
         if (player) {
+            player.isPausedByPerson = false;
             player.unpause();
         }
     }
