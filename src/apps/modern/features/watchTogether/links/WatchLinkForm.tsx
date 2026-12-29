@@ -83,12 +83,14 @@ interface WatchLinkFormProps {
     hasWholeSeries?: boolean
     /** Whoever opened it wants to write into it. */
     isWanted?: boolean
+    /** What is in it already. */
+    first?: string
 }
 
 /** A field for an address. Tries it here first, so that nobody in the group gets something that can't play. */
-const WatchLinkForm: FC<WatchLinkFormProps> = ({ onLink, onFilm, hasWholeSeries, isWanted }) => {
+const WatchLinkForm: FC<WatchLinkFormProps> = ({ onLink, onFilm, hasWholeSeries, isWanted, first }) => {
     const { api, user } = useApi();
-    const [ text, setText ] = useState('');
+    const [ text, setText ] = useState(() => (first ? tidy(first) : ''));
     const [ isBusy, setIsBusy ] = useState(false);
     const [ problem, setProblem ] = useState<LinkProblem | 'NotAdded' | 'Several'>();
     const place = useRef<HTMLDivElement>(null);

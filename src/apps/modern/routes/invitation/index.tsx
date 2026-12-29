@@ -1,6 +1,7 @@
 import React, { type FC, useState } from 'react';
 import { Navigate, useSearchParams } from 'react-router-dom';
 
+import OpenInApp from 'apps/modern/features/phone/OpenInApp';
 import { CODE_PARAM } from 'apps/modern/features/watchTogether/invitations/address';
 import Invitation, { wasUsed } from 'apps/modern/features/watchTogether/invitations/InvitationCard';
 import Page from 'components/Page';
@@ -20,6 +21,7 @@ const InvitationPage: FC = () => {
         <Page id='invitationPage' className='mainAnimatedPage libraryPage' title={globalize.translate('Invitation')} isBackButtonEnabled={false}>
             <div className='socialPage'>
                 <Invitation code={code} />
+                <OpenInApp fullWidth sx={{ mt: 3 }} />
             </div>
         </Page>
     );

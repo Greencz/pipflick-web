@@ -27,6 +27,9 @@ enum BounceRoutes {
     StartWizard = '/wizard/start'
 }
 
+/** Pages for people who have not signed in yet, also when they are the first page somebody opens. */
+const OPEN_PAGES = [ '/phone' ];
+
 type ConnectionRequiredProps = {
     level?: AccessLevelValue
 };
@@ -137,12 +140,17 @@ const ConnectionRequired: FunctionComponent<ConnectionRequiredProps> = ({
             }
         }
 
+        if (firstConnection.State === ConnectionState.ServerSignIn && OPEN_PAGES.includes(location.pathname)) {
+            setIsLoading(false);
+            return;
+        }
+
         // Bounce to the correct page in the login flow
         bounce(firstConnection)
             .catch(err => {
                 console.error('[ConnectionRequired] failed to bounce', err);
             });
-    }, [bounce, navigate]);
+    }, [bounce, location.pathname, navigate]);
 
     const validateUserAccess = useCallback(async () => {
         const client = ServerConnections.currentApiClient();

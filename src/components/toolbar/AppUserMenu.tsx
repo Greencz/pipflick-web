@@ -9,6 +9,7 @@ import Download from '@mui/icons-material/Download';
 import Edit from '@mui/icons-material/Edit';
 import Group from '@mui/icons-material/Group';
 import Logout from '@mui/icons-material/Logout';
+import PhoneAndroid from '@mui/icons-material/PhoneAndroid';
 import PhonelinkLock from '@mui/icons-material/PhonelinkLock';
 import Settings from '@mui/icons-material/Settings';
 import Storage from '@mui/icons-material/Storage';
@@ -21,6 +22,8 @@ import MenuItem from '@mui/material/MenuItem';
 import React, { FC, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 
+import { useOfferedApp } from 'apps/modern/features/phone/api';
+import { isInApp } from 'apps/modern/features/phone/phone';
 import { useRequestNews, useRequests } from 'apps/modern/features/requests/api';
 import { usePeople } from 'apps/modern/features/social/api';
 import { appHost } from 'components/apphost';
@@ -47,6 +50,7 @@ const AppUserMenu: FC<AppUserMenuProps> = ({
     const { data: requests } = useRequests();
     const requestNews = useRequestNews();
     const asking = people?.filter(i => i.State === 'AskedYou').length;
+    const { data: offeredApp } = useOfferedApp();
     const { data: isQuickConnectEnabled } = useQuickConnectEnabled();
 
     const onDownloadManagerClick = useCallback(() => {
@@ -166,7 +170,18 @@ const AppUserMenu: FC<AppUserMenuProps> = ({
                 </MenuItem>
             )}
 
-            {appHost.supports(AppFeature.ClientSettings) && (
+            {(isInApp() || offeredApp) && (
+                <MenuItem component={Link} to='/phone' onClick={onMenuClose}>
+                    <ListItemIcon>
+                        <PhoneAndroid />
+                    </ListItemIcon>
+                    <ListItemText>
+                        {globalize.translate(isInApp() ? 'PhoneThis' : 'PhoneApp')}
+                    </ListItemText>
+                </MenuItem>
+            )}
+
+            {appHost.supports(AppFeature.ClientSettings) && !isInApp() && (
                 <MenuItem
                     onClick={onClientSettingsClick}
                 >

@@ -7,6 +7,8 @@ import React, { type FC, useCallback, useState } from 'react';
 import { useApi } from 'hooks/useApi';
 import globalize from 'lib/globalize';
 
+import { askPhone, isInApp } from '../phone/phone';
+
 import { refreshDevices, removeDevice, sendTest, useDevices } from './api';
 import { getObstacle, turnOffPush, turnOnPush } from './push';
 import type { PushDevice } from './types';
@@ -29,6 +31,13 @@ const DeviceRow: FC<DeviceRowProps> = ({ device, isBusy, onRemove }) => {
             <Button color='inherit' variant='outlined' onClick={onClick} disabled={isBusy} aria-label={globalize.translate('NoticeDeviceRemove', device.Name)} sx={{ minHeight: 44 }}>{globalize.translate('ButtonRemove')}</Button>
         </Stack>
     );
+};
+
+/** The phone asks only once or twice. After that, only its settings help. */
+const NOT_ALLOWED_IN_APP = 'NoticeNotAllowedInApp';
+
+const openPhoneSettings = () => {
+    askPhone('pushSettings').catch((err: unknown) => console.warn('[Notifications] the settings of the phone did not open', err));
 };
 
 const TITLE = { mb: 1, fontSize: '1.1rem', color: 'text.secondary' } as const;
@@ -55,7 +64,7 @@ const PushSettings: FC = () => {
     }, []);
 
     const onTurnOn = useCallback(() => run(async () => (
-        await turnOnPush(api!, user!.Id!) ? undefined : { key: 'NoticeNotAllowedYet', severity: 'info' }
+        await turnOnPush(api!, user!.Id!) ? undefined : { key: isInApp() ? NOT_ALLOWED_IN_APP : 'NoticeNotAllowedYet', severity: 'info' }
     ), 'NoticeTurnOnFailed'), [ api, run, user ]);
     const onRemove = useCallback((device: PushDevice) => run(async () => {
         if (device.IsThis && !getObstacle()) {
@@ -96,7 +105,15 @@ const PushSettings: FC = () => {
                     </>
                 )}
                 <div role='status'>
-                    {message && <Alert severity={message.severity} sx={{ mt: 2 }}>{globalize.translate(message.key)}</Alert>}
+                    {message && (
+                        <Alert
+                            severity={message.severity}
+                            sx={{ mt: 2 }}
+                            action={message.key === NOT_ALLOWED_IN_APP && <Button color='inherit' onClick={openPhoneSettings} sx={{ minHeight: 44 }}>{globalize.translate('Settings')}</Button>}
+                        >
+                            {globalize.translate(message.key)}
+                        </Alert>
+                    )}
                 </div>
             </Stack>
             {data.Devices.length > 0 && (

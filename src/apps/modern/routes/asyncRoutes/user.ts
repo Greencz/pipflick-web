@@ -12,6 +12,7 @@ export const ASYNC_USER_ROUTES: AsyncRoute[] = [
     { path: 'notificationsettings', type: AppType.Modern },
     { path: 'requests', type: AppType.Modern },
     { path: 'statistics', type: AppType.Modern },
+    { path: 'together', type: AppType.Modern },
     { path: 'watch', type: AppType.Modern },
     { path: 'livetv', type: AppType.Modern },
     { path: 'movies', type: AppType.Modern },

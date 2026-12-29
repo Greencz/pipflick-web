@@ -55,6 +55,8 @@ interface State {
     panelPage?: PanelPage
     /** The panel starts with the field for an address. */
     isLinkWanted?: boolean
+    /** What another app shared, to begin with. */
+    linkText?: string
 }
 
 const sleep = (ms: number) => new Promise(resolve => {
@@ -202,9 +204,12 @@ class WatchTogether {
     }
 
     /** Asks for an address first, and then for the people. */
-    openLinkPanel = () => {
-        this.setState({ isPanelOpen: true, panelRequest: this.state.panelRequest + 1, isLinkWanted: true, panelGroupId: undefined, panelPage: undefined, item: undefined });
-    };
+    openLinkPanel = () => this.openShared();
+
+    /** The same, with what another app shared in the field already. */
+    openShared(text?: string) {
+        this.setState({ isPanelOpen: true, panelRequest: this.state.panelRequest + 1, isLinkWanted: true, linkText: text, panelGroupId: undefined, panelPage: undefined, item: undefined });
+    }
 
     /** Goes on to the people, with an address that plays. */
     chooseLink(link: CheckedLink) {

@@ -158,7 +158,7 @@ const getTitle = (userId?: string, group?: WatchGroup, page?: PanelPage | 'link'
 /** Everything about watching together: pick people, start, and look after a group. */
 const WatchTogetherPanel: FC = () => {
     const { api, user } = useApi();
-    const { isPanelOpen, panelRequest, isLinkWanted, item, connectedId, panelGroupId, panelPage } = useWatchTogether();
+    const { isPanelOpen, panelRequest, isLinkWanted, linkText, item, connectedId, panelGroupId, panelPage } = useWatchTogether();
     const { data: groups = [] } = useWatchGroups();
     const { data: people } = useWatchPeople(isPanelOpen);
     const { panel } = useSlots();
@@ -336,7 +336,7 @@ const WatchTogetherPanel: FC = () => {
             <DialogContent sx={isLinkOpen ? { flexGrow: 0 } : undefined}>
                 {hasFailed && <Alert severity='error' sx={{ mb: 2 }}>{globalize.translate('WatchTogetherFailed')}</Alert>}
 
-                {isLinkOpen && <WatchLinkForm onLink={onLink} isWanted />}
+                {isLinkOpen && <WatchLinkForm key={panelRequest} onLink={onLink} first={linkText} isWanted />}
                 {!isLinkOpen && details && (
                     <PageOfGroup
                         key={details.Id}

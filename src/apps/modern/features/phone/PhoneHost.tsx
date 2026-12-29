@@ -1,0 +1,81 @@
+import Button from '@mui/material/Button';
+import Paper from '@mui/material/Paper';
+import Typography from '@mui/material/Typography';
+import React, { type FC, useCallback, useState } from 'react';
+import { useLocation } from 'react-router-dom';
+
+import toast from 'components/toast/toast';
+import { useApi } from 'hooks/useApi';
+import globalize from 'lib/globalize';
+
+import { useDevices } from '../notifications/api';
+import { turnOnPush } from '../notifications/push';
+import CardStack from '../watchTogether/CardStack';
+
+import { useAppState } from './api';
+import { isInApp } from './phone';
+import UpdateNow from './UpdateNow';
+
+const LATER_KEY = 'pipflick-update-later';
+const getOfferKey = (userId: string) => `pipflick-offer-${userId}`;
+
+/** Asks once, in words of our own, before Android asks in its own. */
+const Offer: FC<{ onDone: () => void }> = ({ onDone }) => {
+    const { api, user } = useApi();
+    const { data: devices } = useDevices();
+    const [ isBusy, setIsBusy ] = useState(false);
+    const onYes = useCallback(() => {
+        setIsBusy(true);
+        turnOnPush(api!, user!.Id!).then(isOn => toast(globalize.translate(isOn ? 'PhoneOfferDone' : 'NoticeNotAllowedInApp'))).catch((err: unknown) => {
+            console.warn('[Phone] notifications were not turned on', err);
+            toast(globalize.translate('NoticeTurnOnFailed'));
+        }).finally(onDone);
+    }, [ api, onDone, user ]);
+
+    if (!devices || devices.Devices.some(i => i.IsThis)) return null;
+    return (
+        <CardStack>
+            <Paper elevation={8} role='region' aria-label={globalize.translate('PhoneNotices')} sx={{ p: 2, borderRadius: 3, pointerEvents: 'auto' }}>
+                <Typography sx={{ mb: 1.5, fontWeight: 600 }}>{globalize.translate('PhoneOffer')}</Typography>
+                <Button variant='contained' onClick={onYes} disabled={isBusy} sx={{ mr: 1, minHeight: 48 }}>{globalize.translate(isBusy ? 'NoticeTurningOn' : 'PhoneOfferYes')}</Button>
+                <Button color='inherit' onClick={onDone} disabled={isBusy} sx={{ minHeight: 48 }}>{globalize.translate('WatchTogetherNotNow')}</Button>
+            </Paper>
+        </CardStack>
+    );
+};
+
+/** What the app has to say on the home page: that there is a newer one, and once whether it may tell what is new. */
+const PhoneHost: FC = () => {
+    const { user } = useApi();
+    const { pathname } = useLocation();
+    const { data: state, refetch } = useAppState();
+    const [ later, setLater ] = useState(() => localStorage.getItem(LATER_KEY) ?? undefined);
+    const [ isAsked, setIsAsked ] = useState(false);
+    const update = state?.update?.version;
+    const isPutOff = update === later;
+    const offerKey = user?.Id && getOfferKey(user.Id);
+
+    const onLater = useCallback(() => {
+        if (!update) return;
+        localStorage.setItem(LATER_KEY, update);
+        setLater(update);
+    }, [ update ]);
+    const onAsked = useCallback(() => {
+        if (offerKey) localStorage.setItem(offerKey, '1');
+        setIsAsked(true);
+    }, [ offerKey ]);
+
+    if (!isInApp() || !offerKey || pathname !== '/home') return null;
+    if (state?.update && !isPutOff) {
+        return (
+            <CardStack>
+                <UpdateNow state={state} onStarted={refetch}>
+                    <Button color='inherit' onClick={onLater} sx={{ mt: 1.5, minHeight: 48 }}>{globalize.translate('WatchTogetherLater')}</Button>
+                </UpdateNow>
+            </CardStack>
+        );
+    }
+    return isAsked || localStorage.getItem(offerKey) ? null : <Offer onDone={onAsked} />;
+};
+
+export default PhoneHost;
