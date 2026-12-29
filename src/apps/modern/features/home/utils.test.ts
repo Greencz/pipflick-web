@@ -23,6 +23,20 @@ describe('getHomeGroups', () => {
         const groups = [ group('a', { IsJoined: false }), group('b', { Members: [ me ] }), group('c', { ItemId: null }) ];
         expect(getHomeGroups(groups, 'me')).toEqual([]);
     });
+
+    it('has groups that vote or plan, the next evening right after whoever is watching', () => {
+        const plan = (StartsAt: string) => ({ ItemId: null, Plan: { StartsAt, CreatedBy: 'me', IsOpen: true, Coming: [], NotComing: [] } });
+        const groups = [
+            group('film'),
+            group('votes', { ItemId: null, SuggestionCount: 2 }),
+            group('later', plan('2027-01-03T19:00:00Z')),
+            group('sooner', plan('2027-01-02T19:00:00Z')),
+            group('live', { IsLive: true, Members: [ me, { ...anna, IsConnected: true } ] })
+        ];
+        const shown = getHomeGroups(groups, 'me').map(i => i.Id);
+        expect(shown.slice(0, 3)).toEqual([ 'live', 'sooner', 'later' ]);
+        expect(getHomeGroups(groups.slice(0, 2), 'me').map(i => i.Id)).toEqual([ 'film', 'votes' ]);
+    });
 });
 
 describe('getHomeLists', () => {
