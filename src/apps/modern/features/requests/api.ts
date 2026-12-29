@@ -202,6 +202,6 @@ export const hideRequest = (api: Api, id: string, isHidden: boolean) => change(a
 
 export const markRequestsSeen = (api: Api) => request<void>(api, 'POST', 'Requests/Seen');
 
-export const saveRequestSettings = (api: Api, { NeedsApproval, KeepFreeGigabytes, Qualities, UsualQuality }: Omit<RequestSettings, 'Disks'>) => (
+export const saveRequestSettings = (api: Api, { NeedsApproval, KeepFreeGigabytes, Qualities, UsualQuality }: Omit<RequestSettings, 'Disks' | 'Sizes'>) => (
     change(api, 'POST', 'Requests/Settings', { NeedsApproval, KeepFreeGigabytes, Qualities, UsualQuality })
 );

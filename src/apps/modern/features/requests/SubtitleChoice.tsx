@@ -41,7 +41,7 @@ const LanguageChip: FC<LanguageChipProps> = ({ tag, isOn, onToggle }) => {
 };
 
 /** The languages of the subtitles that come with a film. */
-const SubtitleChoice: FC<{ picks: SubtitlePicks }> = ({ picks: { chosen, shown, focus, onToggle, onOpen } }) => {
+const SubtitleChoice: FC<{ picks: SubtitlePicks, title?: string, help?: string }> = ({ picks: { chosen, shown, focus, onToggle, onOpen }, title, help }) => {
     const root = useRef<HTMLDivElement>(null);
 
     // Back from the list, which had taken the place of all this
@@ -51,7 +51,7 @@ const SubtitleChoice: FC<{ picks: SubtitlePicks }> = ({ picks: { chosen, shown, 
 
     return (
         <Box ref={root} role='group' aria-labelledby='subtitleChoice' sx={{ mt: 2.5, mb: 1 }}>
-            <Typography id='subtitleChoice' sx={{ mb: 1, fontWeight: 600 }}>{globalize.translate('RequestSubtitles')}</Typography>
+            <Typography id='subtitleChoice' sx={{ mb: 1, fontWeight: 600 }}>{title ?? globalize.translate('RequestSubtitles')}</Typography>
             <Stack direction='row' sx={{ flexWrap: 'wrap', gap: 1 }}>
                 {shown.map(tag => <LanguageChip key={tag} tag={tag} isOn={chosen.includes(tag)} onToggle={onToggle} />)}
                 <Chip
@@ -65,7 +65,7 @@ const SubtitleChoice: FC<{ picks: SubtitlePicks }> = ({ picks: { chosen, shown, 
                     sx={{ minHeight: 44, borderRadius: 22, fontSize: '0.95rem' }}
                 />
             </Stack>
-            <Typography variant='body2' sx={{ mt: 1, color: 'text.secondary' }}>{globalize.translate(chosen.length ? 'RequestSubtitlesHelp' : 'RequestSubtitlesNone')}</Typography>
+            <Typography variant='body2' sx={{ mt: 1, color: 'text.secondary' }}>{help ?? globalize.translate(chosen.length ? 'RequestSubtitlesHelp' : 'RequestSubtitlesNone')}</Typography>
         </Box>
     );
 };

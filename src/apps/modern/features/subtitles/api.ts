@@ -33,8 +33,10 @@ export const downloadSubtitles = (api: Api, sourceId: string, id: string) => (
     request<SubtitleDownload>(api, 'POST', `Videos/${sourceId}/Subtitles/Search/${encodeURIComponent(id)}`)
 );
 
+export const SUBTITLE_LANGUAGES_KEY = [ 'SubtitleLanguages' ];
+
 const getLanguagesQuery = (api: Api, userId: string) => ({
-    queryKey: [ 'SubtitleLanguages', api.basePath, userId ],
+    queryKey: [ ...SUBTITLE_LANGUAGES_KEY, api.basePath, userId ],
     queryFn: () => request<SubtitleLanguages>(api, 'GET', 'Subtitles/Languages'),
     // Bazarr may answer again, or be connected, a moment later
     staleTime: ({ state }: { state: { data?: SubtitleLanguages } }) => (state.data?.State === 'Done' ? 5 : 1) * 60 * 1000

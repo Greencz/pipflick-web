@@ -7,10 +7,11 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 
 import { saveSetupStep, useConnectedApps } from 'apps/dashboard/features/connectedApps/api';
 import Progress from 'apps/dashboard/features/connectedApps/Progress';
-import ChoiceStep from 'apps/dashboard/features/connectedApps/steps/ChoiceStep';
 import ConnectStep from 'apps/dashboard/features/connectedApps/steps/ConnectStep';
 import FolderStep from 'apps/dashboard/features/connectedApps/steps/FolderStep';
+import LanguageStep from 'apps/dashboard/features/connectedApps/steps/LanguageStep';
 import ProofStep from 'apps/dashboard/features/connectedApps/steps/ProofStep';
+import QualityStep from 'apps/dashboard/features/connectedApps/steps/QualityStep';
 import ResultStep from 'apps/dashboard/features/connectedApps/steps/ResultStep';
 import StartStep from 'apps/dashboard/features/connectedApps/steps/StartStep';
 import type { SetupStep } from 'apps/dashboard/features/connectedApps/types';
@@ -59,11 +60,12 @@ export const Component = () => {
                 {!isPending && !apps && <Alert severity='error'>{globalize.translate('ConnectedAppsLoadError')}</Alert>}
                 {apps && step && (
                     <>
-                        <Progress step={step} />
+                        <Progress step={step} apps={apps} />
                         {step === 'Start' && <StartStep apps={apps} onNext={onNext} />}
                         {app && step === app && <ConnectStep key={step} kind={app} apps={apps} onNext={onNext} />}
                         {app && step === `${app}Folder` && <FolderStep key={step} kind={app} apps={apps} onNext={onNext} />}
-                        {app && (step === `${app}Quality` || step === `${app}Language`) && <ChoiceStep key={step} kind={app} apps={apps} onNext={onNext} />}
+                        {step === 'Quality' && <QualityStep apps={apps} onNext={onNext} />}
+                        {step === 'BazarrLanguage' && <LanguageStep apps={apps} onNext={onNext} />}
                         {step === 'Result' && <ResultStep apps={apps} onNext={onNext} onDone={onDone} />}
                         {step === 'Proof' && <ProofStep apps={apps} onNext={onNext} onDone={onDone} />}
                         {step !== 'Start' && <Button variant='text' color='inherit' startIcon={<ArrowBack />} onClick={onBack} sx={{ minHeight: 44, mt: 3, ml: -1 }}>{globalize.translate('ButtonBack')}</Button>}

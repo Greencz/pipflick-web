@@ -4,8 +4,9 @@ export type AppKind = typeof APP_KINDS[number];
 /** The screens of the guided setup, in their order. The server remembers where somebody left it. */
 export const SETUP_STEPS = [
     'Start',
-    'Radarr', 'RadarrFolder', 'RadarrQuality',
-    'Sonarr', 'SonarrFolder', 'SonarrQuality',
+    'Radarr', 'RadarrFolder',
+    'Sonarr', 'SonarrFolder',
+    'Quality',
     'Bazarr', 'BazarrFolder', 'BazarrLanguage',
     'Result', 'Proof'
 ] as const;
@@ -22,6 +23,14 @@ export interface ConnectedApp {
 }
 
 export type ConnectedApps = Record<AppKind, ConnectedApp> & { SetupStep: SetupStep | 'Done' };
+
+/** Which subtitles come by themselves with everything new. */
+export interface SubtitleSetup {
+    Languages: string[]
+    /** Whether there is any website to get them from. */
+    HasSources: boolean
+    IsMachineTranslated: boolean
+}
 
 export type AppState = 'Connected' | 'NotSet' | 'Unreachable' | 'WrongKey' | 'WrongApp' | 'Error' | 'NoAddress' | 'UnknownName'
     | 'OwnContainer' | 'TooSlow' | 'NoHttps' | 'BadCertificate' | 'SentElsewhere' | 'TooOld' | 'KeyNeeded';

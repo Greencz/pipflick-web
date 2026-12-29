@@ -169,10 +169,17 @@ export interface RequestSettings {
     /** What people can choose from. */
     Qualities: MediaQuality[]
     UsualQuality: MediaQuality
+    /** Of every quality there is. Empty when nobody knows. */
+    Sizes: QualitySize[]
+}
+
+export interface QualitySize {
+    Quality: MediaQuality
+    MegabytesPerMinute: number
 }
 
 export interface QualityOffer {
-    Qualities: { Quality: MediaQuality, MegabytesPerMinute: number }[]
+    Qualities: QualitySize[]
     Usual: MediaQuality
     /** How quickly earlier downloads came. Unknown until there was one. */
     MegabytesPerSecond?: number | null

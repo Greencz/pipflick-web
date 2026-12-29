@@ -153,7 +153,7 @@ const ProofStep: FC<ProofStepProps> = ({ apps, onDone }) => {
                     {followed.Problem === 'NothingFound' && (
                         <Alert severity='info'>
                             <Typography>{globalize.translate('ConnectedAppsProofQuality', app)}</Typography>
-                            <Button component={Link} to={getStepPath(`${app}Quality`)} color='inherit' variant='outlined' sx={{ mt: 1.5, minHeight: 44 }}>{globalize.translate('ConnectedAppsProofOtherQuality')}</Button>
+                            <Button component={Link} to={getStepPath('Quality')} color='inherit' variant='outlined' sx={{ mt: 1.5, minHeight: 44 }}>{globalize.translate('ConnectedAppsProofOtherQuality')}</Button>
                         </Alert>
                     )}
                     {followed.Problem === 'NotInLibrary' && (

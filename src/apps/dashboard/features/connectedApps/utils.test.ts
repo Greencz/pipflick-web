@@ -16,7 +16,7 @@ const health = (some: Partial<AppHealth> = {}): AppHealth => ({ Kind: 'Radarr', 
 describe('the way through the setup', () => {
     it('asks for all three and skips the details of what is not connected', () => {
         expect(getSteps(apps())).toEqual([ 'Start', 'Radarr', 'Sonarr', 'Bazarr', 'Result' ]);
-        expect(getSteps(apps('Radarr', 'Sonarr', 'Bazarr'))).toHaveLength(12);
+        expect(getSteps(apps('Radarr', 'Sonarr', 'Bazarr'))).toHaveLength(11);
         // Alone it has nothing to compare its folders with
         expect(getSteps(apps('Bazarr'))).toEqual([ 'Start', 'Radarr', 'Sonarr', 'Bazarr', 'BazarrLanguage', 'Result' ]);
     });
@@ -35,6 +35,8 @@ describe('the way through the setup', () => {
         expect(getPossibleStep('SonarrFolder', apps('Sonarr'))).toBe('SonarrFolder');
         expect(getPossibleStep('SonarrFolder', apps())).toBe('Sonarr');
         expect(getPossibleStep('BazarrFolder', apps('Bazarr'))).toBe('BazarrLanguage');
+        expect(getPossibleStep('SonarrQuality', apps('Sonarr'))).toBe('Quality');
+        expect(getPossibleStep('Quality', apps('Bazarr'))).toBe('Radarr');
         expect(getPossibleStep('Proof', apps())).toBe('Result');
         expect(getPossibleStep('Done', apps('Radarr'))).toBe('Start');
         expect(getPossibleStep(null, apps())).toBe('Start');

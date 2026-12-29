@@ -2,10 +2,11 @@ import type { Api } from '@jellyfin/sdk/lib/api';
 import { useQuery } from '@tanstack/react-query';
 
 import { refreshRequests } from 'apps/modern/features/requests/api';
+import { SUBTITLE_LANGUAGES_KEY } from 'apps/modern/features/subtitles/api';
 import { useApi } from 'hooks/useApi';
 import { queryClient } from 'utils/query/queryClient';
 
-import type { AppCheck, AppHealth, AppKind, ConnectedApp, ConnectedApps, SetupStep } from './types';
+import type { AppCheck, AppHealth, AppKind, ConnectedApp, ConnectedApps, SetupStep, SubtitleSetup } from './types';
 
 const KEY = [ 'ConnectedApps' ];
 
@@ -46,6 +47,23 @@ export const useAppHealth = (kind: AppKind, isEnabled = true) => {
 
 export const checkApp = (api: Api, kind: AppKind, app: Partial<ConnectedApp>) => request<AppCheck>(api, 'POST', `/${kind}/Check`, app);
 
+export const useSubtitleSetup = () => {
+    const { api } = useApi();
+    return useQuery({
+        queryKey: [ ...KEY, 'Subtitles' ],
+        queryFn: () => request<SubtitleSetup>(api!, 'GET', '/Bazarr/Subtitles'),
+        ...ALWAYS_FRESH,
+        retry: false,
+        enabled: !!api
+    });
+};
+
+/** Sets Bazarr up for these languages, which takes a moment with a big library. */
+export const saveSubtitleSetup = async (api: Api, { Languages, IsMachineTranslated }: Omit<SubtitleSetup, 'HasSources'>) => {
+    await request<void>(api, 'POST', '/Bazarr/Subtitles', { Languages, IsMachineTranslated });
+    await queryClient.invalidateQueries({ queryKey: KEY });
+};
+
 /** Changes one app and leaves the others as they are. Returns how it is saved, with the whole address. */
 export const saveApp = async (api: Api, kind: AppKind, changes: Partial<ConnectedApp>) => {
     const saved = await request<ConnectedApps>(api, 'GET');
@@ -53,6 +71,7 @@ export const saveApp = async (api: Api, kind: AppKind, changes: Partial<Connecte
     // Whether anybody can ask for films hangs on this too
     refreshRequests().catch(console.error);
     queryClient.invalidateQueries({ queryKey: [ ...KEY, 'Health' ] }).catch(console.error);
+    queryClient.invalidateQueries({ queryKey: SUBTITLE_LANGUAGES_KEY }).catch(console.error);
     await queryClient.invalidateQueries({ queryKey: KEY, exact: true });
     return queryClient.getQueryData<ConnectedApps>(KEY)?.[kind];
 };

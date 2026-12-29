@@ -60,7 +60,8 @@ const HealthCard: FC<HealthCardProps> = ({ kind, app, canDisconnect }) => {
     const id = `health${kind}`;
     const isLooking = isSet && isFetching;
     const standing = isSet && health ? getStanding(health) : 'Off';
-    const choice = (health?.Check.QualityProfiles?.find(i => i.Id === app.QualityProfileId) ?? health?.Check.LanguageProfiles?.find(i => i.Id === app.LanguageProfileId))?.Name;
+    // The qualities belong to PipFlick, whatever profile the app has for itself
+    const choice = health?.Check.LanguageProfiles?.find(i => i.Id === app.LanguageProfileId)?.Name;
     const isPending = isSet && !health && !isError;
     const shown = isError ? 'Unknown' : standing;
     const { icon, color } = LOOKS[standing];

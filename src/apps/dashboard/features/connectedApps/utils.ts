@@ -14,6 +14,7 @@ export const getStepApp = (step: SetupStep) => /^(Radarr|Sonarr|Bazarr)/.exec(st
 export const getSteps = (apps: ConnectedApps): SetupStep[] => {
     const canDownload = isAppSet(apps.Radarr) || isAppSet(apps.Sonarr);
     return SETUP_STEPS.filter(step => {
+        if (step === 'Quality') return canDownload;
         if (step === 'Proof' || step === 'BazarrFolder') return canDownload && (step === 'Proof' || isAppSet(apps.Bazarr));
         const app = getStepApp(step);
         return !app || step === app || isAppSet(apps[app]);
@@ -28,9 +29,11 @@ export const getNeighbour = (step: SetupStep, apps: ConnectedApps, by: 1 | -1) =
 
 /** Where to go when a screen makes no sense, for example because its app was disconnected in the meantime. */
 export const getPossibleStep = (step: string | null, apps: ConnectedApps): SetupStep => {
-    const known = SETUP_STEPS.find(i => i === step);
+    // There used to be one for each app
+    const known = step?.endsWith('Quality') ? 'Quality' : SETUP_STEPS.find(i => i === step);
     if (!known) return 'Start';
     if (getSteps(apps).includes(known)) return known;
+    if (known === 'Quality') return 'Radarr';
     if (known === 'BazarrFolder' && isAppSet(apps.Bazarr)) return 'BazarrLanguage';
     return getStepApp(known) ?? 'Result';
 };

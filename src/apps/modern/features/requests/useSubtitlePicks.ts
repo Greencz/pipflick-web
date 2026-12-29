@@ -30,9 +30,10 @@ export interface SubtitlePicks {
 /**
  * The languages of the subtitles that come with it. At first somebody's own and English, as far as the server can
  * find subtitles in them.
+ * @param first Other languages to begin with, once they are known.
  * @returns Nothing when the server cannot find any subtitles.
  */
-export const useSubtitlePicks = (): SubtitlePicks | undefined => {
+export const useSubtitlePicks = (first?: string[]): SubtitlePicks | undefined => {
     const { user } = useApi();
     const { languages, state } = useSubtitleLanguages();
     const [ picks, setPicks ] = useState<{ chosen: string[], shown: string[] }>();
@@ -40,8 +41,10 @@ export const useSubtitlePicks = (): SubtitlePicks | undefined => {
     const [ focus, setFocus ] = useState<string>();
 
     const own = toTag(user?.Configuration?.SubtitleLanguagePreference) ?? toTag(globalize.getCurrentLocale());
-    const usual = [ ...new Set([ own, 'en' ]) ].filter((tag): tag is string => languages.some(i => i.tag === tag));
-    const { chosen, shown } = picks ?? { chosen: usual, shown: usual };
+    const isFound = (tag?: string): tag is string => languages.some(i => i.tag === tag);
+    const mine = [ ...new Set([ own, 'en' ]) ].filter(isFound);
+    const usual = first?.length ? first.filter(isFound) : mine;
+    const { chosen, shown } = picks ?? { chosen: usual, shown: [ ...new Set([ ...usual, ...mine ]) ] };
 
     const onOpen = useCallback(() => setIsPicking(true), []);
     const onBack = useCallback(() => {

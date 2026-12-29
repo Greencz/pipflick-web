@@ -5,15 +5,28 @@ import { Link } from 'react-router-dom';
 
 import globalize from 'lib/globalize';
 
-import { APP_KINDS, type SetupStep } from './types';
-import { getStepApp } from './utils';
+import type { ConnectedApps, SetupStep } from './types';
+import { getStepApp, getSteps } from './utils';
+
+const PARTS = [ 'Radarr', 'Sonarr', 'Quality', 'Bazarr', 'Result' ] as const;
+
+const getPart = (step: SetupStep) => {
+    if (step === 'Start') return undefined;
+    return getStepApp(step) ?? (step === 'Quality' ? step : 'Result');
+};
+
+const getName = (part: typeof PARTS[number]) => {
+    if (part === 'Result') return globalize.translate('ConnectedAppsPartResult');
+    return part === 'Quality' ? globalize.translate('Quality') : part;
+};
 
 /** Where one is in the setup. Each part can be opened directly. */
-const Progress: FC<{ step: SetupStep }> = ({ step }) => {
-    const current = getStepApp(step) ?? (step === 'Start' ? undefined : 'Result');
+const Progress: FC<{ step: SetupStep, apps: ConnectedApps }> = ({ step, apps }) => {
+    const current = getPart(step);
+    const steps = getSteps(apps);
     return (
         <Stack component='nav' direction='row' spacing={1} aria-label={globalize.translate('ConnectedAppsParts')} sx={{ mt: 2, mb: 3 }}>
-            {([ ...APP_KINDS, 'Result' ] as const).map(part => (
+            {PARTS.filter(part => steps.includes(part)).map(part => (
                 <ButtonBase
                     key={part}
                     component={Link}
@@ -31,7 +44,7 @@ const Progress: FC<{ step: SetupStep }> = ({ step }) => {
                         fontSize: '0.95rem'
                     }}
                 >
-                    {part === 'Result' ? globalize.translate('ConnectedAppsPartResult') : part}
+                    {getName(part)}
                 </ButtonBase>
             ))}
         </Stack>
