@@ -2823,6 +2823,7 @@
     "WatchTogetherHaveGroup": "You already have a group with them: {0}",
     "WatchTogetherHere": "Here now",
     "PlayerNoConnection": "No connection. The film goes on by itself when it is back.",
+    "PlayerSmaller": "Your connection is slow, so the picture is less sharp now.",
     "UserAdded": "{0} was added.",
     "WatchTogetherWatchHere": "Watch here",
     "WatchTogetherInvitationSent": "Invitation sent to {0}.",

@@ -1418,6 +1418,35 @@ export class PlaybackManager {
             return appSettings.enableAutomaticBitrateDetection(endpointInfo.IsInNetwork, mediaType);
         };
 
+        /**
+         * Measures the connection. When it cannot keep up with this picture a smaller one comes, and a sharper one when it could do far more.
+         * Whoever chose a quality in the player keeps it.
+         * @param {'smaller' | 'sharper'} wish Which of the two.
+         * @returns {Promise<boolean>} Whether the picture changes.
+         */
+        self.adaptToConnection = async function (wish, player = self._currentPlayer) {
+            const playerData = getPlayerData(player);
+            const { streamInfo } = playerData;
+            const item = self.currentItem(player);
+            if (!streamInfo?.mediaSource || !item || player.setMaxStreamingBitrate || !isServerItem(item) || itemHelper.isLocalItem(item)) return false;
+
+            const { IsInNetwork } = await ServerConnections.getApiClient(item.ServerId).getEndpointInfo();
+            if (!appSettings.enableAutomaticBitrateDetection(IsInNetwork, streamInfo.mediaType)) return false;
+
+            const bitrate = await bitrateTest.detectBitrate(ServerConnections.getApi(item.ServerId), true);
+            // Something else plays by now
+            if (playerData.streamInfo !== streamInfo || playerData.isChangingStream) return false;
+
+            const limit = self.getMaxStreamingBitrate(player);
+            const whole = streamInfo.mediaSource.Bitrate || Infinity;
+            const isWorthIt = wish === 'sharper' ? limit < whole && bitrate > limit * 1.6 : bitrate < Math.min(limit, whole) * 0.85;
+            if (!bitrate || !isWorthIt) return false;
+
+            appSettings.maxStreamingBitrate(IsInNetwork, streamInfo.mediaType, bitrate);
+            changeStream(player, getCurrentTicks(player), { MaxStreamingBitrate: bitrate });
+            return true;
+        };
+
         self.setMaxStreamingBitrate = function (options, player) {
             player = player || self._currentPlayer;
             if (player?.setMaxStreamingBitrate) {

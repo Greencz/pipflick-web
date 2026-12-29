@@ -8,8 +8,10 @@ const MAX_BITRATE = 2147483647;
 const LAN_BITRATE = 140000000;
 /** Bitrate test timeout in milliseconds */
 const BITRATETEST_TIMEOUT = 5000;
-/** Bitrate cache time in milliseconds */
-const BITRATE_CACHE_DURATION = 3600000;
+/** At home the connection counts as fast, unless it measured less than this (after normalizing) */
+const SLOW_LAN_BITRATE = 14000000;
+/** Bitrate cache time in milliseconds. Short, because people walk around with their phones */
+const BITRATE_CACHE_DURATION = 600000;
 
 let lastDetectedBitrate: number;
 let lastDetectedBitrateTime: number;
@@ -65,11 +67,16 @@ const getDownloadSpeed = (api: Api, bytes: number) => {
         }
 
         let startTime: number;
+        let loaded = 0;
 
         xhr.onreadystatechange = () => {
             if (xhr.readyState == XMLHttpRequest.HEADERS_RECEIVED) {
                 startTime = performance.now();
             }
+        };
+
+        xhr.onprogress = event => {
+            loaded = event.loaded;
         };
 
         xhr.onload = () => {
@@ -96,7 +103,9 @@ const getDownloadSpeed = (api: Api, bytes: number) => {
         };
 
         xhr.ontimeout = () => {
-            reject(new Error('[bitratetest] timeout'));
+            // A connection this slow is still a connection, and how much came through says how slow it is
+            if (loaded) resolve(Math.round(loaded * 8 / ((performance.now() - startTime) * 1e-3)));
+            else reject(new Error('[bitratetest] timeout'));
         };
 
         xhr.send(null);
@@ -185,7 +194,7 @@ const detectBitrateWithEndpointInfo = (api: Api, endpointInfo: EndPointInfo) => 
     ).then(result => {
         const bitrateInMbps = (result / 1048576).toFixed(2);
         console.debug(`[bitratetest] bitrate detected as ${bitrateInMbps} Mbps`);
-        if (endpointInfo.IsInNetwork) {
+        if (endpointInfo.IsInNetwork && (!result || result >= SLOW_LAN_BITRATE)) {
             result = Math.max(result || 0, LAN_BITRATE);
 
             lastDetectedBitrate = result;

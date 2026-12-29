@@ -2823,6 +2823,7 @@
     "WatchTogetherHaveGroup": "S nimi už skupinu máš: {0}",
     "WatchTogetherHere": "Je tady",
     "PlayerNoConnection": "Není spojení. Až bude zpátky, film se sám rozběhne.",
+    "PlayerSmaller": "Máte pomalé připojení, proto je teď obraz méně ostrý.",
     "UserAdded": "{0} – uživatel je přidaný.",
     "WatchTogetherWatchHere": "Sledovat tady",
     "WatchTogetherInvitationSent": "Pozvánka odeslána: {0}.",
