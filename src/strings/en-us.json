@@ -615,6 +615,8 @@
     "PhoneDownloadsHelp": "Films and episodes that play without a connection",
     "PhonePlayer": "Player and downloads",
     "PhonePlayerHelp": "Gestures, sound in the background, Wi-Fi only, address of PipFlick",
+    "PhoneWidget": "Continue on the home screen",
+    "PhoneWidgetHelp": "Shows what you are in the middle of. One tap goes on with it",
     "PhoneLock": "Lock PipFlick",
     "PhoneLockHelp": "Asks for your finger, face or PIN after a minute away",
     "PhoneLockImpossible": "Set a PIN or a finger in the settings of the phone first",

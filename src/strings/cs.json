@@ -1314,6 +1314,8 @@
     "PhoneDownloadsHelp": "Filmy a díly, které hrají bez připojení",
     "PhonePlayer": "Přehrávač a stahování",
     "PhonePlayerHelp": "Gesta, zvuk na pozadí, jen přes Wi-Fi, adresa PipFlicku",
+    "PhoneWidget": "Pokračovat z plochy telefonu",
+    "PhoneWidgetHelp": "Ukazuje, co máš rozkoukané. Jedním klepnutím pokračuješ",
     "PhoneLock": "Zamykat PipFlick",
     "PhoneLockHelp": "Po minutě mimo aplikaci chce prst, obličej nebo PIN",
     "PhoneLockImpossible": "Nejdřív si v nastavení telefonu nastav PIN nebo prst",

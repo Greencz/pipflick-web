@@ -3,6 +3,7 @@ import Download from '@mui/icons-material/Download';
 import Lock from '@mui/icons-material/Lock';
 import Notifications from '@mui/icons-material/Notifications';
 import Tune from '@mui/icons-material/Tune';
+import Widgets from '@mui/icons-material/Widgets';
 import Alert from '@mui/material/Alert';
 import List from '@mui/material/List';
 import ListItem from '@mui/material/ListItem';
@@ -41,6 +42,9 @@ const Row: FC<RowProps> = ({ icon, title, help, onClick }) => (
 
 const openDownloads = () => shell.openDownloadManager();
 const openSettings = () => shell.openClientSettings();
+const addWidget = () => {
+    askPhone('addWidget').catch((err: unknown) => console.warn('[Phone] the widget was not added', err));
+};
 
 /** Everything about the app on this phone, in one place. */
 const ThisPhone: FC = () => {
@@ -67,6 +71,7 @@ const ThisPhone: FC = () => {
                 <Row icon={<Notifications />} title='PhoneNotices' help='PhoneNoticesHelp' onClick={onNotices} />
                 <Row icon={<Download />} title='PhoneDownloads' help='PhoneDownloadsHelp' onClick={openDownloads} />
                 <Row icon={<Tune />} title='PhonePlayer' help='PhonePlayerHelp' onClick={openSettings} />
+                {state?.canAddWidget && <Row icon={<Widgets />} title='PhoneWidget' help='PhoneWidgetHelp' onClick={addWidget} />}
                 <ListItem disablePadding>
                     <ListItemButton onClick={onLock} disabled={isBusy || !lock?.isPossible} role='switch' aria-checked={!!lock?.isOn} sx={{ minHeight: 72, borderRadius: 2 }}>
                         <ListItemIcon><Lock /></ListItemIcon>

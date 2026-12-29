@@ -24,12 +24,16 @@ export interface AppState {
     percent: number
     /** Asks for a finger or a PIN before it opens. Only possible where the phone has one. */
     lock: { isPossible: boolean, isOn: boolean }
+    /** Whether the home screen takes the widget from a button. An older app does not say. */
+    canAddWidget?: boolean
 }
 
 interface PhoneQuestions {
     appState: { details: undefined, answer: AppState }
     /** Not allowed when somebody does not let the app install its own updates. */
     appUpdate: { details: undefined, answer: { isAllowed: boolean } }
+    /** Android asks where it goes. */
+    addWidget: { details: undefined, answer: null }
     appLock: { details: { isOn: boolean }, answer: { isOn: boolean } }
     /** How a picture is shaped that goes on in a small window, zero without one. The screen stays on while it plays. */
     picture: { details: { width: number, height: number, isPlaying: boolean }, answer: null }
