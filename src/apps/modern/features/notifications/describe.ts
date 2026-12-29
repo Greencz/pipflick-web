@@ -32,6 +32,7 @@ export const describeNotice = ({ Event, Who, Details }: Notice): Words => {
     switch (Event) {
         case 'GroupInvited': return title ? words('WatchTogetherInvitesItem', who, title) : words('WatchTogetherInvites', who);
         case 'GroupStarted': return title ? words('NoticeStarted', who, title) : words('NoticeStartedNothing', who);
+        case 'GroupJoined': return Details.Count > 1 ? words('NoticeJoinedMany', who, Details.Count) : words('NoticeJoined', who);
         case 'ChatMessage': return Details.Count > 1 ? words('NoticeMessages', who, Details.Count) : words('NoticeMessage', who);
         case 'RequestApproved': return words('RequestApprovedToast', title);
         case 'RequestDeclined': return Details.Reason ? words('RequestDeclinedReasonToast', title, Details.Reason) : words('RequestDeclinedToast', title);
@@ -58,7 +59,7 @@ export const TEXTS_URL = 'notice-texts.json';
 /** Every text a notification can need, so that they can be kept for later. */
 export const NOTICE_TEXTS = [
     ...NOTICE_KINDS.map(kind => `NoticeKind${kind}`),
-    'WatchTogetherInvitesItem', 'WatchTogetherInvites', 'NoticeStarted', 'NoticeStartedNothing', 'NoticeMessage', 'NoticeMessages',
+    'WatchTogetherInvitesItem', 'WatchTogetherInvites', 'NoticeStarted', 'NoticeStartedNothing', 'NoticeJoined', 'NoticeJoinedMany', 'NoticeMessage', 'NoticeMessages',
     'RequestApprovedToast', 'RequestDeclinedReasonToast', 'RequestDeclinedToast', 'RequestPartlyHereToast', 'RequestArrivedToast', 'NoticeStuck',
     'RequestProblemDownloaderNotAnswering', 'RequestProblemDownloadFailed', 'RequestProblemImportFailed', 'RequestProblemNoSpace', 'RequestProblemNotAnswering',
     'RequestProblemNothingFound', 'RequestProblemPaused', 'RequestProblemRemoved', 'RequestProblemStalled',

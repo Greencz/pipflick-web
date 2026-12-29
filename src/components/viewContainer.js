@@ -185,8 +185,9 @@ export function setOnBeforeChange(fn) {
 }
 
 export function tryRestoreView(options) {
-    console.debug('[viewContainer] tryRestoreView', options);
     const url = options.url;
+    // Without the query, which can hold the code of an invitation
+    console.debug('[viewContainer] tryRestoreView', url?.split('?')[0]);
     const index = currentUrls.indexOf(url);
 
     if (index !== -1) {

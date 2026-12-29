@@ -94,6 +94,61 @@ describe('BackStack', () => {
         expect(stack.getDepth()).toBe(0);
     });
 
+    it('does not take away a page that opens while the browser is still going back', async () => {
+        const navigate = history._router.navigate.bind(history._router) as (delta: number) => Promise<void>;
+        // A busy phone takes its time for a step back
+        vi.spyOn(history._router, 'navigate').mockImplementation(((to: number | string, options?: object) => {
+            if (typeof to !== 'number') return (navigate as unknown as (to: string, options?: object) => Promise<void>)(to, options);
+            setTimeout(() => {
+                void navigate(to);
+            }, 150);
+            return Promise.resolve();
+        }) as never);
+        const remove = stack.add(vi.fn());
+        await wait(10);
+        remove();
+        await wait(60);
+        history.push('/video');
+        await wait(250);
+        expect(path()).toBe('/video');
+        history.back();
+        await wait(250);
+        expect(path()).toBe('/film');
+        expect(stack.getDepth()).toBe(0);
+    });
+
+    it('goes back only once when the browser takes longer than anybody waits', async () => {
+        const navigate = history._router.navigate.bind(history._router) as (delta: number) => Promise<void>;
+        const steps = vi.spyOn(history._router, 'navigate').mockImplementation(((delta: number) => {
+            setTimeout(() => {
+                void navigate(delta);
+            }, 700);
+            return Promise.resolve();
+        }) as never);
+        steps.mockImplementationOnce(navigate as never);
+        const remove = stack.add(vi.fn());
+        await wait(10);
+        remove();
+        await wait(1700);
+        expect(steps.mock.calls.filter(([ to ]) => typeof to === 'number')).toHaveLength(1);
+        expect(path()).toBe('/film');
+        expect(stack.getDepth()).toBe(0);
+    });
+
+    it('opens a page although there is nowhere to go back to', async () => {
+        vi.useFakeTimers();
+        try {
+            vi.spyOn(history._router, 'navigate').mockImplementationOnce((() => Promise.resolve()) as never);
+            history.back();
+            history.push('/friends');
+            expect(path()).toBe('/film');
+            await vi.advanceTimersByTimeAsync(2100);
+            expect(path()).toBe('/friends');
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     it('opens one panel right after another', async () => {
         const second = vi.fn();
         const remove = stack.add(vi.fn());

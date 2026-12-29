@@ -14,6 +14,8 @@ const say = (one: Notice, strings: Record<string, string> = en) => fillWords(des
 describe('what a notification says', () => {
     it('names people and films', () => {
         expect(say(notice('Group', 'GroupInvited', { Title: 'Charade' }))).toBe('Anna wants to watch Charade with you');
+        expect(say(notice('Group', 'GroupJoined', { Count: 1 }))).toBe('Anna joined your group with your invitation');
+        expect(say(notice('Group', 'GroupJoined', { Count: 3 }))).toBe('3 people joined your group with your invitation, Anna was the last one');
         expect(say(notice('Friend', 'FriendAsked'))).toBe('Anna wants to be your friend');
         expect(say(notice('Request', 'RequestPartlyHere', { Title: 'Dark', EpisodesHere: 0, EpisodesWanted: 8 }))).toBe('Dark: 0 of 8 episodes are here');
         expect(say(notice('AdminRequest', 'RequestAsked', { Title: 'Dark', AskedBy: 'Anna, Ben' }, ''))).toBe('Anna, Ben asks for Dark');

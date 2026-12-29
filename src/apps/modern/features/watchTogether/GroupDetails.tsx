@@ -15,6 +15,7 @@ import globalize from 'lib/globalize';
 
 import { inviteToGroup, leaveGroup, refreshGroups, updateGroup, useWatchPeople } from './api';
 import GroupName from './GroupName';
+import Invitations from './invitations/Invitations';
 import { useSlots } from './links/slots';
 import UpNext from './links/UpNext';
 import PeoplePicker from './PeoplePicker';
@@ -38,6 +39,8 @@ interface GroupDetailsProps {
     item?: WatchItem
     /** It was created a moment ago. */
     isNew: boolean
+    /** Open it with an invitation to share. */
+    isInvitationWanted?: boolean
     isConnected: boolean
     isBusy: boolean
     onStart: (groupId: string, item?: WatchItem) => void
@@ -49,7 +52,7 @@ interface GroupDetailsProps {
 }
 
 /** Who is in a group, its settings, and the way out. */
-const GroupDetails: FC<GroupDetailsProps> = ({ group, item, isNew, isConnected, isBusy, onStart, onChooseFilm, onLink, onLeft, onError }) => {
+const GroupDetails: FC<GroupDetailsProps> = ({ group, item, isNew, isInvitationWanted, isConnected, isBusy, onStart, onChooseFilm, onLink, onLeft, onError }) => {
     const { api, user } = useApi();
     const [ isInviting, setIsInviting ] = useState(false);
     const [ selected, setSelected ] = useState<string[]>([]);
@@ -138,6 +141,7 @@ const GroupDetails: FC<GroupDetailsProps> = ({ group, item, isNew, isConnected, 
                     </Button>
                 </>
             )}
+            <Invitations groupId={group.Id} isWanted={isInvitationWanted} />
 
             <FormControl>
                 <FormLabel id='watch-together-behind'>{globalize.translate('WatchTogetherBehind')}</FormLabel>

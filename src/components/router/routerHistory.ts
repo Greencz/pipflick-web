@@ -5,17 +5,31 @@ import type { History, Listener, To } from 'history';
 import Events, { type Event } from 'utils/events';
 
 const HISTORY_UPDATE_EVENT = 'HISTORY_UPDATE';
+/** How long to wait for a step back. The browser says nothing when there is nowhere to go. */
+const STEP_TIMEOUT = 2000;
+
+/** A step back the browser was asked for, and what has to wait until it is done. */
+interface PendingStep {
+    from: string
+    timer: ReturnType<typeof setTimeout>
+    waiting: (() => void)[]
+}
 
 export class RouterHistory implements History {
     _router: Router;
     createHref: (arg: any) => string;
+    private step?: PendingStep;
 
     constructor(router: Router) {
         this._router = router;
 
         this._router.subscribe(state => {
             console.debug('[RouterHistory] history update', state);
+            const isDone = !!this.step && state.navigation.state === 'idle' && state.location.key !== this.step.from;
+            const waiting = isDone ? this.endStep() : [];
             Events.trigger(document, HISTORY_UPDATE_EVENT, [ state ]);
+            // A listener may have asked for another step
+            for (const action of waiting) this.afterStep(action);
         });
 
         this.createHref = router.createHref;
@@ -35,23 +49,50 @@ export class RouterHistory implements History {
     }
 
     back() {
-        void this._router.navigate(-1);
+        this.go(-1);
     }
 
     forward() {
-        void this._router.navigate(1);
+        this.go(1);
     }
 
     go(delta: number) {
+        this.step ??= {
+            from: this.location.key,
+            timer: setTimeout(() => {
+                for (const action of this.endStep()) this.afterStep(action);
+            }, STEP_TIMEOUT),
+            waiting: []
+        };
         void this._router.navigate(delta);
     }
 
     push(to: To, state?: any) {
-        void this._router.navigate(to, { state });
+        this.afterStep(() => {
+            void this._router.navigate(to, { state });
+        });
     }
 
     replace(to: To, state?: any): void {
-        void this._router.navigate(to, { state, replace: true });
+        this.afterStep(() => {
+            void this._router.navigate(to, { state, replace: true });
+        });
+    }
+
+    /**
+     * The browser takes its time for a step, and more of it on a busy device.
+     * A page that opened meanwhile would be the one that is taken back.
+     */
+    private afterStep(action: () => void) {
+        if (this.step) this.step.waiting.push(action);
+        else action();
+    }
+
+    private endStep() {
+        const waiting = this.step?.waiting ?? [];
+        clearTimeout(this.step?.timer);
+        this.step = undefined;
+        return waiting;
     }
 
     block() {

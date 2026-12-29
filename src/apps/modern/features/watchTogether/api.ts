@@ -9,9 +9,9 @@ import type { StatusReport } from './presence';
 import type { BehindMode, WatchGroup, WatchMessage, WatchPerson } from './types';
 import { mergeMessages } from './utils';
 
-const GROUPS_KEY = [ 'WatchTogether', 'Groups' ];
+export const GROUPS_KEY = [ 'WatchTogether', 'Groups' ];
 
-const request = async <T>(api: Api, method: 'GET' | 'POST', path: string, data?: unknown) => {
+export const request = async <T>(api: Api, method: 'GET' | 'POST' | 'DELETE', path: string, data?: unknown) => {
     const response = await api.axiosInstance.request<T>({
         method,
         url: `${api.basePath}/WatchTogether/${path}`,

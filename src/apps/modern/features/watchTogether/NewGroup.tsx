@@ -1,3 +1,4 @@
+import QrCode2 from '@mui/icons-material/QrCode2';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
@@ -19,12 +20,14 @@ interface NewGroupProps {
     item?: WatchItem
     isBusy: boolean
     onCreate: (userIds: string[], name: string) => void
+    /** Nobody to choose from, or not the right ones. */
+    onCreateAlone: () => void
     /** They have a group already, so go on with that one. */
     onUse: (groupId: string) => void
 }
 
 /** Choose people, give it a name, create it. */
-const NewGroup: FC<NewGroupProps> = ({ groups, people, item, isBusy, onCreate, onUse }) => {
+const NewGroup: FC<NewGroupProps> = ({ groups, people, item, isBusy, onCreate, onCreateAlone, onUse }) => {
     const { user } = useApi();
     const [ selected, setSelected ] = useState<string[]>([]);
     const [ name, setName ] = useState('');
@@ -68,6 +71,11 @@ const NewGroup: FC<NewGroupProps> = ({ groups, people, item, isBusy, onCreate, o
                         <Typography variant='body2' sx={{ mt: 1, color: 'text.secondary', textAlign: 'center' }}>{globalize.translate('WatchTogetherPickFirst')}</Typography>
                     )}
                 </Box>
+            )}
+            {!selected.length && (
+                <Button variant='outlined' size='large' startIcon={<QrCode2 />} onClick={onCreateAlone} disabled={isBusy} sx={{ minHeight: 48 }}>
+                    {globalize.translate('InvitationMakeGroup')}
+                </Button>
             )}
         </Stack>
     );

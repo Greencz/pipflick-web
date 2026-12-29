@@ -29,6 +29,8 @@ export interface WatchGroup {
     RunTimeTicks: number
     IsLive: boolean
     IsPaused: boolean
+    /** An invitation with a code still works, so somebody new can come at any time. */
+    HasInvitation?: boolean
 }
 
 export interface WatchPerson {

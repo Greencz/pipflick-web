@@ -16,6 +16,7 @@ import 'components/cardbuilder/card.scss';
 import 'elements/emby-checkbox/emby-checkbox';
 import Dashboard from 'utils/dashboard';
 import toast from 'components/toast/toast';
+import { isInvitationPath } from 'apps/modern/features/watchTogether/invitations/address';
 import dialogHelper from 'components/dialogHelper/dialogHelper';
 import baseAlert from 'components/alert';
 import { getDefaultBackgroundClass } from 'components/cardbuilder/utils/builder';
@@ -213,6 +214,9 @@ export default function (view, params) {
 
         return '/home';
     }
+
+    // Says nothing about the group, because nobody has signed in yet
+    view.querySelector('.loginInvitation').classList.toggle('hide', !isInvitationPath(getTargetUrl()));
 
     function showVisualForm() {
         view.querySelector('.visualLoginForm').classList.remove('hide');

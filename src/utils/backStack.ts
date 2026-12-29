@@ -25,6 +25,8 @@ export class BackStack {
     private readonly open = new Map<string, () => void>();
     private last: Location;
     private isGoingBack = false;
+    /** The panel whose step is being taken back. A busy device may do it long after nobody waits for it any more. */
+    private leaving?: string;
     private backTimer?: ReturnType<typeof setTimeout>;
     private waiting: (() => void)[] = [];
     private count = 0;
@@ -62,6 +64,7 @@ export class BackStack {
 
     private goBack() {
         this.isGoingBack = true;
+        this.leaving = getTop(this.history.location);
         this.backTimer = setTimeout(() => {
             this.isGoingBack = false;
             this.runWaiting();
@@ -96,12 +99,13 @@ export class BackStack {
             return;
         }
 
-        const isOurs = this.isGoingBack;
-        this.isGoingBack = false;
-        clearTimeout(this.backTimer);
-
         const top = getTop(location);
         const left = getTop(before);
+        const isOurs = this.isGoingBack || (!!left && left === this.leaving);
+        this.isGoingBack = false;
+        this.leaving = undefined;
+        clearTimeout(this.backTimer);
+
         // A step of a panel that is closed by now, because another page opened from it
         const isEmptyStep = !!top && !this.open.has(top);
         // The same after a refresh, where nobody asked for this step

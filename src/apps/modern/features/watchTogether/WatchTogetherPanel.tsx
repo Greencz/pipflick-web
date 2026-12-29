@@ -130,6 +130,8 @@ const WatchTogetherPanel: FC = () => {
     /** Whether the group was chosen from the list, so there is a way back to it. */
     const [ isFromList, setIsFromList ] = useState(false);
     const [ createdId, setCreatedId ] = useState<string>();
+    /** The group that was made for an invitation. */
+    const [ invitingId, setInvitingId ] = useState<string>();
     /** Asks for an address. */
     const [ isLinkOpen, setIsLinkOpen ] = useState(false);
     const [ isBusy, setIsBusy ] = useState(false);
@@ -141,13 +143,14 @@ const WatchTogetherPanel: FC = () => {
         setIsLinkOpen(!!isLinkWanted);
         setIsFromList(false);
         setCreatedId(undefined);
+        setInvitingId(undefined);
         setHasFailed(false);
         // Only where to start, connecting later must not switch the page
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [ isPanelOpen ]);
 
-    // A group everybody else left is only worth showing while it plays
-    const joined = groups.filter(group => group.IsJoined && (group.Members.length > 1 || group.Id === connectedId || group.Id === detailsId));
+    // A group of one is only worth showing while it plays, or while somebody can still come
+    const joined = groups.filter(group => group.IsJoined && (group.Members.length > 1 || group.HasInvitation || group.Id === connectedId || group.Id === detailsId));
     const invitations = groups.filter(group => !group.IsJoined);
     const details = joined.find(group => group.Id === detailsId);
 
@@ -193,6 +196,16 @@ const WatchTogetherPanel: FC = () => {
             toast(globalize.translate('WatchTogetherCreated'));
         });
     }, [ api, item, run ]);
+
+    const onCreateAlone = useCallback(() => {
+        void run(async () => {
+            const group = await createGroup(api!, []);
+            await refreshGroups();
+            setInvitingId(group.Id);
+            setDetailsId(group.Id);
+            setIsFromList(true);
+        });
+    }, [ api, run ]);
 
     const onDetails = useCallback((groupId: string) => {
         setDetailsId(groupId);
@@ -257,6 +270,7 @@ const WatchTogetherPanel: FC = () => {
                         group={details}
                         item={item}
                         isNew={details.Id === createdId}
+                        isInvitationWanted={details.Id === invitingId}
                         isConnected={details.Id === connectedId}
                         isBusy={isBusy}
                         onStart={onStart}
@@ -286,7 +300,7 @@ const WatchTogetherPanel: FC = () => {
                                 ))}
                             </Box>
                         )}
-                        <NewGroup groups={joined} people={people} item={item} isBusy={isBusy} onCreate={onCreate} onUse={onUse} />
+                        <NewGroup groups={joined} people={people} item={item} isBusy={isBusy} onCreate={onCreate} onCreateAlone={onCreateAlone} onUse={onUse} />
                     </Stack>
                 )}
             </DialogContent>

@@ -4,10 +4,12 @@ import type { ApiClient } from 'jellyfin-apiclient';
 import { playbackManager } from 'components/playback/playbackmanager';
 import { pluginManager } from 'components/pluginManager';
 import { PluginType } from 'constants/pluginType';
+import { history } from 'RootAppRouter';
 import Events, { type Event } from 'utils/events';
 
 import { addLink, connectToGroup, getLinks, refreshGroups, setLinkRunTime } from './api';
 import { linkStage } from './links/linkStage';
+import { isInvitationPath } from './invitations/address';
 import type { CheckedLink } from './links/types';
 import type { WatchItem } from './types';
 
@@ -23,6 +25,9 @@ const RECONNECT_DELAY = 2000;
 const LOST_DELAY = 20000;
 /** How long the player may be gone before it counts as closed, and not as moving on to the next film. */
 const CLOSED_DELAY = 1500;
+/** A film whose page goes away this soon after it opened was not closed by anybody. */
+const TAKEN_DELAY = 800;
+const FILM_PATH = '/video';
 const TICKS_PER_MS = 10000;
 
 interface State {
@@ -96,6 +101,11 @@ class WatchTogether {
     private isReconnecting = false;
     private closedTimer?: ReturnType<typeof setTimeout>;
     private attempt = 0;
+    /** When the page of the film opened, while it is there. */
+    private filmOpenedAt?: number;
+    private isFilmTaken = false;
+    /** Once is enough. Whoever goes back again means it. */
+    private hasReopened = false;
 
     /** Groups this device stopped watching with. They ask before they open again. */
     readonly steppedAway = new Set<string>();
@@ -132,8 +142,9 @@ class WatchTogether {
             clearTimeout(this.closedTimer);
             this.closedTimer = undefined;
             if (!this.state.connectedId || info?.nextMediaType) return;
-            this.closedTimer = setTimeout(() => this.onPlayerClosed(), CLOSED_DELAY);
+            this.closedTimer = setTimeout(() => this.onPlayerClosed(), this.isFilmTaken ? 0 : CLOSED_DELAY);
         };
+        const stopListening = history.listen(({ action, location }) => this.onMove(action, location.pathname));
         const socketTimer = setInterval(() => this.checkSocket(), 1000);
 
         if (manager) {
@@ -156,6 +167,7 @@ class WatchTogether {
 
         return () => {
             clearInterval(socketTimer);
+            stopListening();
             // The dashboard opened before it was sure that the player is closed, and nobody would look again
             if (this.closedTimer) this.onPlayerClosed();
             if (manager) Events.off(manager, 'enabled', onEnabled);
@@ -290,6 +302,12 @@ class WatchTogether {
     private async restore() {
         const groupId = sessionStorage.getItem(STORAGE_KEY);
         if (!groupId || this.state.connectedId) return;
+        // Whoever opened an invitation wants to go there, and not back to where this tab was
+        if (isInvitationPath(window.location.hash)) {
+            sessionStorage.removeItem(STORAGE_KEY);
+            this.setState({ isConnecting: false });
+            return;
+        }
         try {
             await this.open(groupId);
         } catch (err) {
@@ -307,7 +325,26 @@ class WatchTogether {
             void this.reconnect();
             return;
         }
+        if (this.isFilmTaken) {
+            this.isFilmTaken = false;
+            this.hasReopened = true;
+            void this.reconnect();
+            return;
+        }
         this.disconnect();
+    }
+
+    /** Notices when a step back that was meant for something else takes the film away. */
+    private onMove(action: string, path: string) {
+        if (path === FILM_PATH) {
+            this.filmOpenedAt ??= Date.now();
+            return;
+        }
+        if (this.filmOpenedAt === undefined) return;
+        const isShort = Date.now() - this.filmOpenedAt < TAKEN_DELAY;
+        this.filmOpenedAt = undefined;
+        this.isFilmTaken = isShort && action === 'POP' && !this.hasReopened;
+        if (!isShort) this.hasReopened = false;
     }
 
     /** The server forgets a device when its connection drops, so say hello again. */
