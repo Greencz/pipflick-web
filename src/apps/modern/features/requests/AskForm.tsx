@@ -12,13 +12,19 @@ import { useApi } from 'hooks/useApi';
 import globalize from 'lib/globalize';
 
 import { openSaveDialog } from '../social/saveStore';
+import { useSubtitleLanguages } from '../subtitles/api';
+import { toTag } from '../subtitles/languages';
 
 import { askFor } from './api';
 import { getExpectation, getQualityName } from './quality';
 import QualityCards from './QualityCards';
 import SeasonPicker from './SeasonPicker';
+import SubtitleChoice from './SubtitleChoice';
 import type { AskOutcome, FoundMedia, MediaQuality, QualityOffer, SeriesSeasons } from './types';
 import { getErrorText, getFoundText, getOutcomeText } from './utils';
+
+/** What is in the library is saved from its own page. */
+const isMissing = ({ Kind, ItemId }: FoundMedia, series?: SeriesSeasons) => !ItemId && (Kind === 'Movie' || (!!series && !series.ItemId));
 
 const canAskForFilm = ({ State }: FoundMedia) => State === 'None' || State === 'Declined';
 
@@ -34,22 +40,19 @@ const getAskText = ({ Kind, IsComing, AskedBy }: FoundMedia, hasToWait: boolean)
 interface AskButtonsProps {
     canAsk: boolean
     canSave: boolean
-    isDone: boolean
     isDisabled: boolean
     text: string
     error?: string
     onAsk: () => void
     onSave: () => void
-    onClose: () => void
 }
 
 /** Outside of what scrolls, so that they are in sight below many seasons too. */
-const AskButtons: FC<AskButtonsProps> = ({ canAsk, canSave, isDone, isDisabled, text, error, onAsk, onSave, onClose }) => {
-    if (!canAsk && !canSave && !isDone) return null;
+const AskButtons: FC<AskButtonsProps> = ({ canAsk, canSave, isDisabled, text, error, onAsk, onSave }) => {
+    if (!canAsk && !canSave) return null;
     return (
         <Stack spacing={1.5} sx={{ px: 3, pt: 1.5, pb: 2.5 }}>
             {error && <Alert severity='error'>{error}</Alert>}
-            {isDone && <Button variant='contained' fullWidth onClick={onClose} sx={{ minHeight: 48 }}>{globalize.translate('ButtonClose')}</Button>}
             {canAsk && <Button variant='contained' fullWidth disabled={isDisabled} onClick={onAsk} sx={{ minHeight: 52 }}>{text}</Button>}
             {canAsk && <Typography variant='body2' sx={{ color: 'text.secondary', textAlign: 'center' }}>{globalize.translate('RequestYouWillBeTold')}</Typography>}
             {canSave && <Button variant='text' color='inherit' fullWidth startIcon={<BookmarkAdd />} onClick={onSave} sx={{ minHeight: 44 }}>{globalize.translate('RequestSave')}</Button>}
@@ -95,6 +98,36 @@ const HideSwitch: FC<{ isHidden: boolean, onHide: (event: ChangeEvent, isOn: boo
     );
 };
 
+/** Their own language and English, as far as the server can find subtitles in them. Nothing when it can't. */
+const useUsualSubtitles = () => {
+    const { user } = useApi();
+    const { languages, state } = useSubtitleLanguages();
+    if (state !== 'Done') return undefined;
+    const own = toTag(user?.Configuration?.SubtitleLanguagePreference) ?? toTag(globalize.getCurrentLocale());
+    return [ ...new Set([ own, 'en' ]) ].filter((tag): tag is string => languages.some(i => i.tag === tag));
+};
+
+interface AnswerProps {
+    outcome: AskOutcome
+    media: FoundMedia
+    /** What is above says it already. */
+    isSaid: boolean
+    onClose: () => void
+}
+
+/** What became of asking. */
+const Answer: FC<PropsWithChildren<AnswerProps>> = ({ outcome, media, isSaid, onClose, children }) => (
+    <>
+        <DialogContent>
+            {children}
+            {!isSaid && <Alert severity={outcome === 'WaitsForSpace' ? 'warning' : 'success'}>{getOutcomeText(outcome, media.Kind === 'Series' ? null : media.DateOut)}</Alert>}
+        </DialogContent>
+        <Stack sx={{ px: 3, pt: 1.5, pb: 2.5 }}>
+            <Button variant='contained' fullWidth onClick={onClose} sx={{ minHeight: 48 }}>{globalize.translate('ButtonClose')}</Button>
+        </Stack>
+    </>
+);
+
 interface AskFormProps {
     media: FoundMedia
     series?: SeriesSeasons
@@ -116,6 +149,9 @@ const AskForm: FC<PropsWithChildren<AskFormProps>> = ({ media, series, offer, mi
     const [ picked, setPicked ] = useState<number[]>();
     const [ wantsNew, setWantsNew ] = useState(false);
     const [ isHidden, setIsHidden ] = useState(false);
+    const [ picks, setPicks ] = useState<string[]>();
+    const usual = useUsualSubtitles();
+    const subtitles = usual && (picks ?? usual);
     const [ isBusy, setIsBusy ] = useState(false);
     const [ error, setError ] = useState<string>();
     const isSeries = media.Kind === 'Series';
@@ -130,11 +166,11 @@ const AskForm: FC<PropsWithChildren<AskFormProps>> = ({ media, series, offer, mi
         if (!api) return;
         setIsBusy(true);
         setError(undefined);
-        askFor(api, media.Kind, media.ExternalId, { seasons: chosen, wantsNewEpisodes: wantsNew, isHidden, quality: wanted }).then(onOutcome).catch((err: unknown) => {
+        askFor(api, media.Kind, media.ExternalId, { seasons: chosen, wantsNewEpisodes: wantsNew, isHidden, quality: wanted, subtitles }).then(onOutcome).catch((err: unknown) => {
             console.error('[AskForm] could not ask', err);
             setError(getErrorText(err));
         }).finally(() => setIsBusy(false));
-    }, [ api, chosen, isHidden, media.ExternalId, media.Kind, onOutcome, wanted, wantsNew ]);
+    }, [ api, chosen, isHidden, media.ExternalId, media.Kind, onOutcome, subtitles, wanted, wantsNew ]);
     const onHide = useCallback((_: ChangeEvent, isOn: boolean) => setIsHidden(isOn), []);
     const onSave = useCallback(() => {
         onClose();
@@ -142,20 +178,11 @@ const AskForm: FC<PropsWithChildren<AskFormProps>> = ({ media, series, offer, mi
     }, [ media, onClose ]);
 
     if (outcome) {
-        return (
-            <>
-                <DialogContent>
-                    {children}
-                    {!isWaiting && <Alert severity={outcome === 'WaitsForSpace' ? 'warning' : 'success'}>{getOutcomeText(outcome, isSeries ? null : media.DateOut)}</Alert>}
-                </DialogContent>
-                <AskButtons canAsk={false} canSave={false} isDone isDisabled={false} text='' onAsk={onAsk} onSave={onSave} onClose={onClose} />
-            </>
-        );
+        return <Answer outcome={outcome} media={media} isSaid={isWaiting} onClose={onClose}>{children}</Answer>;
     }
 
     const canAsk = isSeries ? !!series && canAskForMore(series) : canAskForFilm(media);
-    // What is in the library is saved from its own page
-    const canSave = !isWaiting && !media.ItemId && (!isSeries || (!!series && !series.ItemId));
+    const canSave = !isWaiting && isMissing(media, series);
     const choice = canAsk && wanted ? offer : undefined;
     return (
         <>
@@ -166,18 +193,17 @@ const AskForm: FC<PropsWithChildren<AskFormProps>> = ({ media, series, offer, mi
                 {isSeries && !isWaiting && <AskedBy media={media} />}
                 {!isSeries && <FilmStanding media={media} canAsk={canAsk} />}
                 {choice && <QualityCards offer={choice} qualities={choice.Qualities.map(i => i.Quality)} chosen={wanted} minutes={minutes} title={globalize.translate('QualityWhich')} onChoose={setQuality} />}
+                {canAsk && subtitles && <SubtitleChoice chosen={subtitles} onChoose={setPicks} />}
                 {canAsk && <HideSwitch isHidden={isHidden} onHide={onHide} />}
             </DialogContent>
             <AskButtons
                 canAsk={canAsk}
                 canSave={canSave}
-                isDone={false}
                 isDisabled={isBusy || (isSeries && !chosen.length && !wantsNew)}
                 text={choice && wanted && !hasToWait ? getChosenText(choice, wanted, minutes, !media.DateOut) : getAskText(media, hasToWait)}
                 error={error}
                 onAsk={onAsk}
                 onSave={onSave}
-                onClose={onClose}
             />
         </>
     );

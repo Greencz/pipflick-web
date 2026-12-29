@@ -20,6 +20,7 @@ import globalize from '../../lib/globalize';
 import loading from '../loading/loading';
 import { appHost } from '../apphost';
 import alert from '../alert';
+import toast from '../toast/toast';
 import { includesAny } from '../../utils/container.ts';
 import { getItems } from '../../utils/jellyfin-apiclient/getItems.ts';
 import { getItemBackdropImageUrl } from '../../utils/jellyfin-apiclient/backdropImage';
@@ -35,12 +36,15 @@ import { OutboundWebSocketMessageType } from '@jellyfin/sdk/lib/websocket';
 import { MediaError } from 'types/mediaError';
 import { getMediaError } from 'utils/mediaError';
 import { bindSkipSegment } from './skipsegment.ts';
+import { findReplacement } from './replacement';
 import { reloadTimings } from './subtitleTimings';
 import { findStream, getChosenTrack, rememberTrack } from './trackChoice';
 import { waitForServer } from './waitForServer';
 import * as bitrateTest from 'utils/bitrateTest';
 
 const UNLIMITED_ITEMS = -1;
+
+const canBeReplaced = item => [ BaseItemKind.Movie, BaseItemKind.Episode ].includes(item?.Type);
 
 function enableLocalPlaylistManagement(player) {
     if (player.getPlaylist) {
@@ -1728,7 +1732,8 @@ export class PlaybackManager {
 
             const playerData = getPlayerData(player);
 
-            const currentSrc = (playerData.streamInfo.url || '').toLowerCase();
+            // Between two films there is none
+            const currentSrc = (playerData.streamInfo?.url || '').toLowerCase();
 
             if (currentSrc.indexOf('.m3u8') !== -1) {
                 return true;
@@ -3597,6 +3602,48 @@ export class PlaybackManager {
             });
         }
 
+        const isInGroup = () => !!pluginManager.firstOfType(PluginType.SyncPlay)?.instance?.Manager.isSyncPlayEnabled();
+
+        /** Goes on in the new file of a film, where somebody was in the old one. The list of what comes next stays. */
+        function goOnIn(player, streamInfo, id) {
+            const { item } = streamInfo;
+            const playlist = self._playQueueManager.getPlaylist();
+            toast(globalize.translate('BetterFileHere'));
+            self.play({
+                ids: playlist.length ? playlist.map(i => i.Id === item.Id ? id : i.Id) : [ id ],
+                serverId: item.ServerId,
+                startIndex: Math.max(0, self._playQueueManager.getCurrentPlaylistIndex()),
+                startPositionTicks: getCurrentTicks(player) || streamInfo.playerStartPositionTicks
+            });
+        }
+
+        /**
+         * A better file may have taken the place of the one that is playing. A group gets it from the server, for
+         * everybody at once.
+         * @param {function} [onNothing] Called when the server knows nothing about a better file.
+         */
+        function lookForReplacement(player, streamInfo, onNothing) {
+            const { item } = streamInfo;
+            const apiClient = ServerConnections.getApiClient(item.ServerId);
+            const isWanted = () => getPlayerData(player).streamInfo === streamInfo && !streamInfo.ended;
+            findReplacement(() => apiClient.getJSON(apiClient.getUrl(`Items/${item.Id}/Replacement`)), isWanted, () => {
+                toast(globalize.translate('BetterFileComing'));
+            }).then(id => {
+                if (!isWanted()) return;
+                if (!id) onNothing?.();
+                else if (!isInGroup()) goOnIn(player, streamInfo, id);
+            });
+        }
+
+        // What was loaded of the old file would last for a while, but the server cannot remember a place in it any more
+        self.onItemsRemoved = ids => {
+            const player = self._currentPlayer;
+            const streamInfo = player && getPlayerData(player).streamInfo;
+            if (streamInfo?.item && player.isLocalPlayer && canBeReplaced(streamInfo.item) && ids?.includes(streamInfo.item.Id)) {
+                lookForReplacement(player, streamInfo);
+            }
+        };
+
         /**
          * Playback error handler.
          * @param {Error} e
@@ -3604,6 +3651,7 @@ export class PlaybackManager {
          * @param {object} error.streamInfo
          * @param {MediaError} error.type
          * @param {boolean} [error.isServerThere] Whether the server just answered
+         * @param {boolean} [error.isStillHere] Whether the server knows nothing about a better file
          */
         function onPlaybackError(e, error) {
             const player = this;
@@ -3617,6 +3665,13 @@ export class PlaybackManager {
 
             if (errorType === MediaError.NETWORK_ERROR && streamInfo?.item?.Id && !error.isServerThere) {
                 continueWithServer(player, e, streamInfo);
+                return;
+            }
+
+            if (!error.isStillHere && canBeReplaced(streamInfo?.item)) {
+                lookForReplacement(player, streamInfo, () => {
+                    onPlaybackError.call(player, e, { ...error, streamInfo, isServerThere: true, isStillHere: true });
+                });
                 return;
             }
 
@@ -3969,6 +4024,16 @@ export class PlaybackManager {
                 });
             });
         }
+
+        // Later, for the same reason as above
+        Promise.resolve().then(() => {
+            let unsubscribe;
+            Events.on(ServerConnections, 'localusersignedin', () => {
+                unsubscribe?.();
+                unsubscribe = ServerConnections.getApi()?.subscribe([OutboundWebSocketMessageType.LibraryChanged], ({ Data }) => self.onItemsRemoved(Data?.ItemsRemoved));
+            });
+            Events.on(ServerConnections, 'localusersignedout', () => unsubscribe?.());
+        });
 
         this._skipSegment = bindSkipSegment(self);
     }

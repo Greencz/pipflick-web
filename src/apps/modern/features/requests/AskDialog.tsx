@@ -23,7 +23,7 @@ import { withRequests } from './utils';
 import WaitingPanel from './WaitingPanel';
 
 interface AskDialogProps {
-    media: MediaTitle & Partial<FoundMedia>
+    media: MediaTitle & Partial<FoundMedia> & { isChoosing?: boolean }
     onClose: () => void
 }
 
@@ -84,7 +84,7 @@ const AskDialog: FC<AskDialogProps> = ({ media: found, onClose }) => {
                     <Overview text={media.Overview} isLoading={isOverviewLoading} isError={hasOverviewFailed} isShort={isSeries} />
                 </Stack>
             )}
-            {request && <WaitingPanel request={request} others={media.AskedBy} offer={offer} minutes={media.Minutes} onClose={onClose} />}
+            {request && <WaitingPanel request={request} others={media.AskedBy} offer={offer} minutes={media.Minutes} isChoosing={found.isChoosing && request.State === 'Arrived'} onClose={onClose} />}
             {isHere && offer && <ChangeQuality kind={media.Kind} externalId={media.ExternalId} offer={offer} current={offer.Current} minutes={media.Minutes} isHere others={[]} onClose={onClose} />}
             {isLoading && <Skeleton variant='rounded' height={160} sx={{ mb: 2 }} aria-label={globalize.translate('RequestSeasons')} />}
             {areSeasonsMissing && <Alert severity='warning'>{globalize.translate('RequestSeasonsFailed')}</Alert>}

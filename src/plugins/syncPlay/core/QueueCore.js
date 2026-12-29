@@ -11,6 +11,12 @@ import * as Helper from './Helper';
 /** Milliseconds the group has to answer with what somebody here picked. */
 const REPLACE_TIMEOUT = 5000;
 
+/** Whether the same place in the list has another file now. */
+const isBetterFile = ({ playQueueUpdate: before }, now) => {
+    const [ was, is ] = [ before, now ].map(i => i?.Playlist?.[i.PlayingItemIndex]);
+    return !!was && !!is && was.PlaylistItemId === is.PlaylistItemId && was.ItemId !== is.ItemId;
+};
+
 /**
  * Class that manages the queue of SyncPlay.
  */
@@ -84,6 +90,7 @@ class QueueCore {
 
             switch (newPlayQueue.Reason) {
                 case 'NewPlaylist': {
+                    if (isBetterFile(previous, newPlayQueue)) toast(globalize.translate('BetterFileHere'));
                     if (!this.manager.isFollowingGroupPlayback()) {
                         this.manager.followGroupPlayback(apiClient).then(() => {
                             this.startPlayback(apiClient);

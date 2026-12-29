@@ -137,10 +137,12 @@ export interface AskOptions {
     isHidden?: boolean
     /** The usual one when nobody chose. */
     quality?: MediaQuality
+    /** The languages that come with it, the usual ones when nobody was asked. */
+    subtitles?: string[]
 }
 
-export const askFor = async (api: Api, kind: MediaKind, externalId: number, { seasons = [], wantsNewEpisodes = false, isHidden = false, quality }: AskOptions = {}) => (
-    (await change<{ Outcome: AskOutcome }>(api, 'POST', 'Requests', { Kind: kind, ExternalId: externalId, Seasons: seasons, WantsNewEpisodes: wantsNewEpisodes, IsHidden: isHidden, Quality: quality ?? null })).Outcome
+export const askFor = async (api: Api, kind: MediaKind, externalId: number, { seasons = [], wantsNewEpisodes = false, isHidden = false, quality, subtitles }: AskOptions = {}) => (
+    (await change<{ Outcome: AskOutcome }>(api, 'POST', 'Requests', { Kind: kind, ExternalId: externalId, Seasons: seasons, WantsNewEpisodes: wantsNewEpisodes, IsHidden: isHidden, Quality: quality ?? null, SubtitleLanguages: subtitles ?? null })).Outcome
 );
 
 /** Has it come in another quality, for everybody who waits for it. */

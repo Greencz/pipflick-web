@@ -2,7 +2,10 @@ import type { BaseItemDto } from '@jellyfin/sdk/lib/generated-client/models/base
 
 import type { FoundMedia, MediaTitle } from './types';
 
-type Media = MediaTitle & Partial<FoundMedia>;
+type Media = MediaTitle & Partial<FoundMedia> & {
+    /** Goes straight to the qualities of a film that is here. */
+    isChoosing?: boolean
+};
 
 /** What somebody is about to ask for. The pages of films are not React, so this is its own small store. */
 let media: Media | null = null;
@@ -36,5 +39,5 @@ export const getAskableSeries = (item: BaseItemDto): MediaTitle | null => {
 export const getAskableFilm = (item: BaseItemDto): Media | null => {
     const id = Number(item.ProviderIds?.Tmdb);
     const minutes = item.RunTimeTicks ? Math.round(item.RunTimeTicks / 6e8) : undefined;
-    return item.Type === 'Movie' && id > 0 ? { Kind: 'Movie', ExternalId: id, Title: item.Name || '', Year: item.ProductionYear, Overview: item.Overview, ItemId: item.Id, Minutes: minutes } : null;
+    return item.Type === 'Movie' && id > 0 ? { Kind: 'Movie', ExternalId: id, Title: item.Name || '', Year: item.ProductionYear, Overview: item.Overview, ItemId: item.Id, Minutes: minutes, isChoosing: true } : null;
 };

@@ -9,6 +9,9 @@ import React, { type FC, useCallback, useState } from 'react';
 import { useApi } from 'hooks/useApi';
 import globalize from 'lib/globalize';
 
+import { useSubtitleLanguages } from '../subtitles/api';
+import { getLanguageName } from '../subtitles/languages';
+
 import { changeQuality, retryRequest, stopRequest } from './api';
 import ChangeQuality from './ChangeQuality';
 import PlayButton from './PlayButton';
@@ -130,18 +133,28 @@ const Buttons: FC<ButtonsProps> = ({ request, offer, canDecide, isBusy, onRetry,
     );
 };
 
+/** Which subtitles come with it. */
+const Subtitles: FC<{ languages: string[] }> = ({ languages }) => {
+    const { state } = useSubtitleLanguages();
+    if (state !== 'Done' || !languages.length) return null;
+    const names = languages.map(i => getLanguageName(i, globalize.getCurrentLocale() || 'en')).join(', ');
+    return <Typography sx={{ mt: 1, color: 'text.secondary' }}>{globalize.translate('RequestSubtitlesComing', names)}</Typography>;
+};
+
 interface WaitingPanelProps {
     request: MediaRequest
     others: string[]
     offer?: QualityOffer
     minutes?: number | null
+    /** Whoever comes from the page of the film only wants the qualities. */
+    isChoosing?: boolean
     onClose: () => void
 }
 
 /** How far something is, how long it takes, and what can be done about it. */
-const WaitingPanel: FC<WaitingPanelProps> = ({ request, others, offer, minutes, onClose }) => {
+const WaitingPanel: FC<WaitingPanelProps> = ({ request, others, offer, minutes, isChoosing = false, onClose }) => {
     const { api, user } = useApi();
-    const [ isChanging, setIsChanging ] = useState(false);
+    const [ isChanging, setIsChanging ] = useState(isChoosing);
     const [ isStopping, setIsStopping ] = useState(false);
     const [ isBusy, setIsBusy ] = useState(false);
     const [ error, setError ] = useState<string>();
@@ -187,6 +200,7 @@ const WaitingPanel: FC<WaitingPanelProps> = ({ request, others, offer, minutes, 
             {error && <Alert severity='error' sx={{ mt: 2 }}>{error}</Alert>}
             {isComing && request.Step !== 'NotOutYet' && <Steps stage={getStage(request)} />}
             {others.length > 0 && <Typography sx={{ mt: 1, color: 'text.secondary' }}>{globalize.translate(isMine ? 'RequestAlsoBy' : 'RequestComingFor', others.join(', '))}</Typography>}
+            {isComing && !request.IsReplacement && <Subtitles languages={request.SubtitleLanguages ?? []} />}
             {isMine && isComing && request.Problem === 'None' && <Typography sx={{ mt: 1, color: 'text.secondary' }}>{globalize.translate('RequestYouWillBeTold')}</Typography>}
             <Buttons request={request} offer={offer} canDecide={canDecide} isBusy={isBusy} onRetry={onRetry} onChange={onChange} onAskStop={onAskStop} onClose={onClose} />
             {isStopping && <StopDialog request={request} isMine={isMine} canStopForAll={isAdministrator && others.length > 0} onKeep={onKeep} onStop={onStop} />}

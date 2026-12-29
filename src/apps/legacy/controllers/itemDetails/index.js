@@ -32,10 +32,13 @@ import listView from 'components/listview/listview';
 import loading from 'components/loading/loading';
 import ItemDetailsMetadataList from 'components/itemDetails/ItemDetailsMetadataList';
 import { playbackManager } from 'components/playback/playbackmanager';
+import { findReplacement } from 'components/playback/replacement';
 import { loadSubtitleFits } from 'components/playback/subtitleFits';
 import { getChosenTrack, rememberTrack, TRACK_OFF } from 'components/playback/trackChoice';
 import { appRouter } from 'components/router/appRouter';
+import { history } from 'RootAppRouter';
 import itemShortcuts from 'components/shortcuts';
+import toast from 'components/toast/toast';
 import { AppFeature } from 'constants/appFeature';
 import { EventType } from 'constants/eventType';
 import { ItemAction } from 'constants/itemAction';
@@ -2062,7 +2065,29 @@ export default function (view, params) {
             reloadFromItem(instance, page, pageParams, item, user);
         }).catch((error) => {
             console.error('failed to get item or current user: ', error);
+            followReplacement(apiClient, pageParams);
         });
+    }
+
+    /** A better file is a new item to the library, so the page of the old one leads to it. */
+    function followReplacement(apiClient, { id }) {
+        if (!id) return;
+        const isWanted = () => isShown;
+        findReplacement(() => apiClient.getJSON(apiClient.getUrl(`Items/${id}/Replacement`)), isWanted).then(newId => {
+            if (!isWanted()) return;
+            if (newId) {
+                history.replace(`/details?id=${newId}&serverId=${apiClient.serverId()}`);
+            } else {
+                loading.hide();
+                toast(globalize.translate('ItemNotHere'));
+            }
+        });
+    }
+
+    function onLibraryChanged({ Data }) {
+        const { id } = params;
+        // The server leaves out the dashes, an address may have them
+        if (id && Data?.ItemsRemoved?.some(i => i.replace(/-/g, '') === id.replace(/-/g, ''))) followReplacement(getApiClient(), params);
     }
 
     function splitVersions(instance, page, apiClient, pageParams) {
@@ -2270,6 +2295,7 @@ export default function (view, params) {
 
     let currentItem;
     let prepareTimer;
+    let isShown = false;
     const self = this;
 
     function init() {
@@ -2308,6 +2334,7 @@ export default function (view, params) {
         }
         view.addEventListener('viewshow', function (e) {
             const page = this;
+            isShown = true;
 
             libraryMenu.setTransparentMenu(!layoutManager.mobile);
 
@@ -2326,6 +2353,7 @@ export default function (view, params) {
                 [OutboundWebSocketMessageType.UserDataChanged],
                 onUserDataChanged
             );
+            self._unsubscribeLibrary = apiClient.subscribe([OutboundWebSocketMessageType.LibraryChanged], onLibraryChanged);
             Events.on(playbackManager, 'playerchange', onPlayerChange);
             self._unsubscribeSubtitles = subscribeToNewSubtitles(onNewSubtitles);
 
@@ -2333,6 +2361,9 @@ export default function (view, params) {
         });
         view.addEventListener('viewbeforehide', function () {
             clearTimeout(prepareTimer);
+            isShown = false;
+            self._unsubscribeLibrary?.();
+            self._unsubscribeLibrary = null;
             itemShortcuts.off(view.querySelector('.nameContainer'));
             self._unsubscribeUserData?.();
             self._unsubscribeUserData = null;
