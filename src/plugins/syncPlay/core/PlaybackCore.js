@@ -47,6 +47,8 @@ class PlaybackCore {
         // Where to pause, while this player still plays towards it.
         this.pauseAtTicks = null;
         this.lastJump = 0;
+        // Changes when this device leaves the group.
+        this.membership = 0;
 
         this.loadPreferences();
     }
@@ -88,6 +90,37 @@ class PlaybackCore {
 
         // Whether sync correction during playback is active.
         this.enableSyncCorrection = toBoolean(getSetting('enableSyncCorrection'), false);
+    }
+
+    /**
+     * Forgets everything the group asked for. When a lost connection comes back, commands from long ago
+     * arrive first, and what they wait for must not move the film that opens next.
+     */
+    leaveGroup() {
+        this.membership++;
+        clearTimeout(this.scheduledCommandTimeout);
+        clearTimeout(this.syncTimeout);
+        this.syncEnabled = false;
+        this.followedItemId = null;
+        this.pauseAtTicks = null;
+        this.lastCommand = null;
+    }
+
+    /**
+     * Waits for an event of the player. Nothing follows once this device has left the group.
+     * @param {string} eventType The event.
+     * @param {number} [timeout] Milliseconds after which it is rejected.
+     * @returns {Promise} A promise that gets resolved with the event.
+     */
+    waitForEvent(eventType, timeout) {
+        const { membership } = this;
+        return new Promise((resolve, reject) => {
+            Helper.waitForEventOnce(this.manager, eventType, timeout).then(() => {
+                if (membership === this.membership) resolve();
+            }, (error) => {
+                if (membership === this.membership) reject(error);
+            });
+        });
     }
 
     /**
@@ -335,7 +368,7 @@ class PlaybackCore {
             // Group playback already started.
             const serverPositionTicks = this.estimateCurrentTicks(positionTicks, playAtTime);
             if (!hasFollowed || !this.canStayBehind(serverPositionTicks - currentPositionTicks)) {
-                Helper.waitForEventOnce(this.manager, 'unpause').then(() => {
+                this.waitForEvent('unpause').then(() => {
                     this.localSeek(serverPositionTicks);
                 });
             }
@@ -381,7 +414,7 @@ class PlaybackCore {
                 return;
             }
 
-            Helper.waitForEventOnce(this.manager, 'pause', Helper.WaitForPlayerEventTimeout).then(() => {
+            this.waitForEvent('pause', Helper.WaitForPlayerEventTimeout).then(() => {
                 this.localSeek(positionTicks);
             }).catch(() => {
                 // Player was already paused, seeking.
@@ -439,7 +472,7 @@ class PlaybackCore {
             this.localUnpause();
             this.localSeek(positionTicks);
 
-            Helper.waitForEventOnce(this.manager, 'ready', Helper.WaitForEventDefaultTimeout).then(() => {
+            this.waitForEvent('ready', Helper.WaitForEventDefaultTimeout).then(() => {
                 this.localPause();
                 this.sendBufferingRequest(false);
             }).catch((error) => {

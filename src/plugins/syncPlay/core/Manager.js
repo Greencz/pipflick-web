@@ -420,9 +420,7 @@ class Manager {
         this.followingGroupPlayback = true;
         this.lastPlaybackCommand = null;
         this.queuedCommand = null;
-        this.playbackCore.syncEnabled = false;
-        this.playbackCore.followedItemId = null;
-        this.playbackCore.pauseAtTicks = null;
+        this.playbackCore.leaveGroup();
         Events.trigger(this, 'enabled', [false]);
         this.playerWrapper.unbindFromPlayer();
 

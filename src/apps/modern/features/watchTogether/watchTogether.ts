@@ -455,6 +455,8 @@ class WatchTogether {
                         return;
                     }
                     await this.enter(groupId);
+                    // Or it would join a second time over the same connection, and open the film again
+                    this.wasSocketOpen = true;
                     return;
                 } catch (err) {
                     const status = (err as { response?: { status?: number } }).response?.status;
