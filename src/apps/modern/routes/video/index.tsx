@@ -8,6 +8,7 @@ import SubtitlesPanel from 'apps/modern/features/subtitles/SubtitlesPanel';
 import ChatButton from 'apps/modern/features/watchTogether/ChatButton';
 import ChatDock from 'apps/modern/features/watchTogether/ChatDock';
 import PresenceBar from 'apps/modern/features/watchTogether/PresenceBar';
+import FilmReactions from 'apps/modern/features/watchTogether/reactions/FilmReactions';
 import WatchTogetherButton from 'apps/modern/features/watchTogether/WatchTogetherButton';
 import AppToolbar from 'components/toolbar/AppToolbar';
 import ViewManagerPage from 'components/viewManager/ViewManagerPage';
@@ -90,6 +91,7 @@ const VideoPage: FC = () => {
             </Fade>
 
             <PresenceBar />
+            <FilmReactions />
             <ChatDock />
             <SubtitlesPanel />
 

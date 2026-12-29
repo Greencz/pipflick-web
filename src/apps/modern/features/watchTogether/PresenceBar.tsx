@@ -104,7 +104,7 @@ export const WaitingText: FC<{ people: Person[] }> = ({ people }) => {
 };
 
 /** Finds an element of the legacy player page, which appears some time after this component. */
-const useElement = (selector: string) => {
+export const useElement = (selector: string) => {
     const [ element, setElement ] = useState<Element | null>(null);
     useEffect(() => {
         const look = () => setElement(document.querySelector(`#videoOsdPage:not(.hide) ${selector}`));

@@ -1,6 +1,7 @@
 import type { BehindMode } from 'plugins/syncPlay/core/catchUp';
 
 import type { CheckedLink } from './links/types';
+import type { Reaction } from './reactions/types';
 
 export type { BehindMode };
 
@@ -62,6 +63,7 @@ export interface WatchUpdate {
     GroupId: string
     Status?: WatchStatus | null
     Message?: WatchMessage | null
+    Reaction?: Reaction | null
 }
 
 export type DelayReason = 'None' | 'Connection' | 'Server' | 'Device' | 'Ad' | 'Error' | 'Blocked';

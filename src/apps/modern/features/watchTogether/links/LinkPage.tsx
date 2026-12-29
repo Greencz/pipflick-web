@@ -11,6 +11,7 @@ import ChatButton from '../ChatButton';
 import ChatDock from '../ChatDock';
 import { getChat, setChatPlace, subscribeToChat } from '../chat';
 import { jumpToGroup, PresenceRow, useGroupPeople } from '../PresenceBar';
+import LinkReactions from '../reactions/LinkReactions';
 import { useWatchTogether } from '../useWatchTogether';
 import { watchTogether } from '../watchTogether';
 import WatchTogetherButton from '../WatchTogetherButton';
@@ -29,7 +30,7 @@ const LEAVE_AFTER = 4000;
 /** From this width on, the queue has room next to the chat. */
 const WIDE = 1400;
 /** Pixels that the picture and what belongs to it need above the chat. */
-const RESERVED = 450;
+const RESERVED = 526;
 
 const setPlace = (element: HTMLElement | null) => linkStage.setPlace(element ?? undefined);
 const setPanel = (element: HTMLElement | null) => setSlots({ panel: element ?? undefined });
@@ -100,6 +101,7 @@ const LinkPage: FC = () => {
                 <div className='linkPage-below'>
                     <Box sx={{ px: 1.5, '&:not(:empty)': { py: 1 } }}><LinkNotice people={people} /></Box>
                     <LinkControls people={people} isQueueOpen={isQueueShown} onQueue={onQueue} />
+                    <LinkReactions />
                     {people.length > 1 && <PresenceRow people={people} onJump={jumpToGroup} />}
                     {noticePlace === 'below' && <NoticePlace />}
                 </div>

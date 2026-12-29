@@ -21,6 +21,7 @@ import { leaveGroup, refreshGroups, reportStatus, useWatchGroups } from './api';
 import { receiveMessage } from './chat';
 import { useSlots } from './links/slots';
 import { presence } from './presence';
+import { receiveReaction } from './reactions/reactions';
 import type { WatchGroup, WatchUpdate } from './types';
 import { useWatchTogether } from './useWatchTogether';
 import { findNewlyLive, getGroupName, getWatchingNames, listNames } from './utils';
@@ -148,6 +149,7 @@ const WatchTogetherHost: FC = () => {
             const update = Data as WatchUpdate | undefined;
             if (update?.Status) presence.receive(update.Status);
             else if (update?.Message) receiveMessage(update.GroupId, update.Message);
+            else if (update?.Reaction) receiveReaction(update.Reaction);
             else void refreshGroups();
         });
         // The browser keeps the list over a refresh, and a group in it may be gone by now
