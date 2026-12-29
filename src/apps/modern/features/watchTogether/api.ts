@@ -23,6 +23,12 @@ export const request = async <T>(api: Api, method: 'GET' | 'POST' | 'DELETE', pa
 
 export const refreshGroups = () => queryClient.invalidateQueries({ queryKey: GROUPS_KEY });
 
+/** The groups as they are on the server right now. */
+export const loadGroups = async (userId: string) => {
+    await refreshGroups();
+    return queryClient.getQueryData<WatchGroup[]>([ ...GROUPS_KEY, userId ]) ?? [];
+};
+
 export const createGroup = (api: Api, userIds: string[]) => request<WatchGroup>(api, 'POST', 'Groups', { UserIds: userIds });
 
 export const inviteToGroup = (api: Api, groupId: string, userIds: string[]) => (

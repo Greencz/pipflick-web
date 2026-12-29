@@ -40,9 +40,20 @@ interface DayChipProps {
     onSelect: (day: string) => void
 }
 
+/** The usual colour under a finger is too dark for the text on it. */
+const CHIP = {
+    height: 44,
+    borderRadius: 22,
+    px: 0.5,
+    fontSize: '1rem',
+    '& .MuiChip-label::first-letter': { textTransform: 'uppercase' },
+    '& .MuiChip-label': { display: 'block' },
+    '&.MuiChip-colorPrimary, &.MuiChip-colorPrimary:hover, &.MuiChip-colorPrimary.Mui-focusVisible': { bgcolor: 'primary.main' }
+} as const;
+
 const DayChip: FC<DayChipProps> = ({ day, label, isSelected, onSelect }) => {
     const onClick = useCallback(() => onSelect(day), [ day, onSelect ]);
-    return <Chip label={label} onClick={onClick} color={isSelected ? 'primary' : 'default'} aria-pressed={isSelected} sx={{ height: 44, borderRadius: 22, px: 0.5, fontSize: '1rem', '&::first-letter': { textTransform: 'uppercase' } }} />;
+    return <Chip label={label} onClick={onClick} color={isSelected ? 'primary' : 'default'} aria-pressed={isSelected} sx={CHIP} />;
 };
 
 interface PlanPageProps {

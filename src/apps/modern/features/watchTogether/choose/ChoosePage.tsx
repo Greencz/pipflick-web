@@ -18,9 +18,19 @@ import PickIdeas from './PickIdeas';
 import { getLeaders, getSilent, MAX_SUGGESTIONS } from './rules';
 import { startPick } from './startPick';
 import SuggestionRow from './SuggestionRow';
-import type { NewPick } from './types';
+import type { NewPick, WatchSuggestion } from './types';
 
 import './choose.scss';
+
+/** Who won, or who is missing. */
+const getStatus = (group: WatchGroup, suggestions: WatchSuggestion[], userId?: string) => {
+    const winner = suggestions.find(i => i.IsWinner);
+    if (winner) return globalize.translate('ChooseWon', winner.Pick.Name);
+    if (group.Members.length < 2 || !suggestions.some(i => i.CanWin)) return;
+    if (!suggestions.some(i => i.VotedBy.includes(userId ?? ''))) return globalize.translate('ChooseYourTurn');
+    const silent = getSilent(group, suggestions, userId);
+    return silent.length ? globalize.translate('ChooseSilent', listNames(silent)) : globalize.translate('ChooseAllVoted');
+};
 
 interface ChoosePageProps {
     group: WatchGroup
@@ -42,7 +52,6 @@ const ChoosePage: FC<ChoosePageProps> = ({ group, item, isConnected }) => {
     const { data: items } = useItems(ids);
 
     const leaders = getLeaders(suggestions ?? []);
-    const silent = getSilent(group, suggestions ?? [], userId);
     const isOverThere = isConnected || isOthersLive(group, userId);
     const isFull = (suggestions ?? []).filter(i => i.SuggestedBy === userId).length >= MAX_SUGGESTIONS;
 
@@ -109,10 +118,7 @@ const ChoosePage: FC<ChoosePageProps> = ({ group, item, isConnected }) => {
     if (leaders.length > 1) playLabel = globalize.translate('ChooseTie', leaders.length);
     else if (leaders.length) playLabel = globalize.translate(isOverThere ? 'ChoosePlayNext' : 'ChoosePlay', leaders[0].Pick.Name);
 
-    let status;
-    if (leaders.some(i => i.IsWinner)) status = globalize.translate('ChooseWon', leaders[0].Pick.Name);
-    else if (silent.length) status = globalize.translate('ChooseSilent', listNames(silent));
-    else if (group.Members.length > 1 && leaders.length) status = globalize.translate('ChooseAllVoted');
+    const status = getStatus(group, suggestions ?? [], userId);
 
     const isItemNew = !!item && !(suggestions ?? []).some(i => (item.link ? i.Pick.Link?.Url === item.link.url : i.Pick.ItemId === item.id));
 

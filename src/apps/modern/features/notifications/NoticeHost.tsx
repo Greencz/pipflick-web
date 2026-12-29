@@ -4,7 +4,9 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import toast from 'components/toast/toast';
 import { useApi } from 'hooks/useApi';
 
+import { loadGroups } from '../watchTogether/api';
 import { useWatchTogether } from '../watchTogether/useWatchTogether';
+import { watchTogether } from '../watchTogether/watchTogether';
 
 import { getUnreadCount, markRead, markShown, refreshNotices, useNotices } from './api';
 import { isAbout } from './describe';
@@ -14,6 +16,20 @@ import { getNoticeText } from './utils';
 
 /** A card in the corner asks about these already, with buttons to join. */
 const hasCard = ({ Event }: Notice) => Event === 'GroupInvited' || Event === 'GroupStarted' || Event === 'PlanSoon';
+
+/** Whether a page or a card says the same already, so that nobody reads it twice. */
+const isSaidElsewhere = async (notice: Notice, userId: string) => {
+    const { Event, Kind, Details } = notice;
+    if (hasCard(notice)) return true;
+    // Somebody who writes a lot is announced once
+    if (Kind === 'Chat') return Details.Count > 1;
+    const { isPanelOpen, panelPage, panelGroupId } = watchTogether.getState();
+    if (Event === 'ChoiceStarted') return isPanelOpen && panelPage === 'choose' && panelGroupId === Details.TargetId;
+    if (Event !== 'PlanMade' && Event !== 'PlanChanged') return false;
+    // The card of an invitation asks whether they come
+    const groups = await loadGroups(userId);
+    return groups.some(group => group.Id === Details.TargetId && !group.IsJoined);
+};
 
 /** Says what just happened, and knows what was seen. Present on every page, also in the player. */
 const NoticeHost: FC = () => {
@@ -31,8 +47,9 @@ const NoticeHost: FC = () => {
             const added = (Data as NoticeUpdate | undefined)?.Added;
             // eslint-disable-next-line compat/compat -- where it is missing, the page counts as visible
             if (!added || document.hidden) return;
-            // Somebody who writes a lot is announced once
-            if (!hasCard(added) && !(added.Kind === 'Chat' && added.Details.Count > 1)) toast(getNoticeText(added));
+            isSaidElsewhere(added, userId).then(isSaid => {
+                if (!isSaid) toast(getNoticeText(added));
+            }).catch((err: unknown) => console.warn('[Notifications] could not announce it', err));
             markShown(api, [ added.Id ]).catch((err: unknown) => console.debug('[Notifications] could not tell that it was seen', err));
         });
     }, [ api, apiClient, userId ]);
