@@ -13,7 +13,8 @@ import { heldStart } from './heldStart';
 import { linkStage, STAGE_PATH } from './links/linkStage';
 import { isInvitationPath } from './invitations/address';
 import type { CheckedLink } from './links/types';
-import type { WatchItem } from './types';
+import { saidNo } from './plan/saidNo';
+import type { WatchGroup, WatchItem } from './types';
 
 /** Survives a refresh of this tab, but not closing it. */
 const STORAGE_KEY = 'watchTogetherGroup';
@@ -240,6 +241,7 @@ class WatchTogether {
 
     /** Somebody wants to watch with a group on this device: what it is watching, or something new. */
     connect(groupId: string, item?: WatchItem) {
+        saidNo.forget(groupId);
         finishWriting();
         return this.enter(groupId, item);
     }
@@ -322,6 +324,22 @@ class WatchTogether {
         this.steppedAway.add(groupId);
         void this.apiClient?.leaveSyncPlayGroup();
         getSyncPlay()?.Manager.disableSyncPlay(false);
+    }
+
+    /** The latest answer counts: whoever can't come is not in the group any more, so nothing opens here. Who watches goes on. */
+    noteAnswers(groups: WatchGroup[], userId?: string) {
+        const manager = getSyncPlay()?.Manager;
+        for (const groupId of saidNo.note(groups, userId)) {
+            if (groupId !== this.state.connectedId || !manager) continue;
+            const isWatching = linkStage.isOpen() || manager.isPlaybackActive() || manager.getQueueCore().isStarting;
+            if (isWatching) saidNo.forget(groupId);
+            else this.disconnect();
+        }
+    }
+
+    /** Whether what a group starts has to ask before it opens on this device. */
+    hasToAsk(groupId: string) {
+        return this.steppedAway.has(groupId) || saidNo.has(groupId);
     }
 
     private async restore() {

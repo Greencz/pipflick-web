@@ -36,6 +36,14 @@ describe('who paused', () => {
         expect(getPause().userId).toBeUndefined();
     });
 
+    it('says that it stood still already, to whoever comes later', () => {
+        notePause('Waiting', 'Buffer', 'ada');
+        notePause('Paused', 'Ready', 'ada');
+        expect(getPause()).toEqual({ isOlder: true, isNew: true });
+        notePause('Paused', 'Pause', 'ben');
+        expect(getPause().userId).toBe('ben');
+    });
+
     it('blames nobody when an older server does not say who it was', () => {
         notePause('Paused', 'Pause');
         expect(getPause()).toEqual({ isNew: false });

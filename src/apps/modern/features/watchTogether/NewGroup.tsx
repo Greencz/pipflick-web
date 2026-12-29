@@ -75,7 +75,7 @@ const NewGroup: FC<NewGroupProps> = ({ groups, people, item, isBusy, onCreate, o
                     </Button>
                     {selected.length > 0 && (
                         <Button fullWidth variant='outlined' size='large' startIcon={<Event />} onClick={onPlanClick} disabled={isBusy} sx={{ mt: 1, minHeight: 48 }}>
-                            {globalize.translate('PlanLater')}
+                            {globalize.translate(existing ? 'Plan' : 'PlanLater')}
                         </Button>
                     )}
                     {!selected.length && (

@@ -1,3 +1,4 @@
+import type { BaseItemDto } from '@jellyfin/sdk/lib/generated-client/models/base-item-dto';
 import Typography from '@mui/material/Typography';
 import React, { type FC, useCallback } from 'react';
 
@@ -27,15 +28,15 @@ interface PickIdeasProps {
 const PickIdeas: FC<PickIdeasProps> = ({ group, takenIds, isBusy, onPick, onError }) => {
     const ideas = useIdeas(group, takenIds);
     const onLink = useCallback((link: CheckedLink) => onPick({ link }, link.title), [ onPick ]);
-    const onFilm = useCallback(async (id: string, name: string) => onPick({ itemId: id }, name), [ onPick ]);
+    const onFilm = useCallback(async ({ Id: id, Name: name }: Pick<BaseItemDto, 'Id' | 'Name'>) => onPick({ itemId: id! }, name ?? ''), [ onPick ]);
     const onIdea = useCallback((id: string, name: string) => {
-        onFilm(id, name).catch(onError);
+        onFilm({ Id: id, Name: name }).catch(onError);
     }, [ onError, onFilm ]);
 
     const rows = [ [ 'ChooseFromLists', ideas.saved ], [ 'ChooseUnseen', ideas.unseen ] ] as const;
     return (
         <>
-            <WatchLinkForm onLink={onLink} onFilm={onFilm} hasSeries />
+            <WatchLinkForm onLink={onLink} onFilm={onFilm} hasWholeSeries />
             {rows.map(([ key, items ]) => items.length > 0 && (
                 <section key={key} aria-label={globalize.translate(key)}>
                     <Typography variant='h4' sx={{ mb: 1, fontSize: '1rem', color: 'text.secondary' }}>{globalize.translate(key)}</Typography>

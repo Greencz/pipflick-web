@@ -11,6 +11,7 @@ import globalize from 'lib/globalize';
 
 import { getProblem, type LinkProblem } from '../links/types';
 import { setPlan } from '../plan/api';
+import { saidNo } from '../plan/saidNo';
 import { describeTime } from '../plan/time';
 import { useIsAhead } from '../plan/usePlanTime';
 import type { WatchGroup, WatchItem } from '../types';
@@ -86,7 +87,7 @@ const ChoosePage: FC<ChoosePageProps> = ({ group, item, isConnected, onPlanned }
     useEffect(() => {
         const hasStarted = isLive && !wasLive.current;
         wasLive.current = isLive;
-        if (!hasStarted || isConnected || watchTogether.getState().isConnecting) return;
+        if (!hasStarted || isConnected || watchTogether.getState().isConnecting || saidNo.has(group.Id)) return;
         if (page.current?.querySelector('input')?.value) return;
         watchTogether.open(group.Id).then(watchTogether.closePanel).catch((err: unknown) => {
             console.error('[ChoosePage] could not come along', err);

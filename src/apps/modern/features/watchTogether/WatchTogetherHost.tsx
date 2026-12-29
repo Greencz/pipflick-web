@@ -224,6 +224,7 @@ const WatchTogetherHost: FC = () => {
 
     useEffect(() => {
         if (!groups) return;
+        watchTogether.noteAnswers(groups, user?.Id);
         const started = findNewlyLive(before.current ?? undefined, groups, user?.Id);
         before.current = groups;
         if (!started.length) return;
@@ -232,7 +233,7 @@ const WatchTogetherHost: FC = () => {
         setDismissed(ids => ids.filter(id => started.every(group => group.Id !== id)));
 
         const group = started[0];
-        if (watchTogether.steppedAway.has(group.Id)) return;
+        if (watchTogether.hasToAsk(group.Id)) return;
         if (isFree()) openGroup(group.Id);
         else if (isWriting()) setLateId(group.Id);
     }, [ groups, user?.Id ]);
@@ -249,7 +250,7 @@ const WatchTogetherHost: FC = () => {
         const timer = setInterval(() => {
             if (!isFree()) return;
             setLateId(undefined);
-            if (!watchTogether.steppedAway.has(lateId)) openGroup(lateId);
+            if (!watchTogether.hasToAsk(lateId)) openGroup(lateId);
         }, 500);
         return () => clearInterval(timer);
     }, [ isLate, lateId ]);

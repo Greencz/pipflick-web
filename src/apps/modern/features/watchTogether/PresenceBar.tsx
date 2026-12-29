@@ -63,15 +63,20 @@ const Strip: FC<{ people: Person[] }> = ({ people }) => {
     );
 };
 
+/** Whoever comes later does not learn who it was. */
+const describePause = (pausedBy?: WatchGroupMember) => (
+    pausedBy ? globalize.translate('WatchTogetherPaused', pausedBy.Name) : globalize.translate('WatchTogetherIsPaused')
+);
+
 /** Who is where, above the time bar. */
-export const PresenceRow: FC<{ people: Person[], pausedBy?: WatchGroupMember, onJump: () => void }> = ({ people, pausedBy, onJump }) => {
+export const PresenceRow: FC<{ people: Person[], pausedBy?: WatchGroupMember, isPaused?: boolean, onJump: () => void }> = ({ people, pausedBy, isPaused, onJump }) => {
     const late = people.filter(person => person.isStalled || person.isWaitedFor || person.isSilent || isWriting(person) || person.behindSeconds !== 0);
     const me = people.find(person => person.isMe);
     return (
         <Box data-watch-together='presence' sx={{ mx: 1, mb: 0.5 }}>
             <Stack direction='row' sx={{ flexWrap: 'wrap', alignItems: 'center', columnGap: 2, minHeight: 24, fontSize: '0.9rem' }}>
-                {pausedBy && <span>{globalize.translate('WatchTogetherPaused', pausedBy.Name)}</span>}
-                {late.length === 0 && !pausedBy && <Box component='span' sx={{ color: 'rgba(255, 255, 255, 0.8)' }}>{globalize.translate('WatchTogetherAllTogether')}</Box>}
+                {(pausedBy || isPaused) && <span>{describePause(pausedBy)}</span>}
+                {late.length === 0 && !pausedBy && !isPaused && <Box component='span' sx={{ color: 'rgba(255, 255, 255, 0.8)' }}>{globalize.translate('WatchTogetherAllTogether')}</Box>}
                 {late.map(person => (
                     <Box component='span' key={person.key} sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}>
                         <Box component='span' aria-hidden sx={{ width: 10, height: 10, borderRadius: '50%', bgcolor: getMemberColor(person.color) }} />
@@ -98,7 +103,7 @@ export const useGroupPeople = () => {
     const pause = usePause();
     // Whoever paused knows it
     const pausedBy = pause.userId && pause.userId !== user?.Id ? group?.Members.find(i => i.UserId === pause.userId) : undefined;
-    return { group, people: group ? getPeople(statuses, group, isStanding, user?.Id) : [], pausedBy, isNewPause: pause.isNew };
+    return { group, people: group ? getPeople(statuses, group, isStanding, user?.Id) : [], pausedBy, isPaused: !!pausedBy || !!pause.isOlder, isNewPause: pause.isNew };
 };
 
 /** Says who holds up the group, and why. */
@@ -141,7 +146,7 @@ export const useElement = (selector: string) => {
 
 /** Shows everybody's place in the film while watching together. */
 const PresenceBar: FC = () => {
-    const { group, people, pausedBy, isNewPause } = useGroupPeople();
+    const { group, people, pausedBy, isPaused, isNewPause } = useGroupPeople();
     const bar = useElement('.watchTogetherBar');
     const markers = useElement('.watchTogetherMarkers');
     const onJump = useCallback(jumpToGroup, []);
@@ -149,7 +154,7 @@ const PresenceBar: FC = () => {
     const holdingUp = people.length < 2 ? [] : people.filter(person => person.isWaitedFor || (person.isStalled && group?.BehindMode === 'PauseEveryone'));
     const isWaiting = holdingUp.length > 0;
     const newWriters = useNewWriters(people);
-    const isPauseNews = !!pausedBy && isNewPause && people.length > 1;
+    const isPauseNews = isPaused && isNewPause && people.length > 1;
     const hasLine = isWaiting || isPauseNews || newWriters.length > 0;
     // An invitation goes below what is said about the film
     useEffect(() => {
@@ -164,7 +169,7 @@ const PresenceBar: FC = () => {
 
     return (
         <>
-            {bar && createPortal(<PresenceRow people={people} pausedBy={pausedBy} onJump={onJump} />, bar)}
+            {bar && createPortal(<PresenceRow people={people} pausedBy={pausedBy} isPaused={isPaused} onJump={onJump} />, bar)}
             {markers && createPortal(people.filter(person => !person.isMe && !person.isUnheard && !isWriting(person)).map(person => (
                 <Box
                     key={person.key}
@@ -206,8 +211,8 @@ const PresenceBar: FC = () => {
                     ))}
                     {!isWaiting && isPauseNews && (
                         <>
-                            <PersonDot name={pausedBy!.Name} color={pausedBy!.Color} size={26} />
-                            <span>{globalize.translate('WatchTogetherPaused', pausedBy!.Name)}</span>
+                            {pausedBy && <PersonDot name={pausedBy.Name} color={pausedBy.Color} size={26} />}
+                            <span>{describePause(pausedBy)}</span>
                         </>
                     )}
                 </Box>

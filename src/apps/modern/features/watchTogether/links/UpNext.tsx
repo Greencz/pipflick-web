@@ -2,14 +2,17 @@ import ArrowDownward from '@mui/icons-material/ArrowDownward';
 import ArrowUpward from '@mui/icons-material/ArrowUpward';
 import Close from '@mui/icons-material/Close';
 import PlayArrow from '@mui/icons-material/PlayArrow';
+import type { BaseItemDto } from '@jellyfin/sdk/lib/generated-client/models/base-item-dto';
 import Box from '@mui/material/Box';
 import IconButton from '@mui/material/IconButton';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import React, { type FC, useCallback } from 'react';
 
+import { useApi } from 'hooks/useApi';
 import globalize from 'lib/globalize';
 
+import { findEpisode } from '../nextEpisode';
 import type { WatchGroup } from '../types';
 import { watchTogether } from '../watchTogether';
 import { getSyncPlayManager, type QueuedItem, useSharedQueue } from './hooks';
@@ -61,12 +64,18 @@ const Row: FC<RowProps> = ({ item, index, isCurrent, isFirst, isLast, addedBy })
 
 /** What the group watches next. Everybody in it may add, move and remove. */
 const UpNext: FC<{ group: WatchGroup }> = ({ group }) => {
+    const { api, user } = useApi();
     const { items, current } = useSharedQueue();
     const first = Math.max(current, 0);
     const shown = items.slice(first, first + MAX_SHOWN);
 
     const onLink = useCallback((link: Parameters<typeof watchTogether.chooseLink>[0]) => watchTogether.addToQueue({ link }), []);
-    const onFilm = useCallback((id: string) => watchTogether.addToQueue({ id }), []);
+    const onFilm = useCallback(async (item: BaseItemDto) => {
+        const { Id: id } = item.Type === 'Series' ?
+            await findEpisode(api!, user!.Id!, { seriesId: item.Id! }, items.map(i => i.Id ?? '')) :
+            item;
+        await watchTogether.addToQueue({ id: id! });
+    }, [ api, items, user ]);
 
     return (
         <Stack spacing={2} data-watch-together='queue'>

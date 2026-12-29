@@ -40,25 +40,30 @@ const getFilmName = ({ Name, ProductionYear, SeriesName }: BaseItemDto) => {
     return ProductionYear ? `${Name} (${ProductionYear})` : Name;
 };
 
-const getFilmsQuery = (search: string, api?: Api, userId?: string, hasSeries?: boolean) => ({
-    queryKey: [ 'WatchTogether', 'Films', userId, search, !!hasSeries ],
+const getFilmsQuery = (search: string, api?: Api, userId?: string, isWhole?: boolean) => ({
+    queryKey: [ 'WatchTogether', 'Films', userId, search, !!isWhole ],
     queryFn: async ({ signal }: { signal: AbortSignal }) => (await getLibraryApi(api!).getItems({
         userId,
         searchTerm: search,
-        includeItemTypes: hasSeries ?
+        includeItemTypes: isWhole ?
             [ BaseItemKind.Movie, BaseItemKind.Series, BaseItemKind.Video ] :
-            [ BaseItemKind.Movie, BaseItemKind.Episode, BaseItemKind.Video ],
+            [ BaseItemKind.Movie, BaseItemKind.Series, BaseItemKind.Episode, BaseItemKind.Video ],
         sortBy: [ ItemSortBy.SortName ],
         recursive: true,
         limit: MAX_HITS
     }, { signal })).data.Items ?? []
 });
 
-const FilmHit: FC<{ item: BaseItemDto, isBusy: boolean, onAdd: (id: string, name: string) => void }> = ({ item, isBusy, onAdd }) => {
-    const onClick = useCallback(() => onAdd(item.Id!, item.Name ?? ''), [ item, onAdd ]);
+const FilmHit: FC<{ item: BaseItemDto, isBusy: boolean, isWhole?: boolean, onAdd: (item: BaseItemDto) => void }> = ({ item, isBusy, isWhole, onAdd }) => {
+    const onClick = useCallback(() => onAdd(item), [ item, onAdd ]);
     return (
         <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
-            <Typography sx={{ flexGrow: 1, minWidth: 0, overflowWrap: 'anywhere' }}>{getFilmName(item)}</Typography>
+            <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+                <Typography sx={{ overflowWrap: 'anywhere' }}>{getFilmName(item)}</Typography>
+                {item.Type === BaseItemKind.Series && !isWhole && (
+                    <Typography variant='body2' sx={{ color: 'text.secondary' }}>{globalize.translate('WatchLinkNextEpisode')}</Typography>
+                )}
+            </Box>
             <Button variant='outlined' disabled={isBusy} onClick={onClick} sx={{ flexShrink: 0, minHeight: 44 }}>{globalize.translate('WatchLinkAdd')}</Button>
         </Stack>
     );
@@ -73,15 +78,15 @@ interface WatchLinkFormProps {
     /** Gets an address that plays here. */
     onLink: (link: CheckedLink) => Promise<void> | void
     /** Where films from the library can be added as well. */
-    onFilm?: (id: string, name: string) => Promise<void>
-    /** Finds whole series instead of their episodes. */
-    hasSeries?: boolean
+    onFilm?: (item: BaseItemDto) => Promise<void>
+    /** Takes a series as a whole, so its episodes are not in the list. */
+    hasWholeSeries?: boolean
     /** Whoever opened it wants to write into it. */
     isWanted?: boolean
 }
 
 /** A field for an address. Tries it here first, so that nobody in the group gets something that can't play. */
-const WatchLinkForm: FC<WatchLinkFormProps> = ({ onLink, onFilm, hasSeries, isWanted }) => {
+const WatchLinkForm: FC<WatchLinkFormProps> = ({ onLink, onFilm, hasWholeSeries, isWanted }) => {
     const { api, user } = useApi();
     const [ text, setText ] = useState('');
     const [ isBusy, setIsBusy ] = useState(false);
@@ -89,7 +94,7 @@ const WatchLinkForm: FC<WatchLinkFormProps> = ({ onLink, onFilm, hasSeries, isWa
     const place = useRef<HTMLDivElement>(null);
     const input = useRef<HTMLInputElement>(null);
     const search = onFilm && !findAddresses(text).length && isName(text) ? text.trim() : '';
-    const { data: films } = useQuery({ ...getFilmsQuery(search, api, user?.Id, hasSeries), enabled: !!api && !!user && search.length >= MIN_SEARCH });
+    const { data: films } = useQuery({ ...getFilmsQuery(search, api, user?.Id, hasWholeSeries), enabled: !!api && !!user && search.length >= MIN_SEARCH });
 
     useEffect(() => {
         if (isWanted && hasKeyboard()) input.current?.focus();
@@ -134,9 +139,9 @@ const WatchLinkForm: FC<WatchLinkFormProps> = ({ onLink, onFilm, hasSeries, isWa
         if (isBusy || !text.trim() || !place.current) return;
         if (search) {
             // Whoever is quick presses Enter before the list is there
-            queryClient.fetchQuery(getFilmsQuery(search, api, user?.Id, hasSeries)).then(found => {
+            queryClient.fetchQuery(getFilmsQuery(search, api, user?.Id, hasWholeSeries)).then(found => {
                 const film = findMeant(found, search);
-                if (film) return run(() => onFilm!(film.Id!, film.Name ?? ''));
+                if (film) return run(() => onFilm!(film));
                 if (found.length) setProblem('Several');
             }).catch((err: unknown) => {
                 console.error('[WatchLinkForm] could not look for it', err);
@@ -146,9 +151,9 @@ const WatchLinkForm: FC<WatchLinkFormProps> = ({ onLink, onFilm, hasSeries, isWa
         }
         const checked = checkLink(text, place.current);
         void run(async () => onLink(await checked));
-    }, [ api, hasSeries, isBusy, onFilm, onLink, run, search, text, user?.Id ]);
-    const onAddFilm = useCallback((id: string, name: string) => {
-        void run(() => onFilm!(id, name));
+    }, [ api, hasWholeSeries, isBusy, onFilm, onLink, run, search, text, user?.Id ]);
+    const onAddFilm = useCallback((item: BaseItemDto) => {
+        void run(() => onFilm!(item));
     }, [ onFilm, run ]);
 
     // Only where the page came over https
@@ -184,7 +189,7 @@ const WatchLinkForm: FC<WatchLinkFormProps> = ({ onLink, onFilm, hasSeries, isWa
             {/* Video sites want to be seen while they play */}
             <Box ref={place} sx={{ position: 'relative', overflow: 'hidden', width: '100%', height: isBusy ? 200 : 0, borderRadius: 2, bgcolor: '#000' }} />
             {!isBusy && !!search && films?.length === 0 && <NotInLibrary name={search} />}
-            {!isBusy && films?.map(item => <FilmHit key={item.Id} item={item} isBusy={isBusy} onAdd={onAddFilm} />)}
+            {!isBusy && films?.map(item => <FilmHit key={item.Id} item={item} isBusy={isBusy} isWhole={hasWholeSeries} onAdd={onAddFilm} />)}
         </Stack>
     );
 };

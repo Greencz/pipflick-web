@@ -12,6 +12,7 @@ import { useLibraryMediaFolders } from 'apps/dashboard/features/users/api/useLib
 import { type Access, findNameProblem, toCreateRequest } from 'apps/dashboard/features/users/utils/newUser';
 import loading from 'components/loading/loading';
 import Page from 'components/Page';
+import toast from 'components/toast/toast';
 import Button from 'elements/emby-button/Button';
 import Input from 'elements/emby-input/Input';
 import SectionTitleContainer from 'elements/SectionTitleContainer';
@@ -112,6 +113,7 @@ const UserNew = () => {
         try {
             const { data: user } = await createUser.mutateAsync({ createUserByName: toCreateRequest(name, password, folderAccess, channelAccess) });
             navigate(`/dashboard/users/${user.Id}/profile`);
+            toast(globalize.translate('UserAdded', user.Name ?? name));
         } catch (err) {
             console.error('[UserNew] failed to add the user', err);
             // Somebody else may have taken the name in the meantime

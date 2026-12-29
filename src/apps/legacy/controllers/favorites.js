@@ -329,6 +329,7 @@ function createSections(instance, elem, apiClient) {
         itemsContainer.fetchData = getFetchDataFn(sections[i]).bind(instance);
         itemsContainer.getItemsHtml = getItemsHtmlFn(sections[i]).bind(instance);
         itemsContainer.parentContainer = dom.parentWithClass(itemsContainer, 'verticalSection');
+        itemsContainer.afterRefresh = () => instance.onRowLoaded(itemsContainer);
     }
 }
 
@@ -338,7 +339,17 @@ class FavoritesTab {
         this.params = params;
         this.apiClient = ServerConnections.currentApiClient();
         this.sectionsContainer = view.querySelector('.sections');
+        this.emptyMessage = view.querySelector('.favoritesEmpty');
+        this.loadedRows = new Set();
         createSections(this, this.sectionsContainer, this.apiClient);
+    }
+
+    /** A page without anything on it says what it is for. A row that could not load is no reason to say so. */
+    onRowLoaded(row) {
+        this.loadedRows.add(row);
+        const rows = Array.from(this.sectionsContainer.querySelectorAll('.itemsContainer'));
+        const isEmpty = rows.every(elem => this.loadedRows.has(elem) && elem.parentContainer.classList.contains('hide'));
+        this.emptyMessage?.classList.toggle('hide', !isEmpty);
     }
 
     onResume(options) {
@@ -373,10 +384,12 @@ class FavoritesTab {
         for (const elem of elems) {
             elem.fetchData = null;
             elem.getItemsHtml = null;
+            elem.afterRefresh = null;
             elem.parentContainer = null;
         }
 
         this.sectionsContainer = null;
+        this.emptyMessage = null;
     }
 }
 

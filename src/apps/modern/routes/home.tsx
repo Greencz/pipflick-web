@@ -1,12 +1,15 @@
 import { BaseItemKind } from '@jellyfin/sdk/lib/generated-client/models/base-item-kind';
+import Search from '@mui/icons-material/Search';
+import Button from '@mui/material/Button';
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 
 import globalize from '../../../lib/globalize';
 import { clearBackdrop } from '../../../components/backdrop/backdrop';
 import layoutManager from '../../../components/layoutManager';
 import CinemaHero from '../../../components/cinemaHero/CinemaHero';
 import TogetherRow from '../features/home/TogetherRow';
+import EmptyState from '../../../components/EmptyState';
 import Page from '../../../components/Page';
 import { EventType } from 'constants/eventType';
 import Events from 'utils/events';
@@ -185,6 +188,15 @@ const Home = () => {
                 </div>
                 <div className='tabContent pageTabContent' id='favoritesTab' data-index='1'>
                     <div className='sections'></div>
+                    {/* The tab shows it when all of its rows turn out to be empty */}
+                    <div className='favoritesEmpty hide'>
+                        <EmptyState title={globalize.translate('FavoritesEmptyTitle')}>
+                            <p>{globalize.translate('FavoritesEmpty')}</p>
+                            <Button component={Link} to='/search' variant='contained' size='large' startIcon={<Search />} sx={{ mt: 1, minHeight: 48 }}>
+                                {globalize.translate('FavoritesFind')}
+                            </Button>
+                        </EmptyState>
+                    </div>
                 </div>
             </Page>
         </div>

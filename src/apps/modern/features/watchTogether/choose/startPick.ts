@@ -1,8 +1,8 @@
 import type { Api } from '@jellyfin/sdk/lib/api';
 import { getLibraryApi } from '@jellyfin/sdk/lib/utils/api/library-api';
-import { getShowApi } from '@jellyfin/sdk/lib/utils/api/show-api';
 
 import { fetchGroups } from '../api';
+import { findEpisode } from '../nextEpisode';
 import type { WatchItem } from '../types';
 import { isOthersLive } from '../utils';
 import { watchTogether } from '../watchTogether';
@@ -14,14 +14,8 @@ const getPlayable = async (api: Api, userId: string, pick: WatchPick): Promise<W
     if (!pick.ItemId) return watchTogether.getLinkItem(toLink(pick));
 
     let { data: item } = await getLibraryApi(api).getItem({ userId, itemId: pick.ItemId });
-    const shows = getShowApi(api);
-    if (item.Type === 'Series' || item.Type === 'Season') {
-        const [ seriesId, seasonId ] = item.Type === 'Series' ? [ pick.ItemId ] : [ item.SeriesId!, pick.ItemId ];
-        const next = seasonId ? undefined : (await shows.getNextUp({ userId, seriesId, limit: 1 })).data.Items?.[0];
-        const first = next ?? (await shows.getEpisodes({ userId, seriesId, seasonId, limit: 1 })).data.Items?.[0];
-        if (!first) throw new Error('A series without episodes');
-        item = first;
-    }
+    if (item.Type === 'Series') item = await findEpisode(api, userId, { seriesId: pick.ItemId });
+    if (item.Type === 'Season') item = await findEpisode(api, userId, { seriesId: item.SeriesId!, seasonId: pick.ItemId });
     return { id: item.Id!, name: item.Name ?? '', serverId: item.ServerId ?? '', startPositionTicks: 0 };
 };
 

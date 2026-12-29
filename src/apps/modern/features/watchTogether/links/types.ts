@@ -17,7 +17,9 @@ export type LinkProblem =
     /* What the browser found out */
     | 'NoEmbedding' | 'NoEmbeddingByNumber' | 'Private' | 'NotFound' | 'NotShared' | 'Insecure' | 'WebPage' | 'BadFormat' | 'Unreachable' | 'Unknown'
     /* What the group says about a suggestion */
-    | 'NotForEverybody' | 'TooMany';
+    | 'NotForEverybody' | 'TooMany'
+    /* What the library says about a series */
+    | 'NoMoreEpisodes';
 
 export class LinkError extends Error {
     readonly problem: LinkProblem;

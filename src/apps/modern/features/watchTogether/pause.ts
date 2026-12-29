@@ -3,6 +3,8 @@ import { useSyncExternalStore } from 'react';
 /** The parts of an update of the group's state that say who paused. */
 export interface Pause {
     userId?: string
+    /** It stood still already when this device came. */
+    isOlder?: boolean
     /** It happened just now, so it is worth a line over the picture. */
     isNew: boolean
 }
@@ -34,6 +36,12 @@ export const notePause = (state: string, reason: string, userId?: string | null)
     } else if (reason === 'Pause') {
         clearTimeout(timer);
         set(userId ? { userId, isNew: true } : NOBODY);
+        timer = setTimeout(() => {
+            if (pause.isNew) set({ ...pause, isNew: false });
+        }, NEW_FOR);
+    } else if (state === 'Paused' && pause === NOBODY) {
+        clearTimeout(timer);
+        set({ isOlder: true, isNew: true });
         timer = setTimeout(() => {
             if (pause.isNew) set({ ...pause, isNew: false });
         }, NEW_FOR);

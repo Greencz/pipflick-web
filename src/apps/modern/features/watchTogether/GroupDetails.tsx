@@ -34,7 +34,7 @@ const BEHIND_MODES: { mode: BehindMode, label: string, help: string }[] = [
 
 /** What to say beside somebody. Whoever looks at this knows about themselves, and while nothing plays nobody is missing. */
 const getStatus = (member: WatchGroupMember, isLive: boolean, userId?: string) => {
-    if (member.IsConnected) return 'WatchTogetherWatching';
+    if (member.IsConnected) return isLive ? 'WatchTogetherWatching' : 'WatchTogetherHere';
     if (!member.IsJoined) return 'WatchTogetherInvited';
     return isLive && member.UserId !== userId ? 'WatchTogetherAway' : undefined;
 };

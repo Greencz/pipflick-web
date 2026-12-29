@@ -46,7 +46,7 @@ const getNoticePlace = (hasAside: boolean, isChatOpen: boolean, isWide: boolean)
 const LinkPage: FC = () => {
     const { link, phase } = useLinkStage();
     const { connectedId, isConnecting, needsClickId, isPanelOpen } = useWatchTogether();
-    const { group, people, pausedBy } = useGroupPeople();
+    const { group, people, pausedBy, isPaused } = useGroupPeople();
     const { place: chatPlace } = useSyncExternalStore(subscribeToChat, getChat);
     const [ isQueueOpen, setIsQueueOpen ] = useState(true);
     /** Opened by hand, and not only there because there is room. */
@@ -105,7 +105,7 @@ const LinkPage: FC = () => {
                     <Box sx={{ px: 1.5, '&:not(:empty)': { py: 1 } }}><LinkNotice people={people} /></Box>
                     <LinkControls people={people} isQueueOpen={isQueueShown} onQueue={onQueue} />
                     <LinkReactions />
-                    {people.length > 1 && <PresenceRow people={people} pausedBy={pausedBy} onJump={jumpToGroup} />}
+                    {people.length > 1 && <PresenceRow people={people} pausedBy={pausedBy} isPaused={isPaused} onJump={jumpToGroup} />}
                     {noticePlace === 'below' && <NoticePlace />}
                 </div>
                 <div className='linkPage-aside' tabIndex={-1} data-own-keys data-own-letters={(isQueueShown && isQueueWanted) || undefined}>
