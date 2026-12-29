@@ -1,7 +1,7 @@
 import type { RequestProblem } from '../requests/types';
 
 /** What can be switched on and off, in the order it is shown. */
-export const NOTICE_KINDS = [ 'Group', 'Plan', 'Chat', 'Request', 'NewEpisode', 'Friend', 'List', 'AdminRequest', 'AdminDisk' ] as const;
+export const NOTICE_KINDS = [ 'Group', 'Plan', 'Chat', 'Request', 'NewEpisode', 'Friend', 'List', 'AdminRequest', 'AdminDisk', 'AdminApps' ] as const;
 
 export type NoticeKind = typeof NOTICE_KINDS[number];
 
@@ -9,7 +9,7 @@ export type NoticeEvent = 'Test' | 'GroupInvited' | 'GroupStarted' | 'GroupJoine
     'PlanMade' | 'PlanChanged' | 'PlanCancelled' | 'PlanSoon' | 'PlanAccepted' | 'PlanDeclined' |
     'ChatMessage' |
     'RequestApproved' | 'RequestDeclined' | 'RequestPartlyHere' | 'RequestHere' | 'RequestStuck' | 'RequestAsked' | 'RequestStarted' |
-    'DiskFull' | 'FriendAsked' | 'FriendAccepted' | 'NewEpisodes' | 'ListAdded';
+    'DiskFull' | 'AppStopped' | 'FriendAsked' | 'FriendAccepted' | 'NewEpisodes' | 'ListAdded';
 
 export interface NoticeDetails {
     /** The film, series or list this is about. */

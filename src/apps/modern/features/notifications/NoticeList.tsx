@@ -1,5 +1,6 @@
 import Bookmarks from '@mui/icons-material/Bookmarks';
 import ChatBubble from '@mui/icons-material/ChatBubble';
+import CloudOff from '@mui/icons-material/CloudOff';
 import Download from '@mui/icons-material/Download';
 import Event from '@mui/icons-material/Event';
 import Group from '@mui/icons-material/Group';
@@ -35,7 +36,8 @@ const ICONS: Record<NoticeKind, ReactNode> = {
     Friend: <Group />,
     List: <Bookmarks />,
     AdminRequest: <Download />,
-    AdminDisk: <Storage />
+    AdminDisk: <Storage />,
+    AdminApps: <CloudOff />
 };
 
 /** Only for screen readers, which cannot see the dot. */

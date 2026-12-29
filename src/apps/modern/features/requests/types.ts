@@ -1,7 +1,7 @@
 export type MediaKind = 'Movie' | 'Series';
 export type RequestState = 'None' | 'Waiting' | 'Declined' | 'OnItsWay' | 'Arrived';
 export type RequestStep = 'None' | 'NotOutYet' | 'Searching' | 'Queued' | 'Downloading' | 'Importing';
-export type RequestProblem = 'None' | 'NothingFound' | 'NoSpace' | 'DownloadFailed' | 'ImportFailed' | 'Stalled' | 'Paused' | 'DownloaderNotAnswering' | 'NotAnswering' | 'Removed';
+export type RequestProblem = 'None' | 'NothingFound' | 'NoSpace' | 'DownloadFailed' | 'ImportFailed' | 'Stalled' | 'Paused' | 'DownloaderNotAnswering' | 'NotAnswering' | 'Removed' | 'NotInLibrary';
 export type AskOutcome = 'AlreadyHere' | 'WaitsForAnswer' | 'WaitsForSpace' | 'OnItsWay';
 
 /** What is needed to ask for a film or series. */

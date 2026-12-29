@@ -88,6 +88,7 @@ const RequestRow: FC<RequestRowProps> = ({ group, onError }) => {
                     {canAnswer && <Button variant='contained' disabled={isBusy} onClick={onApprove} sx={{ minHeight: 44 }}>{globalize.translate('RequestApprove')}</Button>}
                     {request.ItemId && <Button variant='contained' component={Link} to={`/details?id=${request.ItemId}`} sx={{ minHeight: 44 }}>{globalize.translate('RequestOpen')}</Button>}
                     {!mine && isLive && !canAnswer && <Button variant='outlined' color='inherit' disabled={isBusy} onClick={onMeToo} sx={{ minHeight: 44 }}>{globalize.translate('RequestMeToo')}</Button>}
+                    {isAdministrator && request.Problem === 'NotInLibrary' && <Button variant='contained' component={Link} to={`/dashboard/apps/setup?step=${request.Kind === 'Movie' ? 'Radarr' : 'Sonarr'}Folder`} sx={{ minHeight: 44 }}>{globalize.translate('RequestCheckFolders')}</Button>}
                     {canDecide && canRetry(request) && <Button variant='outlined' color='inherit' disabled={isBusy} onClick={onRetry} sx={{ minHeight: 44 }}>{globalize.translate('RequestRetry')}</Button>}
                     {canDecide && isLive && (
                         <Button variant='text' color='inherit' disabled={isBusy} onClick={onAskStop} sx={{ minHeight: 44 }}>

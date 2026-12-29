@@ -66,6 +66,7 @@ export const describeNotice = ({ Event, Who, Details }: Notice): Words => {
         case 'RequestAsked': return words('RequestAskedToast', askedBy, title);
         case 'RequestStarted': return words('RequestStartedToast', askedBy, title);
         case 'DiskFull': return words('RequestDiskFullToast', askedBy, title);
+        case 'AppStopped': return words('NoticeAppStopped', title);
         case 'FriendAsked': return words('FriendAskedToast', who);
         case 'FriendAccepted': return words('NoticeFriends', who);
         case 'NewEpisodes': return describeEpisodes(title, Details);
@@ -87,7 +88,7 @@ export const NOTICE_TEXTS = [
     'NoticePlanNoTitle', 'NoticePlanMade', 'NoticePlanChanged', 'NoticePlanCancelled', 'NoticePlanSoon', 'NoticePlanAccepted', 'NoticePlanDeclined', 'NoticeMessage', 'NoticeMessages',
     'RequestApprovedToast', 'RequestDeclinedReasonToast', 'RequestDeclinedToast', 'RequestPartlyHereToast', 'RequestArrivedToast', 'NoticeStuck',
     'RequestProblemDownloaderNotAnswering', 'RequestProblemDownloadFailed', 'RequestProblemImportFailed', 'RequestProblemNoSpace', 'RequestProblemNotAnswering',
-    'RequestProblemNothingFound', 'RequestProblemPaused', 'RequestProblemRemoved', 'RequestProblemStalled',
+    'RequestProblemNothingFound', 'RequestProblemNotInLibrary', 'NoticeAppStopped', 'RequestProblemPaused', 'RequestProblemRemoved', 'RequestProblemStalled',
     'RequestAskedToast', 'RequestStartedToast', 'RequestDiskFullToast', 'FriendAskedToast', 'NoticeFriends',
     'NoticeEpisodes', 'NoticeEpisode', 'NoticeEpisodeUnnumbered', 'NoticeList', 'NoticeListIn', 'NoticeListMany', 'NoticeListManyIn', 'NoticeTest', 'NoticeSomething'
 ];
@@ -133,6 +134,7 @@ export const getNoticePath = ({ Kind, Event, Details }: Notice) => {
         case 'List': return TargetId ? `/lists?id=${TargetId}` : '/lists';
         case 'AdminRequest':
         case 'AdminDisk': return '/requests';
+        case 'AdminApps': return '/dashboard/apps';
         case 'Request': return TargetId && (Event === 'RequestHere' || Event === 'RequestPartlyHere') ? `/details?id=${TargetId}` : '/requests';
         case 'NewEpisode': {
             const id = Count > 1 ? ParentId ?? TargetId : TargetId ?? ParentId;

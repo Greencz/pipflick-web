@@ -1,31 +1,16 @@
 import type { Api } from '@jellyfin/sdk/lib/api';
 import { useQuery } from '@tanstack/react-query';
 
+import { refreshRequests } from 'apps/modern/features/requests/api';
 import { useApi } from 'hooks/useApi';
 import { queryClient } from 'utils/query/queryClient';
 
-export const APP_KINDS = [ 'Radarr', 'Sonarr', 'Bazarr' ] as const;
-export type AppKind = typeof APP_KINDS[number];
-
-export interface ConnectedApp {
-    Url: string
-    /** Only for sending a new one, the server never hands out the saved key. */
-    ApiKey?: string
-    HasApiKey: boolean
-    QualityProfileId?: number | null
-    RootFolder?: string | null
-}
-
-export type ConnectedApps = Record<AppKind, ConnectedApp>;
-
-export interface AppCheck {
-    State: 'Connected' | 'NotSet' | 'Unreachable' | 'WrongKey' | 'WrongApp' | 'Error'
-    Version?: string | null
-    QualityProfiles?: { Id: number, Name: string }[] | null
-    RootFolders?: string[] | null
-}
+import type { AppCheck, AppHealth, AppKind, ConnectedApp, ConnectedApps, SetupStep } from './types';
 
 const KEY = [ 'ConnectedApps' ];
+
+/** The setup goes on from other devices, and what worked a minute ago says nothing about now. */
+const ALWAYS_FRESH = { staleTime: 0, meta: { isNotKept: true } };
 
 const request = async <T>(api: Api, method: 'GET' | 'POST', path = '', data?: unknown) => {
     const response = await api.axiosInstance.request<T>({
@@ -42,15 +27,38 @@ export const useConnectedApps = () => {
     return useQuery({
         queryKey: KEY,
         queryFn: () => request<ConnectedApps>(api!, 'GET'),
+        ...ALWAYS_FRESH,
         enabled: !!api
+    });
+};
+
+/** Whether a saved app answers, is set up, and sees the same files. Asks again every time somebody looks. */
+export const useAppHealth = (kind: AppKind, isEnabled = true) => {
+    const { api } = useApi();
+    return useQuery({
+        queryKey: [ ...KEY, 'Health', kind ],
+        queryFn: () => request<AppHealth>(api!, 'GET', `/${kind}/Health`),
+        ...ALWAYS_FRESH,
+        retry: false,
+        enabled: !!api && isEnabled
     });
 };
 
 export const checkApp = (api: Api, kind: AppKind, app: Partial<ConnectedApp>) => request<AppCheck>(api, 'POST', `/${kind}/Check`, app);
 
-/** Changes one app and leaves the others as they are. */
+/** Changes one app and leaves the others as they are. Returns how it is saved, with the whole address. */
 export const saveApp = async (api: Api, kind: AppKind, changes: Partial<ConnectedApp>) => {
     const saved = await request<ConnectedApps>(api, 'GET');
     await request<void>(api, 'POST', '', { ...saved, [kind]: { ...saved[kind], ...changes } });
-    await queryClient.invalidateQueries({ queryKey: KEY });
+    // Whether anybody can ask for films hangs on this too
+    refreshRequests().catch(console.error);
+    queryClient.invalidateQueries({ queryKey: [ ...KEY, 'Health' ] }).catch(console.error);
+    await queryClient.invalidateQueries({ queryKey: KEY, exact: true });
+    return queryClient.getQueryData<ConnectedApps>(KEY)?.[kind];
+};
+
+/** So that the setup goes on in the same place, also on another device. */
+export const saveSetupStep = async (api: Api, step: SetupStep | 'Done') => {
+    await request<void>(api, 'POST', `/SetupStep?step=${step}`);
+    queryClient.setQueryData<ConnectedApps>(KEY, saved => saved && { ...saved, SetupStep: step });
 };
