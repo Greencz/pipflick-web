@@ -5,6 +5,7 @@ import { useApi } from 'hooks/useApi';
 import { refreshRequests } from '../requests/api';
 import AskHost from '../requests/AskHost';
 import { useHiddenTitles } from '../statistics/api';
+import SubtitlesDialog from '../subtitles/SubtitlesDialog';
 
 import { refreshFriends, refreshLists } from './api';
 import SaveDialog from './SaveDialog';
@@ -31,7 +32,7 @@ const SocialHost: FC = () => {
         });
     }, [ apiClient, user ]);
 
-    return user ? <><SaveDialog /><AskHost /></> : null;
+    return user ? <><SaveDialog /><AskHost /><SubtitlesDialog /></> : null;
 };
 
 export default SocialHost;

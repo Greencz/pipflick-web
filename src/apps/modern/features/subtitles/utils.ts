@@ -2,6 +2,7 @@ import type { MediaStream } from '@jellyfin/sdk/lib/generated-client/models/medi
 
 import type { SubtitleFits } from 'components/playback/subtitleFits';
 
+import { getLanguageName, toTag } from './languages';
 import type { FoundSubtitle } from './types';
 
 /** "+1.5 s", "−0.2 s" or "0 s". */
@@ -22,14 +23,6 @@ export const getLanguages = (results: FoundSubtitle[], preferred: string[]) => {
     return [ ...new Set(results.map(i => i.Language)) ].sort((a, b) => rank(a) - rank(b));
 };
 
-export const getLanguageName = (language: string, locale: string) => {
-    try {
-        return new Intl.DisplayNames([ locale ], { type: 'language' }).of(language) || language;
-    } catch {
-        return language;
-    }
-};
-
 /** The name of the language and what else tells this track from others, without technical words. */
 export const describeTrack = (track: MediaStream, locale: string, translate: (key: string) => string) => {
     const language = track.LocalizedLanguage || (track.Language && track.Language !== 'und' && getLanguageName(track.Language, locale));
@@ -48,3 +41,8 @@ export const splitTracks = (tracks: MediaStream[], fits: SubtitleFits, current: 
     const isWrong = (track: MediaStream) => track.Index !== current && fits.get(track.Index ?? -1)?.State === 'DoesNotFit';
     return { good: tracks.filter(i => !isWrong(i)), wrong: tracks.filter(isWrong) };
 };
+
+/** The languages a film has whole subtitles in. Those for foreign parts only don't count. */
+export const getTrackLanguages = (tracks: MediaStream[]) => [
+    ...new Set(tracks.filter(i => !i.IsForced).map(i => toTag(i.Language)).filter((i): i is string => !!i))
+];

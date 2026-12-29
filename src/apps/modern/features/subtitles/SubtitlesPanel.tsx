@@ -2,6 +2,7 @@ import ArrowBack from '@mui/icons-material/ArrowBack';
 import Check from '@mui/icons-material/Check';
 import Close from '@mui/icons-material/Close';
 import Search from '@mui/icons-material/Search';
+import Translate from '@mui/icons-material/Translate';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Divider from '@mui/material/Divider';
@@ -15,17 +16,21 @@ import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import type { MediaStream } from '@jellyfin/sdk/lib/generated-client/models/media-stream';
-import React, { type ChangeEvent, type FC, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import React, { type ChangeEvent, type FC, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 
 import { getSubtitleFits, subscribeToSubtitleFits, type SubtitleFitState } from 'components/playback/subtitleFits';
 import { useBackToClose } from 'hooks/useBackToClose';
 import globalize from 'lib/globalize';
 
 import FindSubtitles from './FindSubtitles';
+import GetLanguage from './GetLanguage';
+import { forgetLanguageJob, getJobText, getLanguageJob, isLanguageJobRunning, subscribeToLanguageJob } from './languageJob';
 import { isSubtitlesPanelOpen, setSubtitlesPanelOpen, subscribeToSubtitlesPanel } from './panel';
+import { turnOnSubtitles } from './turnOnSubtitles';
 import { useFitWatcher } from './useFitWatcher';
+import { useKeyboardSpace } from './useKeyboardSpace';
 import { TRACK_OFF, usePlayerSubtitles } from './usePlayerSubtitles';
-import { describeTrack, formatTiming, splitTracks } from './utils';
+import { describeTrack, formatTiming, getTrackLanguages, splitTracks } from './utils';
 
 import './subtitlesPanel.scss';
 
@@ -106,25 +111,53 @@ const Timing: FC<TimingProps> = ({ timing, onMove }) => {
     );
 };
 
+/** The tracks, others in the same languages, another language, or others in the language that was just added. */
+type View = 'tracks' | 'find' | 'language' | 'others';
+
+const TITLES: Record<View, string> = {
+    tracks: 'Subtitles',
+    find: 'SubtitlesFind',
+    language: 'SubtitlesGetLanguage',
+    others: 'SubtitlesFind'
+};
+
 const OpenPanel: FC = () => {
-    const { state, select, selectSecond, move, add } = usePlayerSubtitles();
+    const { state, select, selectSecond, move } = usePlayerSubtitles();
     const fits = useSyncExternalStore(subscribeToSubtitleFits, getSubtitleFits);
-    const [ isFinding, setIsFinding ] = useState(false);
+    const job = useSyncExternalStore(subscribeToLanguageJob, getLanguageJob);
+    const sourceId = state?.sourceId;
+    const isLooking = isLanguageJobRunning(job) && job?.sourceId === sourceId;
+    // Whoever comes back wants to know how far it is
+    const [ view, setView ] = useState<View>(isLooking ? 'language' : 'tracks');
+    const [ language, setLanguage ] = useState<string>();
     const [ isShowingWrong, setIsShowingWrong ] = useState(false);
     const panel = useRef<HTMLElement>(null);
     const hasState = !!state;
 
     const onClose = useCallback(() => setSubtitlesPanelOpen(false), []);
-    const onFind = useCallback(() => setIsFinding(true), []);
+    const onFind = useCallback(() => setView('find'), []);
+    const onLanguage = useCallback(() => setView('language'), []);
+    const onChooseOthers = useCallback((tag: string) => {
+        setLanguage(tag);
+        setView('others');
+    }, []);
     const onShowWrong = useCallback(() => setIsShowingWrong(i => !i), []);
-    const onBack = useCallback(() => setIsFinding(false), []);
+    const onTracks = useCallback(() => {
+        setView('tracks');
+        // What is over has been read
+        if (!isLanguageJobRunning(getLanguageJob())) forgetLanguageJob();
+    }, []);
+    const onBack = view === 'others' ? onLanguage : onTracks;
     useBackToClose(true, onClose);
-    useBackToClose(isFinding, onBack);
+    useBackToClose(view !== 'tracks', onTracks);
+    useBackToClose(view === 'others', onLanguage);
+    useKeyboardSpace(panel, view === 'language');
     const onSecondChange = useCallback((e: ChangeEvent<HTMLInputElement>) => selectSecond(Number(e.target.value)), [ selectSecond ]);
     const onAdded = useCallback(async (index: number) => {
-        await add(index);
-        setIsFinding(false);
-    }, [ add ]);
+        if (sourceId) await turnOnSubtitles(sourceId, index);
+        onTracks();
+    }, [ onTracks, sourceId ]);
+    const here = useMemo(() => getTrackLanguages(splitTracks(state?.tracks ?? [], fits, TRACK_OFF).good), [ fits, state?.tracks ]);
 
     useEffect(() => {
         const onKeyDown = (e: KeyboardEvent) => {
@@ -155,10 +188,11 @@ const OpenPanel: FC = () => {
         };
     }, []);
     useEffect(() => {
-        if (!panel.current) return;
+        // The field for a language takes the keys itself
+        if (!panel.current || panel.current.contains(document.activeElement)) return;
         const target = panel.current.querySelector<HTMLElement>('[role=menuitemradio][aria-checked=true]') ?? panel.current;
         target.focus({ preventScroll: true });
-    }, [ hasState, isFinding ]);
+    }, [ hasState, view ]);
 
     if (!state) return null;
 
@@ -174,14 +208,17 @@ const OpenPanel: FC = () => {
 
     return (
         <section ref={panel} tabIndex={-1} data-own-keys data-own-letters className='subtitlesPanel' aria-label={globalize.translate('Subtitles')}>
-            <Stack direction='row' sx={{ alignItems: 'center', pl: isFinding ? 0.5 : 2, pr: 0.5, py: 0.5 }}>
-                {isFinding && <IconButton color='inherit' onClick={onBack} aria-label={globalize.translate('ButtonBack')} sx={{ width: 44, height: 44 }}><ArrowBack /></IconButton>}
-                <Typography component='h2' sx={{ flexGrow: 1, fontWeight: 700 }}>{globalize.translate(isFinding ? 'SubtitlesFind' : 'Subtitles')}</Typography>
+            <Stack direction='row' sx={{ alignItems: 'center', pl: view === 'tracks' ? 2 : 0.5, pr: 0.5, py: 0.5 }}>
+                {view !== 'tracks' && <IconButton color='inherit' onClick={onBack} aria-label={globalize.translate('ButtonBack')} sx={{ width: 44, height: 44 }}><ArrowBack /></IconButton>}
+                <Typography component='h2' sx={{ flexGrow: 1, fontWeight: 700 }}>{globalize.translate(TITLES[view])}</Typography>
                 <IconButton color='inherit' onClick={onClose} aria-label={globalize.translate('ButtonClose')} sx={{ width: 44, height: 44 }}><Close /></IconButton>
             </Stack>
 
             <Box className='subtitlesPanel-content'>
-                {isFinding ? <FindSubtitles sourceId={state.sourceId} onAdded={onAdded} /> : (
+                {view === 'language' && <GetLanguage sourceId={state.sourceId} here={here} isInPlayer onChooseOthers={onChooseOthers} />}
+                {view === 'find' && <FindSubtitles sourceId={state.sourceId} onAdded={onAdded} />}
+                {view === 'others' && <FindSubtitles sourceId={state.sourceId} language={language} onAdded={onAdded} />}
+                {view === 'tracks' && (
                     <>
                         <MenuList dense sx={{ px: 0.5, pt: 0 }}>
                             <Track index={TRACK_OFF} title={globalize.translate('Off')} isOn={state.index === TRACK_OFF} onSelect={select} />
@@ -212,6 +249,9 @@ const OpenPanel: FC = () => {
                         )}
                         <Divider />
                         <Box sx={{ p: 1 }}>
+                            <Button fullWidth variant='text' color='inherit' startIcon={<Translate />} onClick={onLanguage} sx={{ minHeight: 48, justifyContent: 'flex-start', px: 1.5, textTransform: 'none', textAlign: 'start' }}>
+                                {isLooking ? getJobText(job!) : globalize.translate('SubtitlesGetLanguage')}
+                            </Button>
                             <Button fullWidth variant='text' color='inherit' startIcon={<Search />} onClick={onFind} sx={{ minHeight: 48, justifyContent: 'flex-start', px: 1.5, textTransform: 'none' }}>
                                 {globalize.translate('SubtitlesFind')}
                             </Button>

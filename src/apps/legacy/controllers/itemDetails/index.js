@@ -2,6 +2,9 @@ import { canAskHere, canGetBetter } from 'apps/modern/features/requests/api';
 import { getAskableFilm, getAskableSeries, openAskDialog } from 'apps/modern/features/requests/askStore';
 import { openSaveDialog } from 'apps/modern/features/social/saveStore';
 import { getSaveableItem } from 'apps/modern/features/social/utils';
+import { canFindSubtitles } from 'apps/modern/features/subtitles/api';
+import { subscribeToNewSubtitles } from 'apps/modern/features/subtitles/newSubtitles';
+import { openSubtitlesDialog } from 'apps/modern/features/subtitles/subtitlesDialogStore';
 import { describeTrack } from 'apps/modern/features/subtitles/utils';
 import { watchTogether } from 'apps/modern/features/watchTogether/watchTogether';
 import { BaseItemKind } from '@jellyfin/sdk/lib/generated-client/models/base-item-kind';
@@ -386,6 +389,25 @@ function showBetterButton(page, item) {
         });
 }
 
+/** Bazarr knows films and episodes that have a file. */
+function hasFindableSubtitles(item) {
+    return [ 'Movie', 'Episode' ].includes(item.Type) && item.LocationType !== 'Virtual' && !item.IsPlaceHolder && !!item.MediaSources?.length;
+}
+
+/** Gets subtitles without starting the film, when the server can find some. */
+function showSubtitlesButton(page, item) {
+    const button = page.querySelector('.btnGetSubtitles');
+    button.classList.add('hide');
+    button.dataset.itemId = item.Id;
+    if (!hasFindableSubtitles(item)) return;
+    canFindSubtitles(ServerConnections.getApi(item.ServerId), ServerConnections.getApiClient(item.ServerId).getCurrentUserId()).then(isPossible => {
+        // Another title may have been opened in the meantime
+        if (isPossible && button.dataset.itemId === item.Id) button.classList.remove('hide');
+    }).catch(err => {
+        console.warn('[itemDetails] could not see whether subtitles can be found', err);
+    });
+}
+
 function reloadPlayButtons(page, item) {
     let canPlay = false;
 
@@ -436,6 +458,7 @@ function reloadPlayButtons(page, item) {
     hideAll(page, 'btnSaveToList', !!getSaveableItem(item));
     showAskButton(page, item);
     showBetterButton(page, item);
+    showSubtitlesButton(page, item);
     hideAll(page, 'btnWatchTogether', canPlay && WATCH_TOGETHER_TYPES.includes(item.Type));
 
     return canPlay;
@@ -2120,6 +2143,26 @@ export default function (view, params) {
         openAskDialog(getAskableFilm(currentItem));
     }
 
+    function onGetSubtitlesClick() {
+        openSubtitlesDialog({
+            sourceId: view.querySelector('.selectSource').value || currentItem.MediaSources[0].Id,
+            name: currentItem.Name
+        });
+    }
+
+    /** Shows subtitles that were just added in the list of tracks. */
+    function onNewSubtitles(sourceId) {
+        const item = currentItem;
+        if (!item?.MediaSources?.some(source => source.Id === sourceId)) return;
+        getPromise(getApiClient(), params).then(({ MediaSources }) => {
+            if (currentItem !== item) return;
+            item.MediaSources = MediaSources;
+            renderTrackSelections(view, self, item);
+        }).catch(err => {
+            console.warn('[itemDetails] could not load the new subtitles', err);
+        });
+    }
+
     function onWatchTogetherClick() {
         watchTogether.openPanel({
             id: currentItem.Id,
@@ -2238,6 +2281,7 @@ export default function (view, params) {
         bindAll(view, '.btnSaveToList', 'click', onSaveToListClick);
         bindAll(view, '.btnAskForMore', 'click', onAskForMoreClick);
         bindAll(view, '.btnGetBetter', 'click', onGetBetterClick);
+        bindAll(view, '.btnGetSubtitles', 'click', onGetSubtitlesClick);
         bindAll(view, '.btnWatchTogether', 'click', onWatchTogetherClick);
         bindAll(view, '.btnReplay', 'click', onPlayClick);
         bindAll(view, '.btnInstantMix', 'click', onInstantMixClick);
@@ -2283,6 +2327,7 @@ export default function (view, params) {
                 onUserDataChanged
             );
             Events.on(playbackManager, 'playerchange', onPlayerChange);
+            self._unsubscribeSubtitles = subscribeToNewSubtitles(onNewSubtitles);
 
             itemShortcuts.on(view.querySelector('.nameContainer'));
         });
@@ -2291,6 +2336,8 @@ export default function (view, params) {
             itemShortcuts.off(view.querySelector('.nameContainer'));
             self._unsubscribeUserData?.();
             self._unsubscribeUserData = null;
+            self._unsubscribeSubtitles?.();
+            self._unsubscribeSubtitles = null;
             Events.off(playbackManager, 'playerchange', onPlayerChange);
             libraryMenu.setTransparentMenu(false);
         });

@@ -6,6 +6,8 @@ import { watchSubtitleFits } from 'components/playback/subtitleFits';
 import { MAX_TIMING, saveTiming } from 'components/playback/subtitleTimings';
 import Events from 'utils/events';
 
+import { subscribeToNewSubtitles } from './newSubtitles';
+
 export const TRACK_OFF = -1;
 
 const read = () => {
@@ -49,6 +51,18 @@ export const reloadSubtitles = (index: number) => {
     playbackManager.setSubtitleStreamIndex(index, player);
 };
 
+/** Turns on a track that was just added to the film that is playing. */
+export const addPlayerSubtitles = async (index: number) => {
+    const player = playbackManager.getCurrentPlayer();
+    const sourceId = playbackManager.currentMediaSource(player)?.Id;
+    await playbackManager.refreshSubtitleTracks(player);
+    // The film may have ended in the meantime
+    if (!sourceId || playbackManager.currentMediaSource(player)?.Id !== sourceId) return;
+    // The file may have replaced one that is already there, even the one that is on
+    reloadSubtitles(index);
+    watchSubtitleFits(sourceId);
+};
+
 /** The subtitles of the film that is playing. */
 export const usePlayerSubtitles = () => {
     const [ state, setState ] = useState(read);
@@ -59,11 +73,14 @@ export const usePlayerSubtitles = () => {
         const events = [ 'mediastreamschange', 'subtitleoffsetchange', 'playbackstart' ];
         for (const i of events) Events.on(player, i, refresh);
 
+        const unsubscribe = subscribeToNewSubtitles(refresh);
+
         // Somebody else may have added subtitles since the film started
         playbackManager.refreshSubtitleTracks(player).catch((err: unknown) => {
             console.error('[subtitles] could not look for new tracks', err);
         });
         return () => {
+            unsubscribe();
             for (const i of events) Events.off(player, i, refresh);
         };
     }, [ refresh ]);
@@ -84,16 +101,5 @@ export const usePlayerSubtitles = () => {
         if (timing !== null) setState(old => old && { ...old, timing });
     }, []);
 
-    /** Turns on a track that was just added. */
-    const add = useCallback(async (index: number) => {
-        const player = playbackManager.getCurrentPlayer();
-        const sourceId = playbackManager.currentMediaSource(player)?.Id;
-        await playbackManager.refreshSubtitleTracks(player);
-        // The file may have replaced one that is already there, even the one that is on
-        reloadSubtitles(index);
-        if (sourceId) watchSubtitleFits(sourceId);
-        refresh();
-    }, [ refresh ]);
-
-    return { state, select, selectSecond, move, add };
+    return { state, select, selectSecond, move };
 };

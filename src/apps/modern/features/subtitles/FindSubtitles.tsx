@@ -16,13 +16,15 @@ import { useApi } from 'hooks/useApi';
 import globalize from 'lib/globalize';
 
 import { downloadSubtitles, searchSubtitles } from './api';
+import { getLanguageName, sortResults } from './languages';
 import type { FoundSubtitle, SubtitleSearch } from './types';
-import { getLanguageName, getLanguages } from './utils';
+import { getLanguages } from './utils';
 
 const SEARCH_PROBLEMS = {
     NotConnected: 'SubtitlesNotConnected',
     NotKnown: 'SubtitlesNotKnown',
     NoLanguages: 'SubtitlesNoLanguages',
+    UnknownLanguage: 'SubtitlesUnknownLanguage',
     Failed: 'SubtitlesSearchFailed'
 } as const;
 
@@ -43,6 +45,7 @@ const Result: FC<ResultProps> = ({ result, isLoading, isDisabled, onPick }) => {
     const onClick = useCallback(() => onPick(result.Id), [ onPick, result.Id ]);
     const details = [
         globalize.translate('SubtitlesMatch', `${result.Score}`),
+        result.IsMachineTranslated && globalize.translate('SubtitlesMachine'),
         result.IsForced && globalize.translate('SubtitlesForced'),
         result.IsHearingImpaired && globalize.translate('SubtitlesHearingImpaired'),
         result.Provider
@@ -62,11 +65,13 @@ const Result: FC<ResultProps> = ({ result, isLoading, isDisabled, onPick }) => {
 
 interface FindSubtitlesProps {
     sourceId: string
-    onAdded: (index: number) => Promise<void>
+    /** Only these, instead of all the languages the server looks for anyway. */
+    language?: string
+    onAdded: (index: number, result: FoundSubtitle) => Promise<unknown>
 }
 
 /** Looks for subtitles on the internet and adds the chosen ones to the film. */
-const FindSubtitles: FC<FindSubtitlesProps> = ({ sourceId, onAdded }) => {
+const FindSubtitles: FC<FindSubtitlesProps> = ({ sourceId, language: wantedLanguage, onAdded }) => {
     const { api, user } = useApi();
     const [ search, setSearch ] = useState<SubtitleSearch>();
     const [ attempt, setAttempt ] = useState(0);
@@ -78,7 +83,7 @@ const FindSubtitles: FC<FindSubtitlesProps> = ({ sourceId, onAdded }) => {
         if (!api) return;
         let isCurrent = true;
         setSearch(undefined);
-        searchSubtitles(api, sourceId, attempt > 0, () => isCurrent).catch((err: unknown): SubtitleSearch => {
+        searchSubtitles(api, sourceId, attempt > 0, () => isCurrent, wantedLanguage).catch((err: unknown): SubtitleSearch => {
             console.error('[FindSubtitles] search failed', err);
             return { State: 'Failed', Results: [] };
         }).then(result => {
@@ -87,7 +92,7 @@ const FindSubtitles: FC<FindSubtitlesProps> = ({ sourceId, onAdded }) => {
         return () => {
             isCurrent = false;
         };
-    }, [ api, attempt, sourceId ]);
+    }, [ api, attempt, sourceId, wantedLanguage ]);
 
     const onRetry = useCallback(() => {
         setProblem(undefined);
@@ -95,13 +100,14 @@ const FindSubtitles: FC<FindSubtitlesProps> = ({ sourceId, onAdded }) => {
     }, []);
 
     const onPick = useCallback(async (id: string) => {
-        if (!api) return;
+        const picked = search?.Results.find(i => i.Id === id);
+        if (!api || !picked) return;
         setLoadingId(id);
         setProblem(undefined);
         try {
             const result = await downloadSubtitles(api, sourceId, id);
             if (result.State === 'Done' && result.Index != null) {
-                await onAdded(result.Index);
+                await onAdded(result.Index, picked);
             } else {
                 setProblem(globalize.translate(DOWNLOAD_PROBLEMS[result.State as keyof typeof DOWNLOAD_PROBLEMS] || 'SubtitlesDownloadFailed'));
             }
@@ -111,7 +117,7 @@ const FindSubtitles: FC<FindSubtitlesProps> = ({ sourceId, onAdded }) => {
         } finally {
             setLoadingId(undefined);
         }
-    }, [ api, onAdded, sourceId ]);
+    }, [ api, onAdded, search, sourceId ]);
     const onPickResult = useCallback((id: string) => {
         void onPick(id);
     }, [ onPick ]);
@@ -176,7 +182,7 @@ const FindSubtitles: FC<FindSubtitlesProps> = ({ sourceId, onAdded }) => {
                 <Typography variant='body2' color='textSecondary' sx={{ px: 2 }}>{getLanguageName(shownLanguage, locale)}</Typography>
             )}
             <List dense sx={{ px: 0.5 }}>
-                {search.Results.filter(i => i.Language === shownLanguage).map(i => (
+                {sortResults(search.Results.filter(i => i.Language === shownLanguage)).map(i => (
                     <Result key={i.Id} result={i} isLoading={i.Id === loadingId} isDisabled={!!loadingId} onPick={onPickResult} />
                 ))}
             </List>

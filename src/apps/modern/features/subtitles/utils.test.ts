@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
+import { getLanguageName } from './languages';
 import type { FoundSubtitle } from './types';
-import { describeTrack, formatTiming, getLanguageName, getLanguages, splitTracks } from './utils';
+import { describeTrack, formatTiming, getLanguages, getTrackLanguages, splitTracks } from './utils';
 
-const found = (Language: string): FoundSubtitle => ({ Id: Language, Language, Name: '', Provider: '', Score: 1, IsForced: false, IsHearingImpaired: false });
+const found = (Language: string): FoundSubtitle => ({ Id: Language, Language, Name: '', Provider: '', Score: 1, IsForced: false, IsHearingImpaired: false, IsMachineTranslated: false });
 
 describe('subtitles', () => {
     it('shows by how much they are moved', () => {
@@ -25,6 +26,10 @@ describe('subtitles', () => {
         expect(name({ Language: 'cs', Title: 'Signs', IsForced: true })).toEqual({ name: 'Czech', details: [ 'Signs', 'SubtitlesForced' ] });
         expect(name({ Language: 'und', Title: 'commentary' })).toEqual({ name: 'Commentary', details: [] });
         expect(name({ IsHearingImpaired: true })).toEqual({ name: 'SubtitlesNoName', details: [ 'SubtitlesHearingImpaired' ] });
+    });
+
+    it('knows which languages are there, without those for foreign parts only', () => {
+        expect(getTrackLanguages([ { Language: 'cze' }, { Language: 'cs' }, { Language: 'eng', IsForced: true }, { Language: 'pt-BR' }, { Language: 'und' }, {} ])).toEqual([ 'cs', 'pt-BR' ]);
     });
 
     it('separates subtitles of other films, but not the one that is on', () => {

@@ -41,6 +41,15 @@
     }
 }
 
+/* A list to look through needs room */
+@media (max-width: 600px) {
+    .subtitlesPanel-withKeyboard {
+        bottom: var(--keyboard, 0);
+        max-height: calc(100% - var(--keyboard, 0px) - 0.5em);
+        padding-bottom: 0;
+    }
+}
+
 @media (max-height: 500px) {
     .subtitlesPanel {
         top: 0.5em;
