@@ -83,7 +83,7 @@ export class BackStack {
 
     private onChange(action: string, location: Location) {
         // The router also tells about pages that are still loading
-        if (location.key !== this.last.key) this.onMove(action, location);
+        if (location !== this.last) this.onMove(action, location);
         this.runWaiting();
     }
 

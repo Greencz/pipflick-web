@@ -1,35 +1,46 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import type { Router, RouterState } from '@remix-run/router';
-import type { History, Listener, To } from 'history';
+import type { History, Listener, Location, To } from 'history';
 
 import Events, { type Event } from 'utils/events';
 
 const HISTORY_UPDATE_EVENT = 'HISTORY_UPDATE';
 /** How long to wait for a step back. The browser says nothing when there is nowhere to go. */
 const STEP_TIMEOUT = 2000;
+/** The same when there is a page to go back to, so the step comes for sure. */
+const SURE_STEP_TIMEOUT = 10000;
 
-/** A step back the browser was asked for, and what has to wait until it is done. */
+/** A step back the browser was asked for. */
 interface PendingStep {
-    from: string
+    /** Not its key, which is the same for every page that was opened by a plain link. */
+    from: Location
     timer: ReturnType<typeof setTimeout>
-    waiting: (() => void)[]
 }
+
+/** The router counts the pages in the state of the browser. */
+const hasPageBefore = () => typeof window !== 'undefined' && (window.history.state as { idx?: number } | null)?.idx! > 0;
 
 export class RouterHistory implements History {
     _router: Router;
     createHref: (arg: any) => string;
     private step?: PendingStep;
+    /** Pages that open when the step is done. */
+    private readonly waiting: (() => void)[] = [];
+    private isTelling = false;
 
     constructor(router: Router) {
         this._router = router;
 
         this._router.subscribe(state => {
             console.debug('[RouterHistory] history update', state);
-            const isDone = !!this.step && state.navigation.state === 'idle' && state.location.key !== this.step.from;
-            const waiting = isDone ? this.endStep() : [];
-            Events.trigger(document, HISTORY_UPDATE_EVENT, [ state ]);
-            // A listener may have asked for another step
-            for (const action of waiting) this.afterStep(action);
+            if (this.step && state.navigation.state === 'idle' && state.location !== this.step.from) this.endStep();
+            this.isTelling = true;
+            try {
+                Events.trigger(document, HISTORY_UPDATE_EVENT, [ state ]);
+            } finally {
+                this.isTelling = false;
+            }
+            queueMicrotask(() => this.runWaiting());
         });
 
         this.createHref = router.createHref;
@@ -48,6 +59,11 @@ export class RouterHistory implements History {
         return this._router.state.navigation.state !== 'idle';
     }
 
+    /** The same, or a step back is not done yet. */
+    get isBusy() {
+        return this.isNavigating || !!this.step || !!this.waiting.length;
+    }
+
     back() {
         this.go(-1);
     }
@@ -58,11 +74,11 @@ export class RouterHistory implements History {
 
     go(delta: number) {
         this.step ??= {
-            from: this.location.key,
+            from: this.location,
             timer: setTimeout(() => {
-                for (const action of this.endStep()) this.afterStep(action);
-            }, STEP_TIMEOUT),
-            waiting: []
+                this.endStep();
+                this.runWaiting();
+            }, delta < 0 && hasPageBefore() ? SURE_STEP_TIMEOUT : STEP_TIMEOUT)
         };
         void this._router.navigate(delta);
     }
@@ -82,17 +98,20 @@ export class RouterHistory implements History {
     /**
      * The browser takes its time for a step, and more of it on a busy device.
      * A page that opened meanwhile would be the one that is taken back.
+     * While the router tells about a move it still finishes it, and would forget to put the next page into the address.
      */
     private afterStep(action: () => void) {
-        if (this.step) this.step.waiting.push(action);
-        else action();
+        this.waiting.push(action);
+        this.runWaiting();
+    }
+
+    private runWaiting() {
+        while (this.waiting.length && !this.step && !this.isTelling) this.waiting.shift()?.();
     }
 
     private endStep() {
-        const waiting = this.step?.waiting ?? [];
         clearTimeout(this.step?.timer);
         this.step = undefined;
-        return waiting;
     }
 
     block() {
@@ -112,7 +131,7 @@ export class RouterHistory implements History {
     }
 }
 
-export const createRouterHistory = (router: Router): History => {
+export const createRouterHistory = (router: Router): RouterHistory => {
     return new RouterHistory(router);
 };
 

@@ -3,6 +3,7 @@ import { pluginManager } from 'components/pluginManager';
 import { appRouter } from 'components/router/appRouter';
 import { getSavedVolume, saveVolume } from 'components/htmlMediaHelper';
 import { PluginType } from 'constants/pluginType';
+import { history } from 'RootAppRouter';
 import { isWriting } from 'scripts/writing';
 
 import { getChat, setChatPlace } from '../chat';
@@ -24,9 +25,11 @@ const OWN_COMMAND = 1500;
 /** Paused and this close is good enough, a jump would only load again. */
 const CLOSE_ENOUGH = 250;
 const END_ZONE = 1500;
-const SHOW_ATTEMPTS = 4;
-const SHOW_TIMEOUT = 5000;
+/** Milliseconds in which the page of the player has to be there. It is loaded when it opens for the first time. */
+const SHOW_TIMEOUT = 30000;
 const SHOW_SETTLE = 60;
+/** Nobody presses Back this fast after the page is there. Milliseconds. */
+const TAKEN_DELAY = 300;
 
 export type StagePhase = 'closed' | 'loading' | 'starting' | 'playing' | 'ended' | 'error' | 'blocked' | 'hidden';
 
@@ -81,6 +84,8 @@ const isAt = (path: string) => window.location.hash.startsWith(`#${path}`);
 
 /** The page of the player. */
 export const STAGE_PATH = '/watch';
+/** Pages that make room by themselves. */
+const PASSING_PATHS = [ '/video', '/login' ];
 
 /**
  * Plays an address for the group. The film player and its page stay out of it, because nothing may lie
@@ -94,6 +99,8 @@ class LinkStage {
     getLinks: (ids: string[]) => Promise<WatchLink[]> = () => Promise.resolve([]);
     /** Told by whoever knows it first, because the server never looks at the address itself. */
     onRunTime?: (link: WatchLink, runTimeTicks: number) => void;
+    /** Somebody went elsewhere before the page was there. */
+    onLeft?: () => void;
 
     private state: StageState = {
         phase: 'closed', isPaused: true, isEmbedded: false, volume: Number(getSavedVolume()), isMuted: false
@@ -181,9 +188,13 @@ class LinkStage {
         await this.closeFilm();
         if (run !== this.run) return;
         if (this.manager?.currentPlayer !== this) this.manager?.bindToPlayer(this);
-        const hasPlace = await this.showPage(run);
+        const page = await this.showPage(run);
         if (run !== this.run) return;
-        if (!hasPlace) {
+        if (page === 'left') {
+            this.onLeft?.();
+            return;
+        }
+        if (page === 'missing') {
             this.fail('Unknown');
             return;
         }
@@ -199,19 +210,56 @@ class LinkStage {
         await this.start(run);
     }
 
-    /** A panel that closes at this moment goes one step back, and can take the new page with it. */
-    private async showPage(run: number) {
+    /**
+     * Opens the page of the player and waits for it. The panel it was started from closes at the same time, and
+     * the page may still have to be loaded. Whoever goes elsewhere meanwhile stays there.
+     */
+    private async showPage(run: number): Promise<'there' | 'left' | 'missing'> {
         this.isOpening = true;
-        try {
-            for (let i = 0; i < SHOW_ATTEMPTS && run === this.run; i++) {
-                if (!isAt(STAGE_PATH)) await Promise.race([ appRouter.show(STAGE_PATH), sleep(SHOW_TIMEOUT) ]);
-                const isThere = () => !!this.place && isAt(STAGE_PATH);
-                await waitUntil(() => isThere() || !isAt(STAGE_PATH) || run !== this.run, SHOW_TIMEOUT);
-                await sleep(SHOW_SETTLE);
-                if (isThere()) return true;
+        let last = history.location;
+        let from = last.pathname;
+        let hasLeft = false;
+        let shownAt = 0;
+        /** Once is enough. Whoever goes back again means it. */
+        let hasReopened = false;
+        const stopListening = history.listen(({ action, location }) => {
+            // The router also tells about pages that are still loading
+            if (location === last) return;
+            const before = last.pathname;
+            const path = location.pathname;
+            last = location;
+            if (path === STAGE_PATH) {
+                shownAt = Date.now();
+                return;
             }
-            return false;
+            // A step back that was meant for something else
+            if (action === 'POP' && before === STAGE_PATH && path === from && !hasReopened && Date.now() - shownAt < TAKEN_DELAY) {
+                hasReopened = true;
+                return;
+            }
+            const isElsewhere = path !== from && !PASSING_PATHS.includes(from);
+            if (action !== 'REPLACE' && (isElsewhere || (action === 'POP' && before === STAGE_PATH))) hasLeft = true;
+            from = path;
+        });
+        const isThere = () => !!this.place && isAt(STAGE_PATH);
+        const isOver = () => hasLeft || run !== this.run;
+        const end = Date.now() + SHOW_TIMEOUT;
+        const wait = (condition: () => boolean) => waitUntil(() => isOver() || condition(), end - Date.now());
+
+        try {
+            while (Date.now() < end && !isOver()) {
+                await wait(() => !history.isBusy);
+                if (isOver()) break;
+                // It resolves as soon as anything moves, so what counts is where that leads
+                if (!isAt(STAGE_PATH)) await Promise.race([ appRouter.show(STAGE_PATH), sleep(end - Date.now()) ]);
+                await sleep(SHOW_SETTLE);
+                await wait(() => isThere() || (!history.isBusy && !isAt(STAGE_PATH)));
+                await sleep(SHOW_SETTLE);
+                if (!isOver() && isThere()) return 'there';
+            }
+            return hasLeft ? 'left' : 'missing';
         } finally {
+            stopListening();
             this.isOpening = false;
         }
     }

@@ -168,6 +168,7 @@ class WatchTogether {
             const links = await getLinks(api, manager?.getGroupInfo()?.GroupId);
             return links.filter(link => ids.includes(link.Id));
         };
+        linkStage.onLeft = () => this.disconnect();
         linkStage.onRunTime = (link, runTimeTicks) => {
             const groupId = this.state.connectedId;
             if (!groupId) return;
