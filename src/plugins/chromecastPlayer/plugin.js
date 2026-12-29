@@ -1,3 +1,5 @@
+import { toJellyfin } from 'components/subtitleLook/subtitleLook';
+import { subtitleLookStore } from 'components/subtitleLook/subtitleLookStore';
 import { PluginType } from 'constants/pluginType';
 
 import appSettings from '../../scripts/settings/appSettings';
@@ -367,7 +369,10 @@ class CastPlayer {
         }
 
         if (message.options?.items) {
-            message.subtitleAppearance = userSettings.getSubtitleAppearanceSettings();
+            message.subtitleAppearance = {
+                ...userSettings.getSubtitleAppearanceSettings(),
+                ...toJellyfin(subtitleLookStore.getState().look)
+            };
             message.subtitleBurnIn = appSettings.get('subtitleburnin') || '';
         }
 

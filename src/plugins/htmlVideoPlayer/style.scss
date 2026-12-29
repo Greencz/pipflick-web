@@ -61,19 +61,25 @@ video[controls]::-webkit-media-controls {
         margin-left: 4%;
     }
 
-    .videoPlayerContainer .videoSubtitles {
+    .videoPlayerContainer .videoSubtitles,
+    body .subtitlesSample {
         font-size: 110%;
     }
 
     .videoSubtitles .videoSubtitlesInner,
-    .videoSubtitles .videoSecondarySubtitlesInner {
+    .videoSubtitles .videoSecondarySubtitlesInner,
+    .subtitlesSample .videoSubtitlesInner {
         max-width: 92%;
     }
 }
 
-.videoSubtitles {
+.videoSubtitles,
+.subtitlesSample {
     position: fixed;
+    top: 0;
     bottom: 0;
+    box-sizing: border-box;
+    pointer-events: none;
     text-align: center;
     left: 0;
     right: 0;
@@ -81,23 +87,64 @@ video[controls]::-webkit-media-controls {
     font-size: 170%;
     padding-left: env(safe-area-inset-left);
     padding-right: env(safe-area-inset-right);
-    padding-bottom: env(safe-area-inset-bottom);
+    padding-top: calc(env(safe-area-inset-top) + 1em);
+    padding-bottom: calc(env(safe-area-inset-bottom) + 3.6em);
     display: flex;
     flex-direction: column;
     align-items: center;
+
+    /* What does not fit leaves the picture at the top, where it covers less */
+    justify-content: flex-end;
+
+    /* What is left of the height stands above and below the text, so that it never leaves the picture */
+    &::before,
+    &::after {
+        flex: calc(100 - var(--subtitles-height, 0)) 1 0;
+        content: "";
+    }
+
+    &::before {
+        order: -2;
+    }
+
+    &::after {
+        flex-grow: var(--subtitles-height, 0);
+        order: 2;
+    }
+}
+
+/* A phone on its side has no height to give away */
+@media (max-height: 500px) {
+    .videoSubtitles,
+    .subtitlesSample {
+        padding-top: 0.25em;
+        padding-bottom: calc(env(safe-area-inset-bottom) + 0.75em);
+    }
+}
+
+.videoSubtitlesInner,
+.videoSecondarySubtitlesInner {
+    box-sizing: border-box;
+    padding: 0.1em 0.4em;
+    border-radius: 0.15em;
+    line-height: 1.35;
+    text-wrap: balance;
 }
 
 .videoSubtitlesInner {
-    max-width: 70%;
-    background-color: rgba(0, 0, 0, 0.8);
+    max-width: 80%;
 }
 
 .videoSecondarySubtitlesInner {
-    max-width: 70%;
-    background-color: rgba(0, 0, 0, 0.8);
+    order: -1;
+    max-width: 80%;
     min-height: 0 !important;
     margin-top: 0.5em !important;
     margin-bottom: 0.5em !important;
+
+    .videoSubtitles-high & {
+        order: 1;
+    }
 }
 
 @keyframes htmlvideoplayer-zoomin {

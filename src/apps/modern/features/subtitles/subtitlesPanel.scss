@@ -15,6 +15,16 @@
     outline: none;
 }
 
+/* Below the controls of the film, above the film */
+.subtitlesSample {
+    z-index: 1;
+}
+
+/* Somebody in the film says something, so there is a real line */
+body:has(.videoSubtitles .videoSubtitlesInner:not(.hide, :empty)) .subtitlesSample {
+    visibility: hidden;
+}
+
 .subtitlesPanel-content {
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -38,6 +48,10 @@
         max-height: 60%;
         padding-bottom: env(safe-area-inset-bottom);
         border-radius: 1em 1em 0 0;
+    }
+
+    .subtitlesPanel-look {
+        max-height: 54%;
     }
 }
 

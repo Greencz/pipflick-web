@@ -3,6 +3,8 @@
  * page of the server itself. See PhoneBridge.kt in pipflick-android.
  */
 
+import type { SubtitleLook } from 'components/subtitleLook/subtitleLook';
+
 interface PhoneChannel {
     postMessage: (message: string) => void
     onmessage: ((event: { data: string }) => void) | null
@@ -39,6 +41,8 @@ interface PhoneQuestions {
     picture: { details: { width: number, height: number, isPlaying: boolean }, answer: null }
     /** Somebody wrote while the small window hides the chat. */
     chatMessage: { details: { groupId: string, who: string, text: string }, answer: null }
+    /** For the player of the app, which shows the films that are on the phone. */
+    subtitleLook: { details: { look: SubtitleLook }, answer: null }
     pushState: { details: undefined, answer: { isAvailable: boolean, isAllowed: boolean, endpoint: string | null } }
     pushAllow: { details: undefined, answer: { isAllowed: boolean } }
     pushOn: { details: { key: string }, answer: { endpoint: string, publicKey: string, secret: string } }

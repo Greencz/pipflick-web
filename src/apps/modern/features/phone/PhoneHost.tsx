@@ -13,6 +13,7 @@ import { turnOnPush } from '../notifications/push';
 import CardStack from '../watchTogether/CardStack';
 
 import { useAppState } from './api';
+import { keepLookInformed } from './lookInApp';
 import { isInApp } from './phone';
 import { keepWindowInformed } from './smallWindow';
 import UpdateNow from './UpdateNow';
@@ -57,6 +58,8 @@ const PhoneHost: FC = () => {
     const offerKey = user?.Id && getOfferKey(user.Id);
 
     useEffect(() => (isInApp() ? keepWindowInformed() : undefined), []);
+    // Everybody has a look of their own
+    useEffect(() => (isInApp() && user?.Id ? keepLookInformed() : undefined), [ user?.Id ]);
 
     const onLater = useCallback(() => {
         if (!update) return;

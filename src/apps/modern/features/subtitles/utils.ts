@@ -1,6 +1,7 @@
 import type { MediaStream } from '@jellyfin/sdk/lib/generated-client/models/media-stream';
 
 import type { SubtitleFits } from 'components/playback/subtitleFits';
+import type { SubtitleKind } from 'components/subtitleLook/LookEditor';
 
 import { getLanguageName, toTag } from './languages';
 import type { FoundSubtitle } from './types';
@@ -46,3 +47,15 @@ export const splitTracks = (tracks: MediaStream[], fits: SubtitleFits, current: 
 export const getTrackLanguages = (tracks: MediaStream[]) => [
     ...new Set(tracks.filter(i => !i.IsForced).map(i => toTag(i.Language)).filter((i): i is string => !!i))
 ];
+
+const STYLED_CODECS = [ 'ass', 'ssa' ];
+const PICTURE_CODECS = [ 'pgssub', 'dvdsub', 'vobsub', 'dvbsub' ];
+
+/** What the look of the viewer can do for a track. Without one there is nothing to say. */
+export const getSubtitleKind = (track?: MediaStream): SubtitleKind | undefined => {
+    if (!track) return undefined;
+    const codec = track.Codec?.toLowerCase() ?? '';
+    // The server puts some of them into the picture
+    if (PICTURE_CODECS.includes(codec) || track.DeliveryMethod === 'Encode') return 'picture';
+    return STYLED_CODECS.includes(codec) ? 'styled' : 'text';
+};

@@ -1,24 +1,22 @@
 import { foldAdvancedSettings } from 'components/advancedSettings/advancedSettings';
+import LookSettings from 'components/subtitleLook/LookSettings';
+import { SubtitleLookStore, subtitleLookStore } from 'components/subtitleLook/subtitleLookStore';
 import { AppFeature } from 'constants/appFeature';
 import globalize from '../../lib/globalize';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 import { appHost } from '../apphost';
 import appSettings from '../../scripts/settings/appSettings';
 import focusManager from '../focusManager';
-import layoutManager from '../layoutManager';
 import loading from '../loading/loading';
-import subtitleAppearanceHelper from './subtitleappearancehelper';
 import settingsHelper from '../settingshelper';
 import dom from '../../utils/dom';
+import { renderComponent } from '../../utils/reactUtils';
 import Events from '../../utils/events.ts';
 
 import '../listview/listview.scss';
 import '../../elements/emby-select/emby-select';
-import '../../elements/emby-slider/emby-slider';
-import '../../elements/emby-input/emby-input';
 import '../../elements/emby-checkbox/emby-checkbox';
 import '../../styles/flexstyles.scss';
-import './subtitlesettings.scss';
 import toast from '../toast/toast';
 import template from './subtitlesettings.template.html';
 
@@ -29,15 +27,7 @@ import template from './subtitlesettings.template.html';
 
 function getSubtitleAppearanceObject(context) {
     return {
-        aspectMode: context.querySelector('#selectBitmapSubtitleAspectMode').value,
-        subtitleStyling: context.querySelector('#selectSubtitleStyling').value,
-        textSize: context.querySelector('#selectTextSize').value,
-        textWeight: context.querySelector('#selectTextWeight').value,
-        dropShadow: context.querySelector('#selectDropShadow').value,
-        font: context.querySelector('#selectFont').value,
-        textBackground: context.querySelector('#inputTextBackground').value,
-        textColor: layoutManager.tv ? context.querySelector('#selectTextColor').value : context.querySelector('#inputTextColor').value,
-        verticalPosition: context.querySelector('#sliderVerticalPosition').value
+        aspectMode: context.querySelector('#selectBitmapSubtitleAspectMode').value
     };
 }
 
@@ -65,16 +55,6 @@ function loadForm(context, user, userSettings, appearanceSettings, apiClient) {
 
         context.querySelector('#selectSubtitlePlaybackMode').dispatchEvent(new CustomEvent('change', {}));
 
-        context.querySelector('#selectSubtitleStyling').value = appearanceSettings.subtitleStyling || 'Auto';
-        context.querySelector('#selectSubtitleStyling').dispatchEvent(new CustomEvent('change', {}));
-        context.querySelector('#selectTextSize').value = appearanceSettings.textSize || '';
-        context.querySelector('#selectTextWeight').value = appearanceSettings.textWeight || 'normal';
-        context.querySelector('#selectDropShadow').value = appearanceSettings.dropShadow || '';
-        context.querySelector('#inputTextBackground').value = appearanceSettings.textBackground || 'transparent';
-        context.querySelector('#selectTextColor').value = appearanceSettings.textColor || '#ffffff';
-        context.querySelector('#inputTextColor').value = appearanceSettings.textColor || '#ffffff';
-        context.querySelector('#selectFont').value = appearanceSettings.font || '';
-        context.querySelector('#sliderVerticalPosition').value = appearanceSettings.verticalPosition;
         context.querySelector('#selectBitmapSubtitleAspectMode').value = appearanceSettings.aspectMode || 'stretch';
 
         context.querySelector('#selectSubtitleBurnIn').value = appSettings.get('subtitleburnin') || '';
@@ -83,10 +63,6 @@ function loadForm(context, user, userSettings, appearanceSettings, apiClient) {
         context.querySelector('#selectSubtitleBurnIn').dispatchEvent(new CustomEvent('change', {}));
         toggleBitmapSubtitleAspectModeField(context);
         context.querySelector('#chkAlwaysBurnInSubtitleWhenTranscoding').checked = appSettings.alwaysBurnInSubtitleWhenTranscoding();
-
-        onAppearanceFieldChange({
-            target: context.querySelector('#selectTextSize')
-        });
 
         loading.hide();
     });
@@ -135,16 +111,6 @@ function onSubtitleModeChange(e) {
     view.querySelector('.subtitles' + this.value + 'Help').classList.remove('hide');
 }
 
-function onSubtitleStyleChange(e) {
-    const view = dom.parentWithClass(e.target, 'subtitlesettings');
-
-    const subtitleStylingHelperElements = view.querySelectorAll('.subtitleStylingHelp');
-    subtitleStylingHelperElements.forEach((elem)=>{
-        elem.classList.add('hide');
-    });
-    view.querySelector(`.subtitleStyling${this.value}Help`).classList.remove('hide');
-}
-
 function onSubtitleBurnInChange(e) {
     const view = dom.parentWithClass(e.target, 'subtitlesettings');
     const fieldRenderPgs = view.querySelector('.fldRenderPgs');
@@ -159,73 +125,16 @@ function onSubtitleRenderPgsChange(e) {
     toggleBitmapSubtitleAspectModeField(view);
 }
 
-function onAppearanceFieldChange(e) {
-    const view = dom.parentWithClass(e.target, 'subtitlesettings');
-
-    const appearanceSettings = getSubtitleAppearanceObject(view);
-
-    const elements = {
-        window: view.querySelector('.subtitleappearance-preview-window'),
-        text: view.querySelector('.subtitleappearance-preview-text'),
-        preview: true
-    };
-
-    subtitleAppearanceHelper.applyStyles(elements, appearanceSettings);
-
-    subtitleAppearanceHelper.applyStyles({
-        window: view.querySelector('.subtitleappearance-fullpreview-window'),
-        text: view.querySelector('.subtitleappearance-fullpreview-text')
-    }, appearanceSettings);
-}
-
-const subtitlePreviewDelay = 1000;
-let subtitlePreviewTimer;
-
-function showSubtitlePreview(persistent) {
-    clearTimeout(subtitlePreviewTimer);
-
-    this._fullPreview.classList.remove('subtitleappearance-fullpreview-hide');
-
-    if (persistent) {
-        this._refFullPreview++;
-    }
-
-    if (this._refFullPreview === 0) {
-        subtitlePreviewTimer = setTimeout(hideSubtitlePreview.bind(this), subtitlePreviewDelay);
-    }
-}
-
-function hideSubtitlePreview(persistent) {
-    clearTimeout(subtitlePreviewTimer);
-
-    if (persistent) {
-        this._refFullPreview--;
-    }
-
-    if (this._refFullPreview === 0) {
-        this._fullPreview.classList.add('subtitleappearance-fullpreview-hide');
-    }
-}
-
 function embed(options, self) {
     options.element.classList.add('subtitlesettings');
     options.element.innerHTML = globalize.translateHtml(template, 'core');
-    foldAdvancedSettings(options.element.querySelector('form'), [ '#selectSubtitleBurnIn', '#chkSubtitleRenderPgs', '#selectBitmapSubtitleAspectMode', '#chkAlwaysBurnInSubtitleWhenTranscoding', '#selectSubtitleStyling' ]);
+    foldAdvancedSettings(options.element.querySelector('form'), [ '#selectSubtitleBurnIn', '#chkSubtitleRenderPgs', '#selectBitmapSubtitleAspectMode', '#chkAlwaysBurnInSubtitleWhenTranscoding' ]);
 
     options.element.querySelector('form').addEventListener('submit', self.onSubmit.bind(self));
 
     options.element.querySelector('#selectSubtitlePlaybackMode').addEventListener('change', onSubtitleModeChange);
-    options.element.querySelector('#selectSubtitleStyling').addEventListener('change', onSubtitleStyleChange);
     options.element.querySelector('#selectSubtitleBurnIn').addEventListener('change', onSubtitleBurnInChange);
     options.element.querySelector('#chkSubtitleRenderPgs').addEventListener('change', onSubtitleRenderPgsChange);
-    options.element.querySelector('#selectTextSize').addEventListener('change', onAppearanceFieldChange);
-    options.element.querySelector('#selectTextWeight').addEventListener('change', onAppearanceFieldChange);
-    options.element.querySelector('#selectDropShadow').addEventListener('change', onAppearanceFieldChange);
-    options.element.querySelector('#selectFont').addEventListener('change', onAppearanceFieldChange);
-    options.element.querySelector('#selectBitmapSubtitleAspectMode').addEventListener('change', onAppearanceFieldChange);
-    options.element.querySelector('#selectTextColor').addEventListener('change', onAppearanceFieldChange);
-    options.element.querySelector('#inputTextColor').addEventListener('change', onAppearanceFieldChange);
-    options.element.querySelector('#inputTextBackground').addEventListener('change', onAppearanceFieldChange);
 
     if (options.enableSaveButton) {
         options.element.querySelector('.btnSave').classList.remove('hide');
@@ -234,39 +143,10 @@ function embed(options, self) {
     if (appHost.supports(AppFeature.SubtitleAppearance)) {
         options.element.querySelector('.subtitleAppearanceSection').classList.remove('hide');
 
-        self._fullPreview = options.element.querySelector('.subtitleappearance-fullpreview');
-        self._refFullPreview = 0;
-
-        const sliderVerticalPosition = options.element.querySelector('#sliderVerticalPosition');
-        sliderVerticalPosition.addEventListener('input', onAppearanceFieldChange);
-        sliderVerticalPosition.addEventListener('input', () => showSubtitlePreview.call(self));
-
-        const eventPrefix = window.PointerEvent ? 'pointer' : 'mouse';
-        sliderVerticalPosition.addEventListener(`${eventPrefix}enter`, () => showSubtitlePreview.call(self, true));
-        sliderVerticalPosition.addEventListener(`${eventPrefix}leave`, () => hideSubtitlePreview.call(self, true));
-
-        if (layoutManager.tv) {
-            sliderVerticalPosition.addEventListener('focus', () => showSubtitlePreview.call(self, true));
-            sliderVerticalPosition.addEventListener('blur', () => hideSubtitlePreview.call(self, true));
-
-            // Give CustomElements time to attach
-            setTimeout(() => {
-                sliderVerticalPosition.classList.add('focusable');
-                sliderVerticalPosition.enableKeyboardDragging();
-            }, 0);
-
-            // Replace color picker
-            dom.parentWithTag(options.element.querySelector('#inputTextColor'), 'DIV').classList.add('hide');
-            dom.parentWithTag(options.element.querySelector('#selectTextColor'), 'DIV').classList.remove('hide');
-        }
-
-        options.element.querySelector('.chkPreview').addEventListener('change', (e) => {
-            if (e.target.checked) {
-                showSubtitlePreview.call(self, true);
-            } else {
-                hideSubtitlePreview.call(self, true);
-            }
-        });
+        const isSelf = options.userId === ServerConnections.currentApiClient()?.getCurrentUserId();
+        self.unmountLook = renderComponent(LookSettings, {
+            store: isSelf ? subtitleLookStore : new SubtitleLookStore(() => options.userId, false)
+        }, options.element.querySelector('.subtitleLookSettings'));
     }
 
     self.loadData();
@@ -309,6 +189,7 @@ export class SubtitleSettings {
     }
 
     destroy() {
+        this.unmountLook?.();
         this.options = null;
     }
 

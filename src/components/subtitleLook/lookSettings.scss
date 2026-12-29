@@ -1,0 +1,40 @@
+/* As wide as the other settings above it */
+.subtitleAppearanceSection {
+    max-width: 54em;
+    margin: 2em auto 0;
+}
+
+.lookSettings {
+    /* Above the bar of the phone */
+    --look-save-bottom: var(--pf-bar, 0);
+
+    border-radius: 1em;
+
+    .lookEditor {
+        padding-bottom: 0.5em;
+    }
+}
+
+/* Stays in sight while somebody scrolls through the settings */
+.lookSettings-picture {
+    position: sticky;
+    top: calc(env(safe-area-inset-top) + 4em);
+    z-index: 1;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    height: 11em;
+    padding: 0.75em;
+    overflow: hidden;
+    border-radius: 1em 1em 0 0;
+    background: linear-gradient(180deg, #26314f, #6d5a7d 45%, #d99a78 75%, #3b3a45 76%, #17161d);
+    font-size: 110%;
+    text-align: center;
+
+    > span {
+        padding: 0.1em 0.4em;
+        border-radius: 0.15em;
+        line-height: 1.35;
+        text-wrap: balance;
+    }
+}

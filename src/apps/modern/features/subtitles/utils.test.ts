@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { getLanguageName } from './languages';
 import type { FoundSubtitle } from './types';
-import { describeTrack, formatTiming, getLanguages, getTrackLanguages, splitTracks } from './utils';
+import { describeTrack, formatTiming, getLanguages, getSubtitleKind, getTrackLanguages, splitTracks } from './utils';
 
 const found = (Language: string): FoundSubtitle => ({ Id: Language, Language, Name: '', Provider: '', Score: 1, IsForced: false, IsHearingImpaired: false, IsMachineTranslated: false });
 
@@ -36,5 +36,11 @@ describe('subtitles', () => {
         const fits = new Map([ 1, 2, 3 ].map(Index => [ Index, { Index, State: Index === 1 ? 'Fits' as const : 'DoesNotFit' as const, Milliseconds: 0, Parts: 0 } ]));
         const { good, wrong } = splitTracks([ { Index: 1 }, { Index: 2 }, { Index: 3 }, { Index: 4 } ], fits, 3);
         expect([ good, wrong ].map(i => i.map(j => j.Index))).toEqual([ [ 1, 3, 4 ], [ 2 ] ]);
+    });
+
+    it('knows which of them can take another look', () => {
+        expect([ 'subrip', 'ASS', 'ssa', 'PGSSUB', 'dvdsub', undefined ].map(Codec => getSubtitleKind({ Codec }))).toEqual([ 'text', 'styled', 'styled', 'picture', 'picture', 'text' ]);
+        expect(getSubtitleKind({ Codec: 'subrip', DeliveryMethod: 'Encode' })).toBe('picture');
+        expect(getSubtitleKind()).toBeUndefined();
     });
 });

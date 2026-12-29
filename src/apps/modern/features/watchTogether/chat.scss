@@ -11,7 +11,11 @@ html:has(> body > .videoPlayerContainer) {
     background: #000 !important;
 }
 
-body > .videoPlayerContainer,
+body > .videoPlayerContainer {
+    right: var(--chat-side);
+    bottom: max(var(--chat-bottom), var(--look-bottom, 0px));
+}
+
 #videoOsdPage .videoOsdBottom,
 #videoOsdPage .syncPlayContainer {
     right: var(--chat-side);
@@ -22,9 +26,11 @@ body > .videoPlayerContainer,
     margin-right: var(--chat-side);
 }
 
-.videoPlayerContainer .videoSubtitles {
-    margin-right: var(--chat-side);
-    margin-bottom: calc(var(--chat-bottom) + var(--osd-room, 0px));
+/* Neither the chat, the controls nor the window for the look covers them */
+.videoPlayerContainer .videoSubtitles,
+.subtitlesSample {
+    margin-right: max(var(--chat-side), var(--look-side, 0px));
+    margin-bottom: max(calc(var(--chat-bottom) + var(--osd-room, 0px)), var(--look-bottom, 0px));
 }
 
 .chatDock {

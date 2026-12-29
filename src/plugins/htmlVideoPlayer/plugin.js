@@ -2,8 +2,8 @@ import DOMPurify from 'dompurify';
 import debounce from 'lodash-es/debounce';
 import Screenfull from 'screenfull';
 
-import { useCustomSubtitles } from 'apps/legacy/features/playback/utils/subtitleStyles';
-import subtitleAppearanceHelper from 'components/subtitlesettings/subtitleappearancehelper';
+import { getTextStyle } from 'components/subtitleLook/subtitleLook';
+import { subtitleLookStore } from 'components/subtitleLook/subtitleLookStore';
 import { AppFeature } from 'constants/appFeature';
 import { PluginType } from 'constants/pluginType';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
@@ -52,6 +52,10 @@ import { isHls } from '../../utils/mediaSource.ts';
 const NATIVE_UNSUPPORTED_SUBTITLE_CODECS = ['ssa', 'ass', 'pgssub', 'dvdsub', 'vobsub'];
 const ASS_SUBTITLE_CODECS = ['ssa', 'ass'];
 const VOBSUB_SUBTITLE_CODECS = ['dvdsub', 'vobsub'];
+/** The line of the browser's own subtitles, from the bottom. */
+const CUE_LINE = -3;
+/** Styled subtitles can also draw, and the commands for that are not text. */
+const ASS_DRAWING = /\\p[1-9]/;
 const BITMAP_SUBTITLE_ASPECT_MODES = ['stretch', 'contain', 'cover'];
 
 /**
@@ -178,7 +182,7 @@ function getTextTrackUrl(track, item, format) {
 
     let url = playbackManager.getSubtitleUrl(track, item.ServerId);
     if (format) {
-        url = url.replace('.vtt', format);
+        url = url.replace(/\.(?:vtt|ass|ssa)(?=\?|$)/, format);
     }
 
     return url;
@@ -292,6 +296,11 @@ export class HtmlVideoPlayer {
      */
     #customTrackIndex;
     /**
+     * Whether styled subtitles are shown in the look of the viewer instead of their own.
+     * @type {boolean}
+     */
+    #isStyledPlain = false;
+    /**
      * The newest subtitle request of each track slot. Older ones are ignored when they arrive.
      * @type {Map<number, symbol>}
      */
@@ -402,6 +411,7 @@ export class HtmlVideoPlayer {
         } else {
             this.name = 'Html Video Player';
         }
+        subtitleLookStore.subscribe(this.onSubtitleLook);
     }
 
     currentSrc() {
@@ -533,6 +543,9 @@ export class HtmlVideoPlayer {
         this.#timeUpdated = false;
 
         this.#currentTime = null;
+
+        // It may have been changed on another device
+        void subtitleLookStore.refresh();
 
         if (options.resetSubtitleOffset !== false) this.resetSubtitleOffset();
 
@@ -1086,9 +1099,7 @@ export class HtmlVideoPlayer {
         const currentPlayOptions = this._currentPlayOptions;
         // Not sure yet how this is coming up null since we never null it out, but it is causing app crashes
         if (currentPlayOptions) {
-            let timeMs = time * 1000;
-            timeMs += ((currentPlayOptions.transcodingOffsetTicks || 0) / 10000);
-            this.updateSubtitleText(timeMs);
+            this.updateSubtitleText(this.getSubtitleTime(elem));
         }
 
         Events.trigger(this, 'timeupdate');
@@ -1431,6 +1442,10 @@ export class HtmlVideoPlayer {
             const data = await this.fetchSubtitles(track, item);
             if (!isCurrent()) return null;
 
+            if (ASS_SUBTITLE_CODECS.includes((track.Codec || '').toLowerCase())) {
+                data.TrackEvents = data.TrackEvents.filter(i => !ASS_DRAWING.test(i.Text));
+            }
+
             if (data.TrackEvents.length) {
                 hideSubtitleNotice();
             } else {
@@ -1683,9 +1698,6 @@ export class HtmlVideoPlayer {
         this.loadTrackEvents(track, item, targetTextTrackIndex).then((subtitleData) => {
             if (!subtitleData) return;
 
-            const subtitleAppearance = userSettings.getSubtitleAppearanceSettings();
-            const subtitleVerticalPosition = parseInt(subtitleAppearance.verticalPosition, 10);
-
             if (!this.#videoSubtitlesElem && !this.isSecondaryTrack(targetTextTrackIndex)) {
                 let subtitlesContainer = document.querySelector('.videoSubtitles');
                 if (!subtitlesContainer) {
@@ -1704,16 +1716,13 @@ export class HtmlVideoPlayer {
                 if (!subtitlesContainer) return;
                 const secondarySubtitlesElement = document.createElement('div');
                 secondarySubtitlesElement.classList.add('videoSecondarySubtitlesInner');
-                // determine the order of the subtitles
-                if (subtitleVerticalPosition < 0) {
-                    subtitlesContainer.insertBefore(secondarySubtitlesElement, subtitlesContainer.firstChild);
-                } else {
-                    subtitlesContainer.appendChild(secondarySubtitlesElement);
-                }
+                subtitlesContainer.appendChild(secondarySubtitlesElement);
                 this.#videoSecondarySubtitlesElem = secondarySubtitlesElement;
                 this.setSubtitleAppearance(subtitlesContainer, this.#videoSecondarySubtitlesElem);
                 this.#currentSecondaryTrackEvents = subtitleData.TrackEvents;
             }
+            // While the film is paused, nothing else shows the line
+            if (this.#mediaElement) this.updateSubtitleText(this.getSubtitleTime(this.#mediaElement));
         });
     }
 
@@ -1721,18 +1730,46 @@ export class HtmlVideoPlayer {
      * @private
      */
     setSubtitleAppearance(elem, innerElem) {
-        subtitleAppearanceHelper.applyStyles({
-            text: innerElem,
-            window: elem
-        }, userSettings.getSubtitleAppearanceSettings());
+        const { look } = subtitleLookStore.getState();
+        Object.assign(innerElem.style, getTextStyle(look));
+        elem.style.setProperty('--subtitles-height', look.height);
+        elem.classList.toggle('videoSubtitles-high', look.height > 50);
+    }
+
+    /**
+     * Shows a change of the look at once.
+     * @private
+     */
+    onSubtitleLook = () => {
+        if (!this.#mediaElement) return;
+        for (const elem of [this.#videoSubtitlesElem, this.#videoSecondarySubtitlesElem]) {
+            if (elem) this.setSubtitleAppearance(elem.parentNode, elem);
+        }
+
+        const { isForStyled } = subtitleLookStore.getState().look;
+        if (isForStyled === this.#isStyledPlain) return;
+        this.#isStyledPlain = isForStyled;
+        const track = getMediaStreamTextTracks(this._currentPlayOptions.mediaSource).find(i => i.Index === this.#customTrackIndex);
+        if (!track || !ASS_SUBTITLE_CODECS.includes((track.Codec || '').toLowerCase())) return;
+        // It is drawn in another way from now on
+        this.destroyCustomTrack(this.#mediaElement, PRIMARY_TEXT_TRACK_INDEX);
+        this.setTrackForDisplay(this.#mediaElement, track, PRIMARY_TEXT_TRACK_INDEX);
+    };
+
+    /**
+     * The place in the film, in milliseconds.
+     * @private
+     */
+    getSubtitleTime(elem) {
+        return elem.currentTime * 1000 + (this._currentPlayOptions?.transcodingOffsetTicks || 0) / 10000;
     }
 
     /**
      * @private
      */
-    getCueCss(appearance, selector) {
+    getCueCss(style, selector) {
         return `${selector}::cue {
-                ${appearance.text.map((s) => s.value !== undefined && s.value !== '' ? `${s.name}:${s.value}!important;` : '').join('')}
+                ${Object.entries(style).map(([name, value]) => `${name.replace(/[A-Z]/g, i => '-' + i.toLowerCase())}:${value}!important;`).join('')}
             }`;
     }
 
@@ -1749,12 +1786,9 @@ export class HtmlVideoPlayer {
             document.getElementsByTagName('head')[0].appendChild(styleElem);
         }
 
-        const settings = userSettings.getSubtitleAppearanceSettings();
-        styleElem.innerHTML = this.getCueCss(subtitleAppearanceHelper.getStyles(settings), '.htmlvideoplayer');
-        // Those at the bottom make room for the controls
-        if (parseInt(settings.verticalPosition, 10) < 0) {
-            styleElem.innerHTML += '.htmlvideoplayer::-webkit-media-text-track-container{transform:translateY(calc(-1 * var(--osd-room, 0px)))}';
-        }
+        styleElem.innerHTML = this.getCueCss(getTextStyle(subtitleLookStore.getState().look), '.htmlvideoplayer')
+            // They make room for the controls
+            + '.htmlvideoplayer::-webkit-media-text-track-container{transform:translateY(calc(-1 * var(--osd-room, 0px)))}';
     }
 
     /**
@@ -1763,7 +1797,8 @@ export class HtmlVideoPlayer {
     async renderTracksEvents(videoElement, track, item, targetTextTrackIndex = PRIMARY_TEXT_TRACK_INDEX) {
         if (!itemHelper.isLocalItem(item) || track.IsExternal) {
             const format = (track.Codec || '').toLowerCase();
-            if (ASS_SUBTITLE_CODECS.includes(format)) {
+            this.#isStyledPlain = subtitleLookStore.getState().look.isForStyled;
+            if (ASS_SUBTITLE_CODECS.includes(format) && !this.#isStyledPlain) {
                 this.renderSsaAss(videoElement, track, item);
                 return;
             }
@@ -1776,10 +1811,9 @@ export class HtmlVideoPlayer {
                 return;
             }
 
-            if (useCustomSubtitles(userSettings)) {
-                this.renderSubtitlesWithCustomElement(videoElement, track, item, targetTextTrackIndex);
-                return;
-            }
+            // The browser cannot draw an outline, or everything else that somebody may choose
+            this.renderSubtitlesWithCustomElement(videoElement, track, item, targetTextTrackIndex);
+            return;
         }
 
         let trackElement = null;
@@ -1810,9 +1844,6 @@ export class HtmlVideoPlayer {
 
             console.debug(`downloaded ${data.TrackEvents.length} track events`);
 
-            const subtitleAppearance = userSettings.getSubtitleAppearanceSettings();
-            const cueLine = parseInt(subtitleAppearance.verticalPosition, 10);
-
             // add some cues to show the text
             // in safari, the cues need to be added before setting the track mode to showing
             for (const trackEvent of data.TrackEvents) {
@@ -1821,12 +1852,8 @@ export class HtmlVideoPlayer {
                 const cue = new TrackCue(trackEvent.StartPositionTicks / 10000000, trackEvent.EndPositionTicks / 10000000, text);
 
                 if (cue.line === 'auto') {
-                    if (cueLine < 0) {
-                        const lineCount = (text.match(/\n/g) || []).length;
-                        cue.line = cueLine - lineCount;
-                    } else {
-                        cue.line = cueLine;
-                    }
+                    const lineCount = (text.match(/\n/g) || []).length;
+                    cue.line = CUE_LINE - lineCount;
                 }
 
                 trackElement.addCue(cue);
