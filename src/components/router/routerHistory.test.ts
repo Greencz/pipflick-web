@@ -12,6 +12,10 @@ describe('RouterHistory', () => {
     // What the browser would have in its address
     const address = createMemoryHistory({ initialEntries: [ '/home' ] });
     let history: RouterHistory;
+    /** Pages of the app are loaded when they open for the first time. */
+    let load = () => wait(5);
+    /** Not a fixed time, because a busy computer needs more of it. */
+    const settle = () => vi.waitFor(() => expect(history.isBusy).toBe(false), { timeout: 2000, interval: 5 });
     // A browser takes its time for a step
     const { go } = address;
     address.go = delta => {
@@ -22,25 +26,25 @@ describe('RouterHistory', () => {
         // Only somewhere to keep the listeners
         vi.stubGlobal('document', {});
         address.replace('/home');
-        // Pages of the app are loaded when they open for the first time
-        const lazy = () => wait(5).then(() => ({ handle: 'page' }));
+        load = () => wait(5);
+        const lazy = () => load().then(() => ({ handle: 'page' }));
         const routes = [ { path: '/watch', lazy }, { path: '/video', lazy }, { path: '*' } ];
         const router = createRouter({ routes, history: address });
         router.initialize();
         history = new RouterHistory(router);
         history.push('/home', { dialogs: [ 'panel' ] });
-        await wait();
+        await settle();
     });
 
     it('puts a page into the address that opens while a panel takes its step back', async () => {
         history.back();
         history.push('/watch');
-        await wait();
+        await settle();
         expect(history.location.pathname).toBe('/watch');
         expect(address.location.pathname).toBe('/watch');
 
         history.back();
-        await wait();
+        await settle();
         expect(address.location.pathname).toBe('/home');
         expect(address.location.state).toBeNull();
     });
@@ -52,10 +56,10 @@ describe('RouterHistory', () => {
             history.push('/video');
         });
         history.push('/details');
-        await wait();
+        await settle();
         expect(address.location.pathname).toBe('/video');
         history.back();
-        await wait();
+        await settle();
         expect(address.location.pathname).toBe('/details');
     });
 
@@ -63,11 +67,21 @@ describe('RouterHistory', () => {
         expect(history.isBusy).toBe(false);
         history.back();
         expect(history.isBusy).toBe(true);
+        let loaded = () => { /* set below */ };
+        const asked = new Promise<void>(started => {
+            load = () => {
+                started();
+                return new Promise<void>(resolve => {
+                    loaded = resolve;
+                });
+            };
+        });
         history.push('/watch');
-        await wait(8);
+        await asked;
         expect(history.isBusy).toBe(true);
-        await wait();
-        expect(history.isBusy).toBe(false);
+        loaded();
+        await settle();
+        expect(history.location.pathname).toBe('/watch');
     });
 
     it('notices a step between pages that were opened by plain links', async () => {
@@ -80,7 +94,7 @@ describe('RouterHistory', () => {
         history.listen(({ location }) => seen.push(location.pathname));
         history.back();
         history.push('/watch');
-        await wait();
+        await settle();
         expect(plain.location.pathname).toBe('/watch');
         expect(seen).toContain('/details');
     });
@@ -89,7 +103,7 @@ describe('RouterHistory', () => {
         history.back();
         history.push('/one');
         history.push('/two');
-        await wait();
+        await settle();
         expect(address.location.pathname).toBe('/two');
     });
 });
