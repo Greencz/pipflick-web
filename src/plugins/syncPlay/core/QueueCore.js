@@ -368,7 +368,15 @@ class QueueCore {
     }
 
     /**
-     * Whether something new is on its way.
+     * Whether something new was asked for and is not here yet. Only looks.
+     * @returns {boolean} _true_ until it arrives.
+     */
+    isExpectingNew() {
+        return !!this.replacing;
+    }
+
+    /**
+     * Whether something new is on its way. What opens now is remembered for the case that nothing comes.
      * @returns {boolean} _true_ if nothing else may open.
      */
     isReplacing() {

@@ -274,6 +274,9 @@ class WatchTogether {
         const playing = getPlayingItem();
         const startPositionTicks = playing && playing.id === item?.id ? playing.startPositionTicks : item?.startPositionTicks;
         const attempt = ++this.attempt;
+        // The film that was closed a moment ago is not a reason to leave any more
+        clearTimeout(this.closedTimer);
+        this.closedTimer = undefined;
         this.steppedAway.delete(groupId);
         this.setState({ needsClickId: undefined, movedId: undefined, isConnecting: true });
         sessionStorage.setItem(STORAGE_KEY, groupId);
@@ -351,6 +354,7 @@ class WatchTogether {
         this.attempt++;
         sessionStorage.removeItem(STORAGE_KEY);
         void linkStage.close();
+        this.setState({ isConnecting: false });
         if (!groupId) return;
 
         this.steppedAway.add(groupId);
@@ -395,6 +399,11 @@ class WatchTogether {
         this.closedTimer = undefined;
         if (linkStage.isOpen()) return;
         const syncPlay = getSyncPlay();
+        // Something newer is on its way, so it is too early to say that nobody watches here
+        if (this.state.isConnecting || syncPlay?.Manager.getQueueCore().isExpectingNew()) {
+            this.closedTimer = setTimeout(() => this.onPlayerClosed(), CLOSED_DELAY);
+            return;
+        }
         if (syncPlay?.Manager.isPlaybackActive() || syncPlay?.Manager.getQueueCore().isStarting) return;
         if (!this.isSocketOpen() || Date.now() - this.socketLostAt < LOST_DELAY) {
             void this.reconnect();
