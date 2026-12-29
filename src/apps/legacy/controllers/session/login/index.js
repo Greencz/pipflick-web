@@ -218,7 +218,11 @@ export default function (view, params) {
     // Says nothing about the group, because nobody has signed in yet
     view.querySelector('.loginInvitation').classList.toggle('hide', !isInvitationPath(getTargetUrl()));
 
+    // Somebody is writing a name already, so an answer that comes late leaves the form alone
+    let isNameWanted = false;
+
     function showVisualForm() {
+        isNameWanted = false;
         view.querySelector('.visualLoginForm').classList.remove('hide');
         view.querySelector('.manualLoginForm').classList.add('hide');
         view.querySelector('.btnManual').classList.remove('hide');
@@ -265,6 +269,7 @@ export default function (view, params) {
         return false;
     });
     view.querySelector('.btnManual').addEventListener('click', function () {
+        isNameWanted = true;
         view.querySelector('#txtManualName').value = '';
         showManualForm(view, true);
     });
@@ -273,6 +278,7 @@ export default function (view, params) {
     });
 
     view.addEventListener('viewshow', function () {
+        isNameWanted = false;
         loading.show();
         libraryMenu.setTransparentMenu(true);
 
@@ -294,8 +300,11 @@ export default function (view, params) {
 
         apiClient.getPublicUsers().then(function (users) {
             if (users.length) {
-                showVisualForm();
+                if (!isNameWanted) showVisualForm();
                 loadUserList(view, apiClient, users);
+            } else if (isNameWanted) {
+                // There is no list to go back to
+                view.querySelector('.btnCancel').classList.add('hide');
             } else {
                 view.querySelector('#txtManualName').value = '';
                 showManualForm(view, false, false);
