@@ -1,11 +1,13 @@
 import { useSyncExternalStore } from 'react';
 
-/** Nothing may lie on top of the player of a video site, so its page has places for what usually does. */
+/** Where things go that usually lie over the page. Nothing may lie on top of the player of a video site or on a form. */
 interface Slots {
     /** For invitations and the like. */
     notices?: HTMLElement
     /** For the panel with everything about the group. */
     panel?: HTMLElement
+    /** The panel shows a list with the invitations, so they are not shown twice. */
+    isListed?: boolean
 }
 
 let slots: Slots = {};
@@ -18,7 +20,7 @@ export const setSlots = (changes: Slots) => {
     });
 };
 
-const getSlots = () => slots;
+export const getSlots = () => slots;
 const subscribe = (listener: () => void) => {
     listeners.add(listener);
     return () => {

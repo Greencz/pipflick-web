@@ -13,9 +13,9 @@ export interface WatchLink {
 /** Why an address can't be watched together. Each has a text called WatchLinkProblem…. */
 export type LinkProblem =
     /* The address itself */
-    'NotAnAddress' | 'HasPassword' | 'TooLong' | 'NotOneVideo' | 'ClosedSite' | 'Live'
+    'NotAnAddress' | 'SeveralAddresses' | 'HasPassword' | 'TooLong' | 'NotOneVideo' | 'ClosedSite' | 'Live'
     /* What the browser found out */
-    | 'NoEmbedding' | 'NotFound' | 'NotShared' | 'Insecure' | 'WebPage' | 'BadFormat' | 'Unreachable' | 'Unknown';
+    | 'NoEmbedding' | 'NoEmbeddingByNumber' | 'Private' | 'NotFound' | 'NotShared' | 'Insecure' | 'WebPage' | 'BadFormat' | 'Unreachable' | 'Unknown';
 
 export class LinkError extends Error {
     readonly problem: LinkProblem;

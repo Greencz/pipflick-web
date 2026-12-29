@@ -30,13 +30,14 @@ export const checkLink = async (text: string, place: HTMLElement): Promise<Check
             player.setVolume(0, true);
             player.play();
             const end = Date.now() + START_TIMEOUT;
-            while (!problem && !isBlocked && player.getRealTime() <= 0 && Date.now() < end) {
+            while (!problem && !isBlocked && !player.isLive?.() && player.getRealTime() <= 0 && Date.now() < end) {
                 await new Promise(resolve => {
                     setTimeout(resolve, 100);
                 });
             }
         }
         if (problem) throw new LinkError(problem);
+        if (player.isLive?.()) throw new LinkError('Live');
         // Without an advertisement there is no excuse for standing still
         if (player.isEmbedded && !player.hasAds && !isBlocked && player.getRealTime() <= 0) throw new LinkError('Unknown');
 

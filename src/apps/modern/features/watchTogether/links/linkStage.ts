@@ -386,10 +386,16 @@ class LinkStage {
         if (manager?.isSyncPlayEnabled() && manager.currentPlayer !== this) manager.bindToPlayer(this);
 
         // They used the button inside of the picture
-        if (phase === 'blocked' && player?.getState() === 'playing') this.tapToJoin();
-        // The others went on, so they do not have to wait for this device after the next jump either
-        else if (phase === 'error' && !this.isIgnored && manager?.isPlaying()) this.ignoreMe(true);
-        else if (player && (phase === 'starting' || phase === 'playing')) this.watch(player, phase, Date.now());
+        if (phase === 'blocked' && player?.getState() === 'playing') {
+            this.tapToJoin();
+        } else if (phase === 'error' && !this.isIgnored && manager?.isPlaying()) {
+            // The others went on, so they do not have to wait for this device after the next jump either
+            this.ignoreMe(true);
+        } else if (player && (phase === 'starting' || phase === 'playing')) {
+            // Before anybody hears where in the broadcast this device is, because that is weeks after its beginning
+            if (player.isLive?.()) this.fail('Live');
+            else this.watch(player, phase, Date.now());
+        }
     }
 
     /** Looks whether the picture moves. No player says that an advertisement is on. */

@@ -10,17 +10,26 @@ import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { useQuery } from '@tanstack/react-query';
-import React, { type ChangeEvent, type FC, type FormEvent, useCallback, useRef, useState } from 'react';
+import React, { type ChangeEvent, type ClipboardEvent, type FC, type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 
 import { useApi } from 'hooks/useApi';
 import globalize from 'lib/globalize';
 
-import { looksLikeAddress } from './address';
+import { findAddresses } from './address';
 import { checkLink } from './checkLink';
 import { type CheckedLink, getProblem, type LinkProblem } from './types';
 
 const MIN_SEARCH = 2;
 const MAX_HITS = 5;
+
+/** On a phone the keyboard would cover half of the window, and there Paste is one tap. */
+const hasKeyboard = () => !window.matchMedia('(pointer: coarse)').matches;
+
+/** The address alone, when there is one with words around it. */
+const tidy = (text: string) => {
+    const found = findAddresses(text);
+    return found.length === 1 ? found[0] : text.trim().replace(/\s+/g, ' ');
+};
 
 const getFilmName = ({ Name, ProductionYear, SeriesName }: BaseItemDto) => {
     if (SeriesName) return `${SeriesName}: ${Name}`;
@@ -58,16 +67,23 @@ interface WatchLinkFormProps {
     onLink: (link: CheckedLink) => Promise<void> | void
     /** Where films from the library can be added as well. */
     onFilm?: (id: string) => Promise<void>
+    /** Whoever opened it wants to write into it. */
+    isWanted?: boolean
 }
 
 /** A field for an address. Tries it here first, so that nobody in the group gets something that can't play. */
-const WatchLinkForm: FC<WatchLinkFormProps> = ({ onLink, onFilm }) => {
+const WatchLinkForm: FC<WatchLinkFormProps> = ({ onLink, onFilm, isWanted }) => {
     const [ text, setText ] = useState('');
     const [ isBusy, setIsBusy ] = useState(false);
     const [ problem, setProblem ] = useState<LinkProblem | 'NotAdded'>();
     const place = useRef<HTMLDivElement>(null);
-    const search = onFilm && !looksLikeAddress(text) ? text.trim() : '';
+    const input = useRef<HTMLInputElement>(null);
+    const search = onFilm && !findAddresses(text).length ? text.trim() : '';
     const { data: films } = useFilms(search);
+
+    useEffect(() => {
+        if (isWanted && hasKeyboard()) input.current?.focus();
+    }, [ isWanted ]);
 
     const onChange = useCallback((e: ChangeEvent<HTMLInputElement>) => {
         setText(e.target.value);
@@ -76,9 +92,17 @@ const WatchLinkForm: FC<WatchLinkFormProps> = ({ onLink, onFilm }) => {
     const onPaste = useCallback(() => {
         // eslint-disable-next-line compat/compat -- the button is only there with it
         navigator.clipboard.readText().then(pasted => {
-            setText(pasted.trim());
+            setText(tidy(pasted));
             setProblem(undefined);
         }).catch(() => { /* they said no, the field is still there */ });
+    }, []);
+    const onPasteInto = useCallback((e: ClipboardEvent) => {
+        const pasted = e.clipboardData.getData('text');
+        // The field would leave out the line breaks and glue the words to the address
+        if (!/[\r\n]/.test(pasted.trim())) return;
+        e.preventDefault();
+        setText(tidy(pasted));
+        setProblem(undefined);
     }, []);
 
     const run = useCallback(async (action: () => Promise<void>) => {
@@ -117,6 +141,8 @@ const WatchLinkForm: FC<WatchLinkFormProps> = ({ onLink, onFilm }) => {
                 placeholder='https://'
                 value={text}
                 onChange={onChange}
+                onPaste={onPasteInto}
+                inputRef={input}
                 disabled={isBusy}
                 autoComplete='off'
                 helperText={globalize.translate('WatchLinkHelp')}

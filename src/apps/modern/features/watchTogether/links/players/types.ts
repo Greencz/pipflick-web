@@ -33,6 +33,8 @@ export interface LinkPlayer {
     getRealTime: () => number
     /** 0 until it is known. */
     getDuration: () => number
+    /** Whether it turned out to be a broadcast, which has no beginning and no end. Most players say so while they load. */
+    isLive?: () => boolean
     getBufferedSeconds: () => number
     setRate: (rate: number) => void
     getRate: () => number

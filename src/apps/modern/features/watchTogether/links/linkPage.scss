@@ -37,8 +37,43 @@
     min-width: 0;
 }
 
-.linkPage-notices:not(:empty) {
+/* One line, as high as the header is without it */
+.linkPage-header .noticePlace {
+    flex: 0 1 640px;
+    min-width: 0;
+    margin: 0 1em;
+
+    &:empty {
+        display: none;
+    }
+
+    .watchTogetherCard {
+        flex-wrap: nowrap;
+        padding-top: 0;
+        padding-bottom: 0;
+    }
+
+    .watchTogetherCard-actions {
+        flex-wrap: nowrap;
+    }
+}
+
+.linkPage-below .noticePlace:not(:empty) {
     padding: 0.75em;
+}
+
+/* Stays in sight when the queue is scrolled */
+.linkPage-aside .noticePlace:not(:empty) {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    margin-bottom: 1em;
+}
+
+@media (max-width: 1099px) {
+    .linkPage-toolbar:has(.noticePlace:not(:empty)) h1 {
+        display: none;
+    }
 }
 
 .linkPage-aside {

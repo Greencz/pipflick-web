@@ -20,11 +20,14 @@ interface Player {
 
 const HOST = 'https://player.vimeo.com';
 const LOAD_TIMEOUT = 20000;
+/** A private video refuses to play in less than a second. */
+const PLAY_TIMEOUT = 4000;
 /** Milliseconds in which a jump is our own. */
 const OWN_SEEK = 3000;
 
 const readProblem = (err: Error): LinkProblem => {
-    if (err.name === 'PrivacyError' || err.name === 'PasswordError') return 'NoEmbedding';
+    if (err.name === 'PasswordError') return 'Private';
+    if (err.name === 'PrivacyError') return 'NoEmbedding';
     return err.name === 'NotFoundError' ? 'NotFound' : 'Unknown';
 };
 
@@ -81,7 +84,7 @@ export class VimeoPlayer implements LinkPlayer {
         } finally {
             clearTimeout(timer);
         }
-        if (!this.duration) throw new LinkError('Live');
+        if (!this.duration) throw new LinkError(await this.findOutWhyEndless(player));
 
         this.listen(player);
         // Only the owner of a video can allow other speeds
@@ -89,6 +92,19 @@ export class VimeoPlayer implements LinkPlayer {
             this.speedSteps = 'fine';
         }).catch(ignore);
         if (startMs) this.seek(startMs);
+    }
+
+    /** Private videos and live broadcasts both say that they are 0 seconds long. Only playing tells which it is. */
+    private async findOutWhyEndless(player: Player): Promise<LinkProblem> {
+        try {
+            await player.setMuted(true);
+            await Promise.race([ player.play(), new Promise(resolve => {
+                setTimeout(resolve, PLAY_TIMEOUT);
+            }) ]);
+        } catch (err) {
+            if ([ 'PrivacyError', 'PasswordError' ].includes((err as Error).name)) return 'Private';
+        }
+        return 'Live';
     }
 
     private listen(player: Player) {

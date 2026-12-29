@@ -53,11 +53,41 @@ const readVimeo = (url: URL): ReadResult => {
     return { address: { url: url.href, kind: 'Vimeo', videoId: parts[place], hash, startMs: readHashStart(url) } };
 };
 
-/** What somebody typed or pasted looks like an address, even without https:// in front. */
-export const looksLikeAddress = (text: string) => /^\s*(?:[a-z][a-z\d+.-]*:\/\/|www\.|[\w-]+(?:\.[\w-]+)+\/)\S+\s*$/i.test(text);
+/** An address from a disk can have spaces in its name, and those are not words around it. */
+const FILE_WITH_SPACES = /^https?:\/\/[^\s/]+\/.*\.(?:mp4|m4v|mov|webm|mkv|ogv|m3u8)(?:\?\S*)?$/i;
+const WITHOUT_HTTPS = /^["'(<[{«„“‘]*((?:www\.|[\w-]+(?:\.[\w-]+)+\/)\S+)$/i;
+const PAIRS = new Map([ [ ')', '(' ], [ ']', '[' ], [ '}', '{' ] ]);
+
+/** Finds it behind words too, because a field for one line glues them together. */
+const findInWord = (word: string) => {
+    const start = word.search(/https?:\/\//i);
+    return start < 0 ? WITHOUT_HTTPS.exec(word)?.[1] : word.slice(start);
+};
+
+/** A full stop or a bracket after an address belongs to the sentence around it. */
+const cutEnd = (address: string) => {
+    let end = address.length;
+    for (; end > 0; end--) {
+        const last = address[end - 1];
+        const rest = address.slice(0, end);
+        const opening = PAIRS.get(last);
+        const isLoose = opening ? rest.split(last).length > rest.split(opening).length : /[.,;:!?'"<>»”“’…]/.test(last);
+        if (!isLoose) break;
+    }
+    return address.slice(0, end);
+};
+
+/** Every address in a text, without what belongs to the sentence. People often share the title with it. */
+export const findAddresses = (text: string) => {
+    const trimmed = text.trim();
+    if (FILE_WITH_SPACES.test(trimmed) && trimmed.split('://').length === 2) return [ trimmed ];
+    return [ ...new Set(trimmed.split(/\s+/).flatMap(word => findInWord(word) ?? []).map(cutEnd)) ];
+};
 
 export const readAddress = (text: string): ReadResult => {
-    const trimmed = text.trim();
+    const found = /\s/.test(text.trim()) ? findAddresses(text) : [];
+    if (found.length > 1) return { problem: 'SeveralAddresses' };
+    const trimmed = found[0] ?? text.trim();
     let url: URL;
     try {
         url = new URL(/^[a-z][a-z\d+.-]*:/i.test(trimmed) ? trimmed : `https://${trimmed}`);
@@ -75,6 +105,9 @@ export const readAddress = (text: string): ReadResult => {
     if (isSite(host, LIVE_SITES)) return { problem: 'Live' };
     return { address: { url: url.href, kind: /\.m3u8$/i.test(url.pathname) ? 'Stream' : 'File', startMs: readHashStart(url) } };
 };
+
+/** YouTube doesn't play every video on a page that was opened by numbers, like http://192.168.1.5. */
+export const isNumericHost = (host = window.location.hostname) => /^[\d.]+$/.test(host) || host.startsWith('[');
 
 /** A page that came over https must not load anything over http. */
 export const isBlockedByHttps = (url: string, pageProtocol = window.location.protocol) => pageProtocol === 'https:' && url.startsWith('http:');

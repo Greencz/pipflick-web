@@ -1,4 +1,4 @@
-import React, { type CSSProperties, type FC, type KeyboardEvent, useEffect, useState, useSyncExternalStore } from 'react';
+import React, { type CSSProperties, type FC, type KeyboardEvent, type ReactNode, useEffect, useState, useSyncExternalStore } from 'react';
 
 import { useApi } from 'hooks/useApi';
 import { useBackToClose } from 'hooks/useBackToClose';
@@ -111,12 +111,14 @@ const usePull = (isEnabled: boolean, height: number, sideOnly: boolean) => {
 interface ChatDockProps {
     /** Pixels that have to stay free above it. */
     reserved?: number
+    /** What else has to be seen while it is open. */
+    notices?: ReactNode
 }
 
 const MIN_HEIGHT = 200;
 
 /** The chat of the group in the player: below the film after scrolling down, or as a window beside it. */
-const ChatDock: FC<ChatDockProps> = ({ reserved = 0 }) => {
+const ChatDock: FC<ChatDockProps> = ({ reserved = 0, notices }) => {
     const { user } = useApi();
     const { connectedId } = useWatchTogether();
     const { data: groups } = useWatchGroups();
@@ -173,7 +175,7 @@ const ChatDock: FC<ChatDockProps> = ({ reserved = 0 }) => {
                 className={`chatDock ${isSide ? 'chatDock-side' : 'chatDock-bottom'}`}
                 style={{ ...style, visibility: isShown ? 'visible' : 'hidden' }}
             >
-                {isShown && <ChatPanel group={group} canMove={hasRoomForSide(width, windowHeight) && !sideOnly} />}
+                {isShown && <ChatPanel group={group} canMove={hasRoomForSide(width, windowHeight) && !sideOnly} notices={notices} />}
             </section>
         </>
     );

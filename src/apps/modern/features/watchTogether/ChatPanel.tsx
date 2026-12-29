@@ -11,7 +11,7 @@ import InputBase from '@mui/material/InputBase';
 import Stack from '@mui/material/Stack';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
-import React, { type ChangeEvent, type FC, type KeyboardEvent, type MouseEvent, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import React, { type ChangeEvent, type FC, type KeyboardEvent, type MouseEvent, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 import toast from 'components/toast/toast';
 import { useApi } from 'hooks/useApi';
@@ -41,9 +41,11 @@ interface ChatPanelProps {
     group: WatchGroup
     /** Whether the chat can be both below and beside the film. */
     canMove: boolean
+    /** Between the title and the messages. */
+    notices?: ReactNode
 }
 
-const ChatPanel: FC<ChatPanelProps> = ({ group, canMove }) => {
+const ChatPanel: FC<ChatPanelProps> = ({ group, canMove, notices }) => {
     const { api } = useApi();
     const { place, canGlow } = useSyncExternalStore(subscribeToChat, getChat);
     const { data: messages = [] } = useWatchMessages(group.Id);
@@ -151,6 +153,7 @@ const ChatPanel: FC<ChatPanelProps> = ({ group, canMove }) => {
                 <IconButton color='inherit' onClick={onClose} aria-label={globalize.translate('ButtonClose')} sx={{ width: 44, height: 44 }}><Close /></IconButton>
             </Stack>
 
+            {notices}
             <Box sx={{ position: 'relative', flexGrow: 1, minHeight: 0 }}>
                 <Box ref={list} onScroll={onScroll} role='log' sx={{ height: '100%', overflowY: 'auto', overscrollBehavior: 'contain', px: 2, pb: 1 }}>
                     {messages.length >= MESSAGES_PAGE && !hasReachedStart && (

@@ -1,5 +1,6 @@
 import type { BaseItemDto } from '@jellyfin/sdk/lib/generated-client/models/base-item-dto';
 import { getImageApi } from '@jellyfin/sdk/lib/utils/api/image-api';
+import AddLink from '@mui/icons-material/AddLink';
 import React, { type FC, useCallback, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 
@@ -90,7 +91,7 @@ const ListCard: FC<{ list: SavedList }> = ({ list }) => {
     );
 };
 
-const StartCard: FC = () => {
+const StartCard: FC<{ hasLink: boolean }> = ({ hasLink }) => {
     const onStart = useCallback(() => watchTogether.openPanel(), []);
     return (
         <li className='togetherCard togetherCard-start'>
@@ -103,7 +104,7 @@ const StartCard: FC = () => {
             </div>
             <div className='togetherCard-actions'>
                 <button type='button' className='togetherCard-action' onClick={onStart}>{globalize.translate('HomeTogetherChoose')}</button>
-                <button type='button' className='togetherCard-action' onClick={watchTogether.openLinkPanel}>{globalize.translate('WatchLink')}</button>
+                {hasLink && <button type='button' className='togetherCard-action' onClick={watchTogether.openLinkPanel}>{globalize.translate('WatchLink')}</button>}
             </div>
         </li>
     );
@@ -123,14 +124,21 @@ const TogetherRow: FC = () => {
     if (!people || !lists || user?.Policy?.SyncPlayAccess === 'None') return null;
 
     const hasFriends = people.some(i => i.State === 'Friend');
+    // Behind other cards nobody would find it
+    const isLinkAbove = hasFriends && shownGroups.length + shownLists.length > 0;
 
     return (
         <section className='togetherRow' aria-labelledby='together-title'>
-            <h2 id='together-title' className='sectionTitle sectionTitle-cards padded-left'>{globalize.translate('HomeTogether')}</h2>
+            <div className='togetherRow-head padded-left padded-right'>
+                <h2 id='together-title' className='sectionTitle sectionTitle-cards'>{globalize.translate('HomeTogether')}</h2>
+                {isLinkAbove && (
+                    <button type='button' className='togetherRow-link' onClick={watchTogether.openLinkPanel}><AddLink fontSize='small' />{globalize.translate('WatchLink')}</button>
+                )}
+            </div>
             <ul className='togetherRow-cards padded-left padded-right focuscontainer-x'>
                 {shownGroups.map(group => <GroupCard key={group.Id} group={group} item={items?.find(i => i.Id === group.ItemId)} />)}
                 {shownLists.map(list => <ListCard key={list.Id} list={list} />)}
-                {hasFriends && <StartCard />}
+                {hasFriends && <StartCard hasLink={!isLinkAbove} />}
                 {!hasFriends && !shownGroups.length && !shownLists.length && (
                     <li className='togetherCard togetherCard-invite'>
                         <div className='togetherCard-body'>

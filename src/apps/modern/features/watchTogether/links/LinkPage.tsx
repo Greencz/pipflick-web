@@ -1,5 +1,6 @@
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
+import useMediaQuery from '@mui/material/useMediaQuery';
 import React, { type FC, useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 
 import Page from 'components/Page';
@@ -17,6 +18,7 @@ import { useLinkStage } from './hooks';
 import LinkControls from './LinkControls';
 import LinkNotice from './LinkNotice';
 import { linkStage } from './linkStage';
+import NoticePlace from './NoticePlace';
 import { setSlots } from './slots';
 import UpNext from './UpNext';
 
@@ -31,7 +33,13 @@ const RESERVED = 450;
 
 const setPlace = (element: HTMLElement | null) => linkStage.setPlace(element ?? undefined);
 const setPanel = (element: HTMLElement | null) => setSlots({ panel: element ?? undefined });
-const setNotices = (element: HTMLElement | null) => setSlots({ notices: element ?? undefined });
+
+/** Where an invitation has room without making the picture smaller. */
+const getNoticePlace = (hasAside: boolean, isChatOpen: boolean, isWide: boolean) => {
+    if (hasAside) return 'aside';
+    if (isChatOpen) return 'chat';
+    return isWide ? 'header' : 'below';
+};
 
 /** Plays addresses. The picture lies free, everything else stands beside or below it. */
 const LinkPage: FC = () => {
@@ -62,6 +70,8 @@ const LinkPage: FC = () => {
 
     const isCrowded = chatPlace !== 'closed' && (window.innerWidth < WIDE || chatPlace === 'bottom');
     const isQueueShown = isQueueOpen && !isCrowded && !isPanelOpen;
+    const isWide = useMediaQuery('(min-width: 800px)');
+    const noticePlace = getNoticePlace(isQueueShown || isPanelOpen, !!group && chatPlace !== 'closed', isWide);
     const onQueue = useCallback(() => {
         if (isPanelOpen) watchTogether.closePanel();
         if (isCrowded) setChatPlace('closed');
@@ -83,6 +93,7 @@ const LinkPage: FC = () => {
                         className='linkPage-toolbar'
                     >
                         <Typography noWrap component='h1' sx={{ flex: '0 1 auto', minWidth: 0 }}>{link?.Title}</Typography>
+                        {noticePlace === 'header' && <NoticePlace />}
                     </AppToolbar>
                 </div>
                 <div ref={setPlace} className='linkPage-picture' />
@@ -90,13 +101,14 @@ const LinkPage: FC = () => {
                     <Box sx={{ px: 1.5, '&:not(:empty)': { py: 1 } }}><LinkNotice people={people} /></Box>
                     <LinkControls people={people} isQueueOpen={isQueueShown} onQueue={onQueue} />
                     {people.length > 1 && <PresenceRow people={people} onJump={jumpToGroup} />}
-                    <div ref={setNotices} className='linkPage-notices' />
+                    {noticePlace === 'below' && <NoticePlace />}
                 </div>
                 <div className='linkPage-aside' data-own-keys>
+                    {noticePlace === 'aside' && <NoticePlace />}
                     <div ref={setPanel} />
                     {isQueueShown && group && <UpNext group={group} />}
                 </div>
-                <ChatDock reserved={RESERVED} />
+                <ChatDock reserved={RESERVED} notices={noticePlace === 'chat' && <NoticePlace />} />
             </div>
         </>
     );

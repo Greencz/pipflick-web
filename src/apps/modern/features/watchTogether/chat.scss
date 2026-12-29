@@ -38,6 +38,12 @@ body > .videoPlayerContainer,
     outline: none;
 }
 
+/* An invitation while the chat is open. It moves the messages, not the picture */
+.chatDock .noticePlace:not(:empty) {
+    flex-shrink: 0;
+    padding: 0 0.75em 0.75em;
+}
+
 .chatDock-bottom {
     right: 0;
     bottom: 0;

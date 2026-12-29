@@ -5,6 +5,7 @@ import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import React, { type FC, useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useLocation } from 'react-router-dom';
 
 import BrandMark from 'branding/BrandMark';
 import { playbackManager } from 'components/playback/playbackmanager';
@@ -27,7 +28,8 @@ import { watchTogether } from './watchTogether';
 import WatchTogetherPanel from './WatchTogetherPanel';
 
 const connect = (groupId: string) => {
-    watchTogether.connect(groupId).catch(err => {
+    // The panel can be open with something half written
+    watchTogether.connect(groupId).then(watchTogether.closePanel).catch(err => {
         console.error('[WatchTogether] could not join', err);
         toast(globalize.translate('WatchTogetherFailed'));
     });
@@ -43,18 +45,55 @@ const getMessage = (group: WatchGroup, userId?: string) => {
     return globalize.translate(watching.length > 1 ? 'WatchTogetherAreWatching' : 'WatchTogetherIsWatching', listNames(watching), group.ItemName ?? '');
 };
 
+/** The film player and the page of an invitation have their buttons further down, and only a picture at the top. */
+const BUTTONS_BELOW = [ '/video', '/invitation' ];
+
 interface BannerProps {
     group: WatchGroup
+    /** Without the picture, where there is not much room. */
+    isSmall: boolean
     /** Hides it for now. An invitation waits in the panel. */
     onHide: (group: WatchGroup) => void
     onDecline: (group: WatchGroup) => void
 }
 
-const Banner: FC<BannerProps> = ({ group, onHide, onDecline }) => {
+const Banner: FC<BannerProps> = ({ group, isSmall, onHide, onDecline }) => {
     const { user } = useApi();
     const onJoin = useCallback(() => connect(group.Id), [ group.Id ]);
     const onHideClick = useCallback(() => onHide(group), [ group, onHide ]);
     const onDeclineClick = useCallback(() => onDecline(group), [ group, onDecline ]);
+
+    const buttons = (
+        <>
+            <Button variant='contained' size='large' onClick={onJoin} sx={{ flexGrow: 1, minHeight: isSmall ? 44 : 48 }}>{globalize.translate('WatchTogetherJoin')}</Button>
+            <Button size='large' color='inherit' onClick={onHideClick} sx={{ minHeight: isSmall ? 44 : 48 }}>
+                {globalize.translate(group.IsJoined ? 'WatchTogetherNotNow' : 'WatchTogetherLater')}
+            </Button>
+            {!group.IsJoined && (
+                <Button size='large' color='inherit' onClick={onDeclineClick} sx={{ minHeight: isSmall ? 44 : 48 }}>{globalize.translate('WatchTogetherDecline')}</Button>
+            )}
+        </>
+    );
+
+    if (isSmall) {
+        return (
+            <Paper
+                data-own-keys
+                elevation={8}
+                role='alert'
+                className='watchTogetherCard'
+                sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 1.5, rowGap: 0.75, px: 1.5, py: 1, borderRadius: 2, pointerEvents: 'auto' }}
+            >
+                <Typography
+                    title={getMessage(group, user?.Id)}
+                    sx={{ flex: '1 1 160px', minWidth: 0, display: '-webkit-box', overflow: 'hidden', WebkitBoxOrient: 'vertical', WebkitLineClamp: 2, fontSize: '0.95rem', fontWeight: 600, lineHeight: 1.3, overflowWrap: 'anywhere' }}
+                >
+                    {getMessage(group, user?.Id)}
+                </Typography>
+                <Stack direction='row' className='watchTogetherCard-actions' sx={{ flexGrow: 1, flexWrap: 'wrap', columnGap: 0.5, '& > button': { px: 1.5, whiteSpace: 'nowrap' } }}>{buttons}</Stack>
+            </Paper>
+        );
+    }
 
     return (
         <Paper data-own-keys elevation={8} role='alert' sx={{ p: 2, borderRadius: 3, pointerEvents: 'auto' }}>
@@ -62,15 +101,7 @@ const Banner: FC<BannerProps> = ({ group, onHide, onDecline }) => {
                 <BrandMark kind='together' size={64} />
                 <Typography sx={{ fontWeight: 600 }}>{getMessage(group, user?.Id)}</Typography>
             </Stack>
-            <Stack direction='row' spacing={1}>
-                <Button variant='contained' size='large' onClick={onJoin} sx={{ flexGrow: 1, minHeight: 48 }}>{globalize.translate('WatchTogetherJoin')}</Button>
-                <Button size='large' color='inherit' onClick={onHideClick} sx={{ minHeight: 48 }}>
-                    {globalize.translate(group.IsJoined ? 'WatchTogetherNotNow' : 'WatchTogetherLater')}
-                </Button>
-                {!group.IsJoined && (
-                    <Button size='large' color='inherit' onClick={onDeclineClick} sx={{ minHeight: 48 }}>{globalize.translate('WatchTogetherDecline')}</Button>
-                )}
-            </Stack>
+            <Stack direction='row' spacing={1}>{buttons}</Stack>
         </Paper>
     );
 };
@@ -104,9 +135,10 @@ const JoinScreen: FC<{ group: WatchGroup }> = ({ group }) => {
 /** Invitations, groups that others started, and the panel. Present on every page. */
 const WatchTogetherHost: FC = () => {
     const { api, __legacyApiClient__: apiClient, user } = useApi();
-    const { connectedId, isConnecting, needsClickId, isPanelOpen } = useWatchTogether();
+    const { connectedId, isConnecting, needsClickId } = useWatchTogether();
     const { data: groups } = useWatchGroups();
-    const { notices } = useSlots();
+    const { notices, isListed } = useSlots();
+    const { pathname } = useLocation();
     const [ dismissed, setDismissed ] = useState<string[]>([]);
     const before = useRef<WatchGroup[] | null>(null);
 
@@ -189,14 +221,16 @@ const WatchTogetherHost: FC = () => {
         && (!group.IsJoined || (group.IsLive && getWatchingNames(group, user.Id).length > 0))
     ));
 
-    const isShowingBanners = !waiting && !isConnecting && !isPanelOpen && banners.length > 0;
-    const cards = banners.slice(0, 2).map(group => <Banner key={group.Id} group={group} onHide={onHide} onDecline={onDecline} />);
+    const isShowingBanners = !waiting && !isConnecting && !isListed && banners.length > 0;
+    const isAtTop = BUTTONS_BELOW.includes(pathname);
+    // One at a time where somebody watches or writes, the next one comes after it
+    const cards = banners.slice(0, notices || isAtTop ? 1 : 2).map(group => <Banner key={group.Id} group={group} isSmall={!!notices || isAtTop} onHide={onHide} onDecline={onDecline} />);
 
     return (
         <>
             <WatchTogetherPanel />
             {waiting && <JoinScreen group={waiting} />}
-            {isShowingBanners && notices && createPortal(<Stack spacing={1}>{cards}</Stack>, notices)}
+            {isShowingBanners && notices && createPortal(cards, notices)}
             {/* At the end of the page, because an open window hides everything before it from screen readers */}
             {isShowingBanners && !notices && createPortal(
                 <Stack
@@ -204,9 +238,12 @@ const WatchTogetherHost: FC = () => {
                     spacing={1}
                     sx={{
                         position: 'fixed',
-                        // Above the bar of a phone, and never over the chat
+                        // Never over the chat
                         right: { xs: 'calc(12px + var(--chat-side, 0px))', sm: 'calc(24px + var(--chat-side, 0px))' },
-                        bottom: 'calc(16px + max(env(safe-area-inset-bottom), var(--pf-bar, 0px), var(--chat-bottom, 0px)))',
+                        // Join must not be where Pause is, or the Join of another group
+                        ...(isAtTop ?
+                            { top: 'calc(72px + env(safe-area-inset-top) + var(--pf-waiting, 0px))' } :
+                            { bottom: 'calc(16px + max(env(safe-area-inset-bottom), var(--pf-bar, 0px), var(--chat-bottom, 0px)))' }),
                         left: { xs: 12, sm: 'auto' },
                         // Over an open window too, whoever is busy there still wants to know
                         zIndex: 1350,

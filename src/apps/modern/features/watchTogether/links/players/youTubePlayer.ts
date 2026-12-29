@@ -1,6 +1,6 @@
 import globalize from 'lib/globalize';
 
-import type { Address } from '../address';
+import { type Address, isNumericHost } from '../address';
 import { LinkError, type LinkProblem } from '../types';
 import { loadScript } from './loadScript';
 import type { LinkPlayer, PlayerEvents, PlayerState } from './types';
@@ -42,6 +42,9 @@ const PAUSED = 2;
 const BUFFERING = 3;
 const CUED = 5;
 
+/** Nothing on YouTube is longer. A broadcast without an end counts from whenever it began. */
+const LONGEST = 48 * 3600 * 1000;
+
 const PROBLEMS: Record<number, LinkProblem> = {
     2: 'NotFound',
     5: 'BadFormat',
@@ -49,6 +52,12 @@ const PROBLEMS: Record<number, LinkProblem> = {
     101: 'NoEmbedding',
     150: 'NoEmbedding',
     153: 'NoEmbedding'
+};
+
+/** Opened by numbers, PipFlick looks to YouTube like no website at all, and many music videos want one. */
+const getProblem = (code: number): LinkProblem => {
+    const problem = PROBLEMS[code] ?? 'Unknown';
+    return problem === 'NoEmbedding' && isNumericHost() ? 'NoEmbeddingByNumber' : problem;
 };
 
 /** YouTube wants at least this much room, and nothing on top of it. */
@@ -106,7 +115,7 @@ export class YouTubePlayer implements LinkPlayer {
                         onError: ({ data }) => {
                             clearTimeout(timer);
                             clearTimeout(this.startTimer);
-                            const problem = PROBLEMS[data] ?? 'Unknown';
+                            const problem = getProblem(data);
                             reject(new LinkError(problem, `${data}`));
                             this.events.onProblem(problem);
                         },
@@ -116,7 +125,12 @@ export class YouTubePlayer implements LinkPlayer {
                 });
             });
         });
-        if (this.player?.getVideoData?.().isLive) throw new LinkError('Live');
+        if (this.isLive()) throw new LinkError('Live');
+    }
+
+    /** The player only finds out after it started, so ask again while it plays. */
+    isLive() {
+        return !!this.player?.getVideoData?.()?.isLive || this.getDuration() > LONGEST;
     }
 
     private onState(state: number) {

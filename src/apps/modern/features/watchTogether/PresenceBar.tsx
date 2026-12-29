@@ -10,36 +10,14 @@ import { useApi } from 'hooks/useApi';
 import globalize from 'lib/globalize';
 
 import { useWatchGroups } from './api';
+import { describePerson, describeReason } from './describePerson';
 import PersonDot from './PersonDot';
 import { presence } from './presence';
-import type { DelayReason } from './types';
 import { useWatchTogether } from './useWatchTogether';
 import { getMemberColor, getPeople, getScaleSeconds, listNames, type Person } from './utils';
 
-const REASONS: Record<DelayReason, string | null> = {
-    None: null,
-    Connection: 'WatchTogetherSlowConnection',
-    Server: 'WatchTogetherSlowServer',
-    Device: 'WatchTogetherSlowDevice',
-    Ad: 'WatchTogetherPerhapsAd',
-    Error: 'WatchTogetherCannotPlay',
-    Blocked: 'WatchTogetherHasToTap'
-};
-
 /** Further behind than this, there is a button to skip to the others. */
 const JUMP_SECONDS = 3;
-
-const describePerson = (person: Person) => {
-    const parts = [];
-    if (person.isSilent) parts.push(globalize.translate('WatchTogetherSilent'));
-    else if (person.behindSeconds > 0) parts.push(globalize.translate('WatchTogetherSecondsBehind', Math.round(person.behindSeconds) || 1));
-    else if (person.behindSeconds < 0) parts.push(globalize.translate('WatchTogetherSecondsAhead', Math.round(-person.behindSeconds) || 1));
-    else if (person.isStalled || person.isWaitedFor) parts.push(globalize.translate('WatchTogetherLoading'));
-
-    const reason = REASONS[person.reason];
-    if (reason && !person.isSilent) parts.push(globalize.translate(reason));
-    return parts.join(', ');
-};
 
 export const jumpToGroup = () => {
     pluginManager.firstOfType(PluginType.SyncPlay)?.instance?.Manager.getPlaybackCore().jumpToGroup();
@@ -118,11 +96,11 @@ export const useGroupPeople = () => {
 export const WaitingText: FC<{ people: Person[] }> = ({ people }) => {
     const others = people.filter(person => !person.isMe);
     const first = others[0] ?? people[0];
-    const reason = first?.isSilent ? 'WatchTogetherNoConnection' : REASONS[first?.reason ?? 'None'];
+    const reason = first && describeReason(first);
     const text = others.length ?
         globalize.translate('WatchTogetherWaitingFor', listNames(others.map(person => person.name))) :
         globalize.translate('WatchTogetherOthersWait');
-    return <span>{text}{reason && <Box component='span' sx={{ color: 'rgba(255, 255, 255, 0.75)' }}>, {globalize.translate(reason)}</Box>}</span>;
+    return <span>{text}{reason && <Box component='span' sx={{ color: 'rgba(255, 255, 255, 0.75)' }}>, {reason}</Box>}</span>;
 };
 
 /** Finds an element of the legacy player page, which appears some time after this component. */
@@ -144,11 +122,18 @@ const PresenceBar: FC = () => {
     const markers = useElement('.watchTogetherMarkers');
     const onJump = useCallback(jumpToGroup, []);
 
-    if (!group) return null;
-    if (people.length < 2) return null;
-
-    const holdingUp = people.filter(person => person.isWaitedFor || (person.isStalled && group.BehindMode === 'PauseEveryone'));
+    const holdingUp = people.length < 2 ? [] : people.filter(person => person.isWaitedFor || (person.isStalled && group?.BehindMode === 'PauseEveryone'));
     const isWaiting = holdingUp.length > 0;
+    // An invitation goes below what is said about the film
+    useEffect(() => {
+        const { style } = document.documentElement;
+        if (isWaiting) style.setProperty('--pf-waiting', '52px');
+        return () => {
+            style.removeProperty('--pf-waiting');
+        };
+    }, [ isWaiting ]);
+
+    if (!group || people.length < 2) return null;
 
     return (
         <>

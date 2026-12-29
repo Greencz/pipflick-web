@@ -26,6 +26,9 @@ import './AppOverrides.scss';
 /** The remote control has its own buttons at the bottom. */
 const BARLESS_PATHS = [ '/queue', '/video', '/watch' ];
 
+/** The page for links lies over the bar at the top, so no key may get into it. */
+const COVERED = { inert: '' };
+
 export const Component = () => {
     const [ isDrawerActive, setIsDrawerActive ] = useState(false);
     const { user } = useApi();
@@ -53,7 +56,7 @@ export const Component = () => {
                 }}
             >
                 <StrictMode>
-                    <OffsetAppBar dense>
+                    <OffsetAppBar dense {...(location.pathname === '/watch' && COVERED)}>
                         <AppToolbar
                             isPhone={isDrawerAvailable}
                         />

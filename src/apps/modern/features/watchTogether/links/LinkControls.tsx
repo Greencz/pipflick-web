@@ -48,17 +48,26 @@ const useFullscreen = () => {
     return isFull;
 };
 
+const toggleMute = () => {
+    const { volume, isMuted } = linkStage.getState();
+    linkStage.setVolume(volume || 0.5, !isMuted);
+};
+
 const KEYS: Record<string, () => void> = {
-    ' ': playPause, k: playPause, ArrowLeft: back, j: back, ArrowRight: forward, l: forward, f: toggleFullscreen
+    ' ': playPause, k: playPause, m: toggleMute, ArrowLeft: back, j: back, ArrowRight: forward, l: forward, f: toggleFullscreen
 };
 
 /** The keys of the film player, unless they belong to something else. */
 const useKeys = () => {
     useEffect(() => {
         const onKeyDown = (e: KeyboardEvent) => {
-            const action = KEYS[e.key];
+            const action = KEYS[e.key.length === 1 ? e.key.toLowerCase() : e.key];
             if (!action || e.ctrlKey || e.metaKey || e.altKey) return;
-            if (e.target instanceof Element && e.target.closest('input, textarea, button, a, [role="slider"], [role="dialog"], [data-own-keys]')) return;
+            if (e.target instanceof Element) {
+                if (e.target.closest('input, textarea, [role="slider"], [role="dialog"], [data-own-keys]')) return;
+                // Only Space means something to a button, and only to one that people can see
+                if (e.key === ' ' && e.target.closest('button, a')?.closest('.linkPage')) return;
+            }
             e.preventDefault();
             action();
         };
@@ -88,7 +97,6 @@ const LinkControls: FC<LinkControlsProps> = ({ people, isQueueOpen, onQueue }) =
         seekTo(value as number);
     }, []);
     const onVolume = useCallback((_e: unknown, value: number | number[]) => linkStage.setVolume((value as number) / 100, value === 0), []);
-    const onMute = useCallback(() => linkStage.setVolume(volume || 0.5, !isMuted), [ isMuted, volume ]);
     const shown = Math.min(dragged ?? positionMs, durationMs);
     const playLabel = globalize.translate(isPlaying ? 'ButtonPause' : 'Play');
     const fullLabel = globalize.translate(isFull ? 'ExitFullscreen' : 'Fullscreen');
@@ -126,7 +134,7 @@ const LinkControls: FC<LinkControlsProps> = ({ people, isQueueOpen, onQueue }) =
                 <IconButton color='inherit' onClick={playPause} aria-label={playLabel} title={playLabel} sx={{ ...BUTTON, '& svg': { fontSize: 36 } }}>{isPlaying ? <Pause /> : <PlayArrow />}</IconButton>
                 <IconButton color='inherit' onClick={forward} aria-label={globalize.translate('FastForward')} title={globalize.translate('FastForward')} sx={BUTTON}><Forward10 /></IconButton>
                 <IconButton color='inherit' onClick={next} disabled={current >= items.length - 1} aria-label={globalize.translate('NextTrack')} title={globalize.translate('NextTrack')} sx={BUTTON}><SkipNext /></IconButton>
-                <IconButton color='inherit' onClick={onMute} aria-label={globalize.translate(isMuted ? 'Unmute' : 'Mute')} title={globalize.translate(isMuted ? 'Unmute' : 'Mute')} sx={BUTTON}>{isMuted ? <VolumeOff /> : <VolumeUp />}</IconButton>
+                <IconButton color='inherit' onClick={toggleMute} aria-label={globalize.translate(isMuted ? 'Unmute' : 'Mute')} title={globalize.translate(isMuted ? 'Unmute' : 'Mute')} sx={BUTTON}>{isMuted ? <VolumeOff /> : <VolumeUp />}</IconButton>
                 <Slider
                     size='small'
                     value={isMuted ? 0 : Math.round(volume * 100)}

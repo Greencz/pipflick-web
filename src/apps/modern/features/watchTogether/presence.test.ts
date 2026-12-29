@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { getBehindSeconds, getOwnPosition, isWaitingForJump, PresenceTracker, projectPosition, type StatusReport } from './presence';
+import { getBehindSeconds, getOwnPosition, isWaitingForJump, leaveOutCommonLead, PresenceTracker, projectPosition, type StatusReport } from './presence';
 
 describe('getBehindSeconds', () => {
     it('counts small differences as together', () => {
@@ -29,6 +29,21 @@ describe('projectPosition', () => {
     });
 });
 
+describe('leaveOutCommonLead', () => {
+    const lead = (...seconds: number[]) => leaveOutCommonLead(seconds.map(behindSeconds => ({ behindSeconds }))).map(person => person.behindSeconds);
+
+    it('says nobody is ahead when everybody is', () => {
+        expect(lead(-1, -1.2, -0.9)).toEqual([ 0, 0, 0 ]);
+        expect(lead(-1, -5)).toEqual([ 0, -4 ]);
+    });
+
+    it('leaves real differences alone', () => {
+        expect(lead(0, -2)).toEqual([ 0, -2 ]);
+        expect(lead(2, 3)).toEqual([ 2, 3 ]);
+        expect(lead(-2)).toEqual([ -2 ]);
+    });
+});
+
 describe('getOwnPosition', () => {
     it('does not say 0:00 while a link is still starting', () => {
         expect(getOwnPosition({ positionMs: 67000 }, 0)).toBe(67000);
@@ -48,8 +63,11 @@ describe('PresenceTracker', () => {
     let lastCommand: { Command: string };
     let start: number;
 
+    /** How far Anna is behind. */
+    let lag = 0;
     const hear = (userId: string, key: string) => {
-        tracker.receive({ Key: key, UserId: userId, PositionTicks: (Date.now() - start) * 10000, When: new Date().toISOString(), IsPlaying: true, IsStalled: false, Reason: 'None' });
+        const position = Date.now() - start - (userId === 'Anna' ? lag : 0);
+        tracker.receive({ Key: key, UserId: userId, PositionTicks: position * 10000, When: new Date().toISOString(), IsPlaying: true, IsStalled: false, Reason: 'None' });
     };
     /** Lets time pass, while these people are heard every two seconds. */
     const pass = (seconds: number, ...others: string[]) => {
@@ -103,6 +121,32 @@ describe('PresenceTracker', () => {
             expect(getSilent().filter(name => name !== 'me')).toEqual([]);
         }
         expect(getSilent()).toEqual([ 'me' ]);
+    });
+
+    it('does not mention a small difference that is gone in a moment', () => {
+        const getBehind = () => tracker.getPeople().map(person => Math.round(person.behindSeconds));
+        pass(6, 'Anna');
+        // The group is said to be further by a second, as after a pause, until the others are heard again
+        start -= 1000;
+        const said: number[] = [];
+        for (let i = 0; i < 3; i++) {
+            vi.advanceTimersByTime(500);
+            said.push(...getBehind());
+        }
+        expect(said.every(seconds => seconds === 0)).toBe(true);
+        start += 1000;
+        pass(4, 'Anna');
+        // Somebody who stays behind is mentioned, and somebody far behind at once
+        lag = 1500;
+        pass(6, 'Anna');
+        expect(getBehind()).toContain(2);
+        lag = 0;
+        pass(4, 'Anna');
+        lag = 20000;
+        hear('Anna', 'Anna');
+        vi.advanceTimersByTime(500);
+        expect(getBehind()).toContain(20);
+        lag = 0;
     });
 
     it('asks for whom the group waits only while the picture stands', () => {

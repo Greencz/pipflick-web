@@ -24,7 +24,8 @@ import globalize from 'lib/globalize';
 
 import { createGroup, leaveGroup, refreshGroups, updateGroup, useWatchGroups, useWatchPeople } from './api';
 import GroupDetails from './GroupDetails';
-import { useSlots } from './links/slots';
+import NoticePlace from './links/NoticePlace';
+import { setSlots, useSlots } from './links/slots';
 import type { CheckedLink } from './links/types';
 import WatchLinkForm from './links/WatchLinkForm';
 import NewGroup from './NewGroup';
@@ -124,6 +125,7 @@ const WatchTogetherPanel: FC = () => {
     const { isPanelOpen, isLinkWanted, item, connectedId, panelGroupId } = useWatchTogether();
     const { data: groups = [] } = useWatchGroups();
     const { data: people = [] } = useWatchPeople(isPanelOpen);
+    const { panel } = useSlots();
     const navigate = useNavigate();
 
     const [ detailsId, setDetailsId ] = useState<string>();
@@ -153,6 +155,11 @@ const WatchTogetherPanel: FC = () => {
     const joined = groups.filter(group => group.IsJoined && (group.Members.length > 1 || group.HasInvitation || group.Id === connectedId || group.Id === detailsId));
     const invitations = groups.filter(group => !group.IsJoined);
     const details = joined.find(group => group.Id === detailsId);
+
+    const isListed = isPanelOpen && !isLinkOpen && !details;
+    useEffect(() => {
+        setSlots({ isListed });
+    }, [ isListed ]);
 
     const run = useCallback(async (action: () => Promise<void>) => {
         setIsBusy(true);
@@ -260,10 +267,11 @@ const WatchTogetherPanel: FC = () => {
                 <Typography id='watch-together-title' variant='h2' sx={{ flexGrow: 1, fontSize: '1.35rem', fontWeight: 700, overflowWrap: 'anywhere' }}>{title}</Typography>
                 <IconButton onClick={watchTogether.closePanel} aria-label={globalize.translate('ButtonClose')} sx={{ width: 44, height: 44 }}><Close /></IconButton>
             </Stack>
-            <DialogContent>
+            {/* Below the form is room for an invitation, close enough to be above the keyboard of a phone */}
+            <DialogContent sx={isLinkOpen ? { flexGrow: 0 } : undefined}>
                 {hasFailed && <Alert severity='error' sx={{ mb: 2 }}>{globalize.translate('WatchTogetherFailed')}</Alert>}
 
-                {isLinkOpen && <WatchLinkForm onLink={onLink} />}
+                {isLinkOpen && <WatchLinkForm onLink={onLink} isWanted />}
                 {!isLinkOpen && details && (
                     <GroupDetails
                         key={details.Id}
@@ -304,6 +312,8 @@ const WatchTogetherPanel: FC = () => {
                     </Stack>
                 )}
             </DialogContent>
+            {/* Beside a video the page has a place of its own */}
+            {!isListed && !panel && <Box sx={{ flexShrink: 0, '& > :not(:empty)': { p: 2 } }}><NoticePlace /></Box>}
         </Frame>
     );
 };

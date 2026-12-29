@@ -28,6 +28,9 @@ const REMEMBER_REASON = 15000;
 const JUMP_MIN = 2000;
 /** Players need a moment to follow a jump. */
 const JUMP_SETTLE = 1000;
+/** After a pause or a start the group's position moves before anybody was heard again, so a small difference has to last. */
+const SMALL_SECONDS = 3;
+const SMALL_MIN = 2000;
 /** Less than this is together. */
 const TOGETHER_SECONDS = 0.7;
 
@@ -66,6 +69,8 @@ interface Heard {
     heardAt: number
     reason: DelayReason
     reasonAt: number
+    /** Since when it is somewhere else than the group. */
+    apartSince?: number
 }
 
 /** The parts of SyncPlay that know where the group is. */
@@ -79,6 +84,16 @@ interface SyncPlayManager {
 export const getBehindSeconds = (groupMs: number, positionMs: number) => {
     const seconds = (groupMs - positionMs) / 1000;
     return Math.abs(seconds) < TOGETHER_SECONDS ? 0 : seconds;
+};
+
+/** When everybody is ahead, it is the plan of the group that is late. Then only the differences between the people count. */
+export const leaveOutCommonLead = <T extends Pick<Presence, 'behindSeconds'>>(people: T[]): T[] => {
+    const common = Math.max(...people.map(person => person.behindSeconds));
+    if (people.length < 2 || common >= 0) return people;
+    return people.map(person => {
+        const behindSeconds = person.behindSeconds - common;
+        return { ...person, behindSeconds: Math.abs(behindSeconds) < TOGETHER_SECONDS ? 0 : behindSeconds };
+    });
 };
 
 /** Where a device is now, going by the last time it was heard. */
@@ -193,7 +208,8 @@ export class PresenceTracker {
             at: this.manager.getTimeSyncCore().remoteDateToLocal(new Date(status.When)).getTime(),
             heardAt: now,
             reason: status.Reason === 'None' ? old?.reason ?? 'None' : status.Reason,
-            reasonAt: status.Reason === 'None' ? old?.reasonAt ?? 0 : now
+            reasonAt: status.Reason === 'None' ? old?.reasonAt ?? 0 : now,
+            apartSince: old?.apartSince
         });
     }
 
@@ -246,14 +262,21 @@ export class PresenceTracker {
                 userId: status.UserId,
                 deviceName: status.DeviceName,
                 isMe,
-                behindSeconds: isKnown ? getBehindSeconds(groupPosition, position) : 0,
+                behindSeconds: isKnown ? this.getLasting(heard, getBehindSeconds(groupPosition, position), now) : 0,
                 progress: runTime ? Math.min(position / runTime, 1) : 0,
                 isStalled: isKnown && status.IsStalled,
                 isSilent: isKnown && age > SILENT_AFTER,
                 reason: isKnown && now - heard.reasonAt < REMEMBER_REASON ? heard.reason : 'None'
             });
         });
-        this.publish(people);
+        this.publish(leaveOutCommonLead(people));
+    }
+
+    /** The seconds behind the group, once they are worth telling. */
+    private getLasting(heard: Heard, seconds: number, now: number) {
+        if (!seconds) heard.apartSince = undefined;
+        else heard.apartSince ??= now;
+        return seconds && (Math.abs(seconds) >= SMALL_SECONDS || now - heard.apartSince! >= SMALL_MIN) ? seconds : 0;
     }
 
     /** Only the server knows for whom it waits, and somebody without a connection can't say it. */
