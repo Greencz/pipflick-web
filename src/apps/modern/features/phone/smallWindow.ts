@@ -5,11 +5,10 @@ import { linkStage } from '../watchTogether/links/linkStage';
 import { watchTogether } from '../watchTogether/watchTogether';
 
 import { askPhone, listenToWindow, type WindowMode } from './phone';
+import { SMALL_CLASS } from './smallWindowChat';
 
 import './smallWindow.scss';
 
-/** Everything but the picture is gone while this is on the page. */
-const SMALL_CLASS = 'inSmallWindow';
 /** Players of video sites want to be at least 200 pixels high, so theirs is drawn smaller as a whole. */
 const LINK_WIDTH = 640;
 /** The size of the picture is known from the first one on. They do not bubble. */

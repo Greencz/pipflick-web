@@ -132,7 +132,8 @@
         scrollbar-width: none;
     }
 
-    :is(:fullscreen, .isFullPage) .linkPage-below .MuiStack-root {
+    :is(:fullscreen, .isFullPage) .linkPage-below .MuiStack-root,
+    :is(:fullscreen, .isFullPage) .linkPage-below .reactionButtons {
         flex-wrap: wrap;
         justify-content: center;
     }

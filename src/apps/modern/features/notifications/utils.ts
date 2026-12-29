@@ -22,7 +22,7 @@ export const getAgo = (date: string) => formatDistanceToNow(Math.min(parseISO(da
 const isInDashboard = () => /^#\/(dashboard|metadata|configurationpage)/.test(window.location.hash);
 
 /** Goes straight to the others if they are watching right now, otherwise shows the group. */
-const openGroup = async (api: Api, notice: Notice, userId?: string) => {
+const openGroup = async (api: Api, notice: Notice, userId?: string, isJoining = false) => {
     const id = notice.Details.TargetId;
     const group = (await fetchGroups(api)).find(i => i.Id === id);
     if (!group) {
@@ -31,12 +31,23 @@ const openGroup = async (api: Api, notice: Notice, userId?: string) => {
     }
     const isVote = notice.Event === 'ChoiceStarted';
     const isHere = watchTogether.getState().connectedId === group.Id;
-    if (!isVote && !isHere && group.IsJoined && group.IsLive && getWatchingNames(group, userId).length) await watchTogether.open(group.Id);
-    else watchTogether.openPanel(undefined, group.Id, isVote ? 'choose' : undefined);
+    if (isJoining && !isVote && !isHere && !group.Plan) {
+        try {
+            await watchTogether.connect(group.Id);
+        } catch (err) {
+            console.error('[Notifications] could not join', err);
+            toast(globalize.translate('WatchTogetherFailed'));
+            watchTogether.openPanel(undefined, group.Id);
+        }
+    } else if (!isVote && !isHere && group.IsJoined && group.IsLive && getWatchingNames(group, userId).length) {
+        await watchTogether.open(group.Id);
+    } else {
+        watchTogether.openPanel(undefined, group.Id, isVote ? 'choose' : undefined);
+    }
 };
 
-/** Opens what a notification is about, and remembers that it was read. */
-export const openNotice = async (api: Api, notice: Notice, navigate: NavigateFunction, userId?: string, replace = false) => {
+/** Opens what a notification is about, and remembers that it was read. Its button to join does so without asking again. */
+export const openNotice = async (api: Api, notice: Notice, navigate: NavigateFunction, userId?: string, replace = false, isJoining = false) => {
     if (!notice.IsRead) {
         markRead(api, [ notice.Id ]).catch((err: unknown) => console.warn('[Notifications] could not mark it as read', err));
     }
@@ -48,5 +59,5 @@ export const openNotice = async (api: Api, notice: Notice, navigate: NavigateFun
     }
     // The panel of the groups is not in the dashboard
     if (replace || isInDashboard()) navigate('/home', { replace });
-    if (notice.Details.TargetId) await openGroup(api, notice, userId);
+    if (notice.Details.TargetId) await openGroup(api, notice, userId, isJoining);
 };

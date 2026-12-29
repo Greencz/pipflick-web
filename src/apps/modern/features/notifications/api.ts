@@ -42,11 +42,13 @@ export const markRead = async (api: Api, ids?: number[]) => {
 /** Tells the server that it was on the screen here, so that no phone has to buzz for it. */
 export const markShown = (api: Api, ids: number[]) => request<void>(api, 'POST', 'Notifications/Shown', { Ids: ids });
 
+export const fetchNoticeSettings = (api: Api) => request<NoticeSettings>(api, 'GET', 'Notifications/Settings');
+
 export const useNoticeSettings = () => {
     const { api, user } = useApi();
     return useQuery({
         queryKey: [ ...SETTINGS_KEY, user?.Id ],
-        queryFn: () => request<NoticeSettings>(api!, 'GET', 'Notifications/Settings'),
+        queryFn: () => fetchNoticeSettings(api!),
         staleTime: 0,
         enabled: !!api && !!user
     });

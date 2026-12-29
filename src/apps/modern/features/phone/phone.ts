@@ -33,6 +33,8 @@ interface PhoneQuestions {
     appLock: { details: { isOn: boolean }, answer: { isOn: boolean } }
     /** How a picture is shaped that goes on in a small window, zero without one. The screen stays on while it plays. */
     picture: { details: { width: number, height: number, isPlaying: boolean }, answer: null }
+    /** Somebody wrote while the small window hides the chat. */
+    chatMessage: { details: { groupId: string, who: string, text: string }, answer: null }
     pushState: { details: undefined, answer: { isAvailable: boolean, isAllowed: boolean, endpoint: string | null } }
     pushAllow: { details: undefined, answer: { isAllowed: boolean } }
     pushOn: { details: { key: string }, answer: { endpoint: string, publicKey: string, secret: string } }

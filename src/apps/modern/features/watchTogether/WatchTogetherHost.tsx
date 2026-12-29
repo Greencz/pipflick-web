@@ -19,7 +19,10 @@ import { isPageInUse } from 'scripts/keyboardNavigation';
 import { isWriting } from 'scripts/writing';
 import Events from 'utils/events';
 
+import { announceMessage } from '../phone/smallWindowChat';
+
 import { leaveGroup, refreshGroups, reportStatus, useWatchGroups } from './api';
+
 import CardStack from './CardStack';
 import { receiveMessage } from './chat';
 import HeldCard from './HeldCard';
@@ -32,7 +35,7 @@ import StartCard from './plan/StartCard';
 import { useStarting } from './plan/usePlanTime';
 import { presence } from './presence';
 import { receiveReaction } from './reactions/reactions';
-import type { WatchGroup, WatchUpdate } from './types';
+import type { WatchGroup, WatchMessage, WatchUpdate } from './types';
 import { useWatchTogether } from './useWatchTogether';
 import { findNewlyLive, getGroupName, getWatchingNames, isInvitationCurrent, isOthersLive, listNames } from './utils';
 import { watchTogether } from './watchTogether';
@@ -195,10 +198,14 @@ const WatchTogetherHost: FC = () => {
 
     useEffect(() => {
         if (!api || !apiClient || !user) return;
+        const onMessage = (groupId: string, message: WatchMessage) => {
+            receiveMessage(groupId, message);
+            announceMessage(api, user.Id!, groupId, message).catch((err: unknown) => console.debug('[WatchTogether] the phone did not announce it', err));
+        };
         const unsubscribe = apiClient.subscribe([ 'WatchTogether' ], ({ Data }) => {
             const update = Data as WatchUpdate | undefined;
             if (update?.Status) presence.receive(update.Status);
-            else if (update?.Message) receiveMessage(update.GroupId, update.Message);
+            else if (update?.Message) onMessage(update.GroupId, update.Message);
             else if (update?.Reaction) receiveReaction(update.Reaction);
             else if (update?.NextTitle) toast(globalize.translate('ChooseIsNext', update.NextTitle));
             else void refreshGroups();
