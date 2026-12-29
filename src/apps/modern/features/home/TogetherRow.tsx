@@ -66,10 +66,11 @@ const GroupCard: FC<{ group: WatchGroup, item?: BaseItemDto }> = ({ group, item 
     const buttons = actions.map(({ key, label, onClick }, i) => (
         <button key={key} type='button' className={`togetherCard-action${i ? ' togetherCard-second' : ''}`} disabled={isBusy} onClick={onClick}>{label}</button>
     ));
-    const hasTwo = buttons.length > 1;
+    // Long words on a button leave no room for the name beside it
+    const isBelow = actions.length > 1 || actions[0]?.key === 'choose';
 
     return (
-        <li className={`togetherCard${hasTwo ? ' togetherCard-group' : ''}`}>
+        <li className={`togetherCard${isBelow ? ' togetherCard-group' : ''}`}>
             {picture && <img className='togetherCard-picture' src={picture} alt='' loading='lazy' />}
             <span className='togetherCard-shade' />
             <span className='togetherCard-people'>
@@ -82,9 +83,9 @@ const GroupCard: FC<{ group: WatchGroup, item?: BaseItemDto }> = ({ group, item 
                     <h3 className='togetherCard-name'>{globalize.translate('WatchTogetherWith', getGroupName(group, user?.Id))}</h3>
                     <p className='togetherCard-about'>{describeGroup(group, user?.Id)}</p>
                 </div>
-                {!hasTwo && buttons}
+                {!isBelow && buttons}
             </div>
-            {hasTwo && <div className='togetherCard-actions'>{buttons}</div>}
+            {isBelow && <div className='togetherCard-actions'>{buttons}</div>}
         </li>
     );
 };
