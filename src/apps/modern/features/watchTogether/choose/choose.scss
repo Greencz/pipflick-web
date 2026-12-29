@@ -1,0 +1,166 @@
+.suggestions,
+.ideas {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.suggestions {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6em;
+}
+
+.suggestion {
+    display: flex;
+    border: 2px solid transparent;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.07);
+}
+
+.suggestion-leads {
+    border-color: var(--pf-popcorn);
+}
+
+.suggestion-off {
+    background: none;
+    border-color: rgba(255, 255, 255, 0.12);
+}
+
+.suggestion-vote {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 0.8em;
+    min-width: 0;
+    padding: 0.5em;
+    border: 0;
+    border-radius: 12px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+
+    &:focus-visible {
+        outline: 3px solid #fff;
+        outline-offset: 2px;
+    }
+
+    &[aria-disabled="true"] {
+        cursor: default;
+    }
+}
+
+.suggestion-text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 0.2em;
+    min-width: 0;
+}
+
+.suggestion-name {
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.suggestion-about {
+    color: rgba(255, 255, 255, 0.75);
+    font-size: 0.875rem;
+}
+
+.suggestion-people {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25em;
+    min-height: 24px;
+}
+
+.suggestion-badge {
+    margin-inline-start: 0.35em;
+    padding: 0.1em 0.6em;
+    border-radius: 999px;
+    background: var(--pf-popcorn);
+    color: var(--pf-plum);
+    font-size: 0.8rem;
+    font-weight: 700;
+}
+
+.suggestion-tick {
+    flex-shrink: 0;
+    font-size: 2rem;
+}
+
+[aria-checked="true"] > .suggestion-tick {
+    color: var(--pf-popcorn);
+}
+
+.chooseCover {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 52px;
+    aspect-ratio: 2 / 3;
+    overflow: hidden;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.1);
+    font-size: 0.7rem;
+    line-height: 1.2;
+    text-align: center;
+    overflow-wrap: anywhere;
+
+    .suggestion-off & {
+        opacity: 0.4;
+    }
+
+    img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+}
+
+.ideas {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+    gap: 0.9em 0.7em;
+}
+
+.ideaTile {
+    display: block;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    border-radius: 10px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+
+    &:disabled {
+        opacity: 0.6;
+    }
+
+    &:focus-visible {
+        outline: 3px solid #fff;
+        outline-offset: 3px;
+    }
+
+    > .chooseCover {
+        width: 100%;
+        font-size: 0.85rem;
+    }
+}
+
+.ideaTile-name {
+    display: -webkit-box;
+    margin-top: 0.3em;
+    overflow: hidden;
+    font-size: 0.875rem;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+}

@@ -30,6 +30,9 @@ const TAKEN_DELAY = 800;
 const FILM_PATH = '/video';
 const TICKS_PER_MS = 10000;
 
+/** Without one, it is the group itself. */
+export type PanelPage = 'choose';
+
 interface State {
     /** The group this device is watching with. */
     connectedId?: string
@@ -41,6 +44,8 @@ interface State {
     item?: WatchItem
     /** The group the panel starts with. */
     panelGroupId?: string
+    /** What the panel shows of that group. */
+    panelPage?: PanelPage
     /** The panel starts with the field for an address. */
     isLinkWanted?: boolean
 }
@@ -176,13 +181,13 @@ class WatchTogether {
     }
 
     /** Without a film, it is about the one that plays here alone. */
-    openPanel(item?: WatchItem, groupId?: string) {
-        this.setState({ isPanelOpen: true, isLinkWanted: false, panelGroupId: groupId, item: item ?? (this.state.connectedId ? undefined : getPlayingItem()) });
+    openPanel(item?: WatchItem, groupId?: string, page?: PanelPage) {
+        this.setState({ isPanelOpen: true, isLinkWanted: false, panelGroupId: groupId, panelPage: page, item: item ?? (this.state.connectedId ? undefined : getPlayingItem()) });
     }
 
     /** Asks for an address first, and then for the people. */
     openLinkPanel = () => {
-        this.setState({ isPanelOpen: true, isLinkWanted: true, panelGroupId: undefined, item: undefined });
+        this.setState({ isPanelOpen: true, isLinkWanted: true, panelGroupId: undefined, panelPage: undefined, item: undefined });
     };
 
     /** Goes on to the people, with an address that plays. */
@@ -202,7 +207,7 @@ class WatchTogether {
     }
 
     closePanel = () => {
-        this.setState({ isPanelOpen: false, item: undefined, panelGroupId: undefined });
+        this.setState({ isPanelOpen: false, item: undefined, panelGroupId: undefined, panelPage: undefined });
     };
 
     /** Opens a group by itself. Asks for a click when the browser would keep the film silent. */

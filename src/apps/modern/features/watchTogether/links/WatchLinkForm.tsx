@@ -36,14 +36,16 @@ const getFilmName = ({ Name, ProductionYear, SeriesName }: BaseItemDto) => {
     return ProductionYear ? `${Name} (${ProductionYear})` : Name;
 };
 
-const useFilms = (search: string) => {
+const useFilms = (search: string, hasSeries?: boolean) => {
     const { api, user } = useApi();
     return useQuery({
-        queryKey: [ 'WatchTogether', 'Films', user?.Id, search ],
+        queryKey: [ 'WatchTogether', 'Films', user?.Id, search, !!hasSeries ],
         queryFn: async ({ signal }) => (await getLibraryApi(api!).getItems({
             userId: user!.Id,
             searchTerm: search,
-            includeItemTypes: [ BaseItemKind.Movie, BaseItemKind.Episode, BaseItemKind.Video ],
+            includeItemTypes: hasSeries ?
+                [ BaseItemKind.Movie, BaseItemKind.Series, BaseItemKind.Video ] :
+                [ BaseItemKind.Movie, BaseItemKind.Episode, BaseItemKind.Video ],
             sortBy: [ ItemSortBy.SortName ],
             recursive: true,
             limit: MAX_HITS
@@ -67,19 +69,21 @@ interface WatchLinkFormProps {
     onLink: (link: CheckedLink) => Promise<void> | void
     /** Where films from the library can be added as well. */
     onFilm?: (id: string) => Promise<void>
+    /** Finds whole series instead of their episodes. */
+    hasSeries?: boolean
     /** Whoever opened it wants to write into it. */
     isWanted?: boolean
 }
 
 /** A field for an address. Tries it here first, so that nobody in the group gets something that can't play. */
-const WatchLinkForm: FC<WatchLinkFormProps> = ({ onLink, onFilm, isWanted }) => {
+const WatchLinkForm: FC<WatchLinkFormProps> = ({ onLink, onFilm, hasSeries, isWanted }) => {
     const [ text, setText ] = useState('');
     const [ isBusy, setIsBusy ] = useState(false);
     const [ problem, setProblem ] = useState<LinkProblem | 'NotAdded'>();
     const place = useRef<HTMLDivElement>(null);
     const input = useRef<HTMLInputElement>(null);
     const search = onFilm && !findAddresses(text).length ? text.trim() : '';
-    const { data: films } = useFilms(search);
+    const { data: films } = useFilms(search, hasSeries);
 
     useEffect(() => {
         if (isWanted && hasKeyboard()) input.current?.focus();

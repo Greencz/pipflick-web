@@ -23,6 +23,7 @@ import { useBackToClose } from 'hooks/useBackToClose';
 import globalize from 'lib/globalize';
 
 import { createGroup, leaveGroup, refreshGroups, updateGroup, useWatchGroups, useWatchPeople } from './api';
+import ChoosePage from './choose/ChoosePage';
 import GroupDetails from './GroupDetails';
 import NoticePlace from './links/NoticePlace';
 import { setSlots, useSlots } from './links/slots';
@@ -33,7 +34,7 @@ import PersonDot from './PersonDot';
 import type { WatchGroup, WatchItem } from './types';
 import { useWatchTogether } from './useWatchTogether';
 import { describeGroup, getGroupName, getStartLabel } from './utils';
-import { watchTogether } from './watchTogether';
+import { type PanelPage, watchTogether } from './watchTogether';
 
 interface GroupRowProps {
     group: WatchGroup
@@ -122,7 +123,7 @@ const Frame: FC<PropsWithChildren<{ isOpen: boolean }>> = ({ isOpen, children })
 /** Everything about watching together: pick people, start, and look after a group. */
 const WatchTogetherPanel: FC = () => {
     const { api, user } = useApi();
-    const { isPanelOpen, isLinkWanted, item, connectedId, panelGroupId } = useWatchTogether();
+    const { isPanelOpen, isLinkWanted, item, connectedId, panelGroupId, panelPage } = useWatchTogether();
     const { data: groups = [] } = useWatchGroups();
     const { data: people = [] } = useWatchPeople(isPanelOpen);
     const { panel } = useSlots();
@@ -136,6 +137,8 @@ const WatchTogetherPanel: FC = () => {
     const [ invitingId, setInvitingId ] = useState<string>();
     /** Asks for an address. */
     const [ isLinkOpen, setIsLinkOpen ] = useState(false);
+    /** What the page of a group shows instead of the group. */
+    const [ page, setPage ] = useState<PanelPage>();
     const [ isBusy, setIsBusy ] = useState(false);
     const [ hasFailed, setHasFailed ] = useState(false);
 
@@ -143,6 +146,7 @@ const WatchTogetherPanel: FC = () => {
         if (!isPanelOpen) return;
         setDetailsId(panelGroupId ?? (connectedId && !item && !isLinkWanted ? connectedId : undefined));
         setIsLinkOpen(!!isLinkWanted);
+        setPage(panelPage);
         setIsFromList(false);
         setCreatedId(undefined);
         setInvitingId(undefined);
@@ -155,6 +159,8 @@ const WatchTogetherPanel: FC = () => {
     const joined = groups.filter(group => group.IsJoined && (group.Members.length > 1 || group.HasInvitation || group.Id === connectedId || group.Id === detailsId));
     const invitations = groups.filter(group => !group.IsJoined);
     const details = joined.find(group => group.Id === detailsId);
+
+    const isChoosing = !isLinkOpen && !!details && page === 'choose';
 
     const isListed = isPanelOpen && !isLinkOpen && !details;
     useEffect(() => {
@@ -225,6 +231,8 @@ const WatchTogetherPanel: FC = () => {
 
     const onOpenLink = useCallback(() => setIsLinkOpen(true), []);
     const onCloseLink = useCallback(() => setIsLinkOpen(false), []);
+    const onChoose = useCallback(() => setPage('choose'), []);
+    const onClosePage = useCallback(() => setPage(undefined), []);
     const onLink = useCallback(async (link: CheckedLink) => {
         const target = detailsId ?? connectedId;
         if (!target) {
@@ -251,10 +259,16 @@ const WatchTogetherPanel: FC = () => {
 
     useBackToClose(isPanelOpen, watchTogether.closePanel);
     useBackToClose(isPanelOpen && !!details && isFromList, onBack);
+    useBackToClose(isPanelOpen && isChoosing, onClosePage);
     useBackToClose(isPanelOpen && isLinkOpen, onCloseLink);
+
+    let onUp = onBack;
+    if (isLinkOpen) onUp = onCloseLink;
+    else if (isChoosing) onUp = onClosePage;
 
     let title = globalize.translate('WatchTogether');
     if (isLinkOpen) title = globalize.translate('WatchLink');
+    else if (isChoosing) title = globalize.translate('Choose');
     else if (details) title = getGroupName(details, user?.Id);
     else if (item) title = globalize.translate('WatchTogetherItem', item.name);
 
@@ -262,7 +276,7 @@ const WatchTogetherPanel: FC = () => {
         <Frame isOpen={isPanelOpen}>
             <Stack direction='row' spacing={1} sx={{ alignItems: 'center', pl: details || isLinkOpen ? 1 : 3, pr: 1, pt: 1.5 }}>
                 {(details || isLinkOpen) && (
-                    <IconButton onClick={isLinkOpen ? onCloseLink : onBack} aria-label={globalize.translate('ButtonBack')} sx={{ width: 44, height: 44 }}><ArrowBack /></IconButton>
+                    <IconButton onClick={onUp} aria-label={globalize.translate('ButtonBack')} sx={{ width: 44, height: 44 }}><ArrowBack /></IconButton>
                 )}
                 <Typography id='watch-together-title' variant='h2' sx={{ flexGrow: 1, fontSize: '1.35rem', fontWeight: 700, overflowWrap: 'anywhere' }}>{title}</Typography>
                 <IconButton onClick={watchTogether.closePanel} aria-label={globalize.translate('ButtonClose')} sx={{ width: 44, height: 44 }}><Close /></IconButton>
@@ -272,7 +286,8 @@ const WatchTogetherPanel: FC = () => {
                 {hasFailed && <Alert severity='error' sx={{ mb: 2 }}>{globalize.translate('WatchTogetherFailed')}</Alert>}
 
                 {isLinkOpen && <WatchLinkForm onLink={onLink} isWanted />}
-                {!isLinkOpen && details && (
+                {isChoosing && <ChoosePage key={details.Id} group={details} item={item} isConnected={details.Id === connectedId} />}
+                {!isLinkOpen && details && !isChoosing && (
                     <GroupDetails
                         key={details.Id}
                         group={details}
@@ -285,6 +300,7 @@ const WatchTogetherPanel: FC = () => {
                         onChooseFilm={onChooseFilm}
                         onLeft={onBack}
                         onLink={onOpenLink}
+                        onChoose={onChoose}
                         onError={onError}
                     />
                 )}

@@ -15,7 +15,9 @@ export type LinkProblem =
     /* The address itself */
     'NotAnAddress' | 'SeveralAddresses' | 'HasPassword' | 'TooLong' | 'NotOneVideo' | 'ClosedSite' | 'Live'
     /* What the browser found out */
-    | 'NoEmbedding' | 'NoEmbeddingByNumber' | 'Private' | 'NotFound' | 'NotShared' | 'Insecure' | 'WebPage' | 'BadFormat' | 'Unreachable' | 'Unknown';
+    | 'NoEmbedding' | 'NoEmbeddingByNumber' | 'Private' | 'NotFound' | 'NotShared' | 'Insecure' | 'WebPage' | 'BadFormat' | 'Unreachable' | 'Unknown'
+    /* What the group says about a suggestion */
+    | 'NotForEverybody' | 'TooMany';
 
 export class LinkError extends Error {
     readonly problem: LinkProblem;

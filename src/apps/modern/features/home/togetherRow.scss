@@ -183,6 +183,21 @@
     }
 }
 
+/* Something to go on with, and something to vote about */
+.togetherCard-group {
+    gap: 0.75rem;
+
+    > .togetherCard-actions {
+        position: relative;
+    }
+}
+
+.togetherCard-second {
+    border: 1px solid rgba(255, 255, 255, 0.5);
+    background: rgba(0, 0, 0, 0.35);
+    color: #fff;
+}
+
 /* Nobody to watch with yet */
 .togetherCard-invite {
     flex: 1 0 auto;

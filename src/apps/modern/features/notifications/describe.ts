@@ -29,10 +29,12 @@ export const describeNotice = ({ Event, Who, Details }: Notice): Words => {
     const who = Who ?? '';
     const title = Details.Title ?? '';
     const askedBy = Details.AskedBy ?? who;
+    const withTitle = (key: string, without: string) => (title ? words(key, who, title) : words(without, who));
     switch (Event) {
-        case 'GroupInvited': return title ? words('WatchTogetherInvitesItem', who, title) : words('WatchTogetherInvites', who);
-        case 'GroupStarted': return title ? words('NoticeStarted', who, title) : words('NoticeStartedNothing', who);
+        case 'GroupInvited': return withTitle('WatchTogetherInvitesItem', 'WatchTogetherInvites');
+        case 'GroupStarted': return withTitle('NoticeStarted', 'NoticeStartedNothing');
         case 'GroupJoined': return Details.Count > 1 ? words('NoticeJoinedMany', who, Details.Count) : words('NoticeJoined', who);
+        case 'ChoiceStarted': return withTitle('NoticeChoice', 'NoticeChoiceNothing');
         case 'ChatMessage': return Details.Count > 1 ? words('NoticeMessages', who, Details.Count) : words('NoticeMessage', who);
         case 'RequestApproved': return words('RequestApprovedToast', title);
         case 'RequestDeclined': return Details.Reason ? words('RequestDeclinedReasonToast', title, Details.Reason) : words('RequestDeclinedToast', title);
@@ -59,7 +61,7 @@ export const TEXTS_URL = 'notice-texts.json';
 /** Every text a notification can need, so that they can be kept for later. */
 export const NOTICE_TEXTS = [
     ...NOTICE_KINDS.map(kind => `NoticeKind${kind}`),
-    'WatchTogetherInvitesItem', 'WatchTogetherInvites', 'NoticeStarted', 'NoticeStartedNothing', 'NoticeJoined', 'NoticeJoinedMany', 'NoticeMessage', 'NoticeMessages',
+    'WatchTogetherInvitesItem', 'WatchTogetherInvites', 'NoticeStarted', 'NoticeStartedNothing', 'NoticeJoined', 'NoticeJoinedMany', 'NoticeChoice', 'NoticeChoiceNothing', 'NoticeMessage', 'NoticeMessages',
     'RequestApprovedToast', 'RequestDeclinedReasonToast', 'RequestDeclinedToast', 'RequestPartlyHereToast', 'RequestArrivedToast', 'NoticeStuck',
     'RequestProblemDownloaderNotAnswering', 'RequestProblemDownloadFailed', 'RequestProblemImportFailed', 'RequestProblemNoSpace', 'RequestProblemNotAnswering',
     'RequestProblemNothingFound', 'RequestProblemPaused', 'RequestProblemRemoved', 'RequestProblemStalled',

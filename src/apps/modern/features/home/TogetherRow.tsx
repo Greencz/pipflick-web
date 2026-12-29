@@ -38,8 +38,21 @@ const GroupCard: FC<{ group: WatchGroup, item?: BaseItemDto }> = ({ group, item 
         }).finally(() => setIsBusy(false));
     }, [ group.Id ]);
 
+    const onVote = useCallback(() => watchTogether.openPanel(undefined, group.Id, 'choose'), [ group.Id ]);
+
+    const goOn = group.ItemId && (
+        <button type='button' className='togetherCard-action' disabled={isBusy} onClick={onContinue}>
+            {globalize.translate(isOthersLive(group, user?.Id) ? 'WatchTogetherJoin' : 'WatchTogetherContinue')}
+        </button>
+    );
+    const choose = !!group.SuggestionCount && (
+        <button type='button' className={`togetherCard-action${goOn ? ' togetherCard-second' : ''}`} onClick={onVote}>
+            {globalize.translate('ChooseCount', group.SuggestionCount)}
+        </button>
+    );
+
     return (
-        <li className='togetherCard'>
+        <li className={`togetherCard${goOn && choose ? ' togetherCard-group' : ''}`}>
             {picture && <img className='togetherCard-picture' src={picture} alt='' loading='lazy' />}
             <span className='togetherCard-shade' />
             <span className='togetherCard-people'>
@@ -52,10 +65,9 @@ const GroupCard: FC<{ group: WatchGroup, item?: BaseItemDto }> = ({ group, item 
                     <h3 className='togetherCard-name'>{globalize.translate('WatchTogetherWith', getGroupName(group, user?.Id))}</h3>
                     <p className='togetherCard-about'>{describeGroup(group, user?.Id)}</p>
                 </div>
-                <button type='button' className='togetherCard-action' disabled={isBusy} onClick={onContinue}>
-                    {globalize.translate(isOthersLive(group, user?.Id) ? 'WatchTogetherJoin' : 'WatchTogetherContinue')}
-                </button>
+                {!(goOn && choose) && (goOn || choose)}
             </div>
+            {goOn && choose && <div className='togetherCard-actions'>{goOn}{choose}</div>}
         </li>
     );
 };
@@ -119,7 +131,7 @@ const TogetherRow: FC = () => {
 
     const shownGroups = useMemo(() => getHomeGroups(groups ?? [], user?.Id), [ groups, user?.Id ]);
     const shownLists = useMemo(() => getHomeLists(lists ?? []), [ lists ]);
-    const { data: items } = useItems(useMemo(() => shownGroups.map(i => i.ItemId!), [ shownGroups ]));
+    const { data: items } = useItems(useMemo(() => shownGroups.flatMap(i => i.ItemId ?? []), [ shownGroups ]));
 
     if (!people || !lists || user?.Policy?.SyncPlayAccess === 'None') return null;
 

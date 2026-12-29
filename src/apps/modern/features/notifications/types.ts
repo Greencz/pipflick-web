@@ -5,7 +5,7 @@ export const NOTICE_KINDS = [ 'Group', 'Chat', 'Request', 'NewEpisode', 'Friend'
 
 export type NoticeKind = typeof NOTICE_KINDS[number];
 
-export type NoticeEvent = 'Test' | 'GroupInvited' | 'GroupStarted' | 'GroupJoined' | 'ChatMessage' |
+export type NoticeEvent = 'Test' | 'GroupInvited' | 'GroupStarted' | 'GroupJoined' | 'ChoiceStarted' | 'ChatMessage' |
     'RequestApproved' | 'RequestDeclined' | 'RequestPartlyHere' | 'RequestHere' | 'RequestStuck' | 'RequestAsked' | 'RequestStarted' |
     'DiskFull' | 'FriendAsked' | 'FriendAccepted' | 'NewEpisodes' | 'ListAdded';
 

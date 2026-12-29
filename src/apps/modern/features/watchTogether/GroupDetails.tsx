@@ -1,4 +1,5 @@
 import AddLink from '@mui/icons-material/AddLink';
+import HowToVote from '@mui/icons-material/HowToVote';
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
 import FormControl from '@mui/material/FormControl';
@@ -47,12 +48,14 @@ interface GroupDetailsProps {
     onChooseFilm: () => void
     /** Asks for an address. */
     onLink: () => void
+    /** Lets everybody vote about what to watch. */
+    onChoose: () => void
     onLeft: () => void
     onError: () => void
 }
 
 /** Who is in a group, its settings, and the way out. */
-const GroupDetails: FC<GroupDetailsProps> = ({ group, item, isNew, isInvitationWanted, isConnected, isBusy, onStart, onChooseFilm, onLink, onLeft, onError }) => {
+const GroupDetails: FC<GroupDetailsProps> = ({ group, item, isNew, isInvitationWanted, isConnected, isBusy, onStart, onChooseFilm, onLink, onChoose, onLeft, onError }) => {
     const { api, user } = useApi();
     const [ isInviting, setIsInviting ] = useState(false);
     const [ selected, setSelected ] = useState<string[]>([]);
@@ -113,6 +116,9 @@ const GroupDetails: FC<GroupDetailsProps> = ({ group, item, isNew, isInvitationW
             {!isConnected && !item && (
                 <Button variant='outlined' size='large' startIcon={<AddLink />} onClick={onLink} disabled={isBusy} sx={{ minHeight: 48 }}>{globalize.translate('WatchLink')}</Button>
             )}
+            <Button variant='outlined' size='large' startIcon={<HowToVote />} onClick={onChoose} sx={{ minHeight: 48 }}>
+                {group.SuggestionCount ? globalize.translate('ChooseCount', group.SuggestionCount) : globalize.translate('Choose')}
+            </Button>
             {/* The page of links shows it anyway */}
             {isConnected && !panel && <UpNext group={group} />}
             <Stack spacing={1.5}>

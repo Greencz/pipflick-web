@@ -29,8 +29,9 @@ const openGroup = async (api: Api, notice: Notice, userId?: string) => {
         toast(globalize.translate('NoticeGroupGone'));
         return;
     }
-    if (group.IsJoined && group.IsLive && getWatchingNames(group, userId).length) await watchTogether.open(group.Id);
-    else watchTogether.openPanel(undefined, group.Id);
+    const isVote = notice.Event === 'ChoiceStarted';
+    if (!isVote && group.IsJoined && group.IsLive && getWatchingNames(group, userId).length) await watchTogether.open(group.Id);
+    else watchTogether.openPanel(undefined, group.Id, isVote ? 'choose' : undefined);
 };
 
 /** Opens what a notification is about, and remembers that it was read. */
