@@ -11,7 +11,17 @@ const REPORT_EVERY = 2000;
 const STALL_MIN = 800;
 /** After this long without a word something is wrong with the connection. */
 const SILENT_AFTER = 7000;
-const GONE_AFTER = 20000;
+/** This device hears its own reports too. Without them for this long, nothing it knows about the others is new. */
+const DEAF_AFTER = 4000;
+/** A device that was closed and replaced by another one of the same person. */
+const REPLACED_AFTER = 20000;
+/** The server has given up on it long before. */
+const GONE_AFTER = 90000;
+/** When the picture stands still for this long, the group perhaps waits for somebody. */
+const STAND_MIN = 1500;
+/** How often to ask for whom, and until when. The server waits for half a minute. */
+const ASK_EVERY = 2000;
+const ASK_UNTIL = 40000;
 /** Why somebody fell behind stays interesting while they catch up. */
 const REMEMBER_REASON = 15000;
 /** When the group's position moves by more than this between two looks, somebody jumped. */
@@ -112,7 +122,7 @@ const getKey = () => {
 };
 
 /** Tells the group where this device is, and keeps track of where the others are. */
-class PresenceTracker {
+export class PresenceTracker {
     private readonly key = getKey();
     private readonly heard = new Map<string, Heard>();
     private readonly listeners = new Set<() => void>();
@@ -126,10 +136,18 @@ class PresenceTracker {
     private lastPosition = 0;
     private positionBeforeJump: number | null = null;
     private lastGroup?: { position: number, at: number };
+    private isStanding = false;
+    private standingSince = 0;
+    private lastAsked = 0;
+    private lastCommand?: { Command: string } | null;
     private send?: (report: StatusReport) => void;
+    private askWhoIsMissing?: () => void;
     private manager?: SyncPlayManager;
 
     getPeople = () => this.people;
+
+    /** The picture stands still, for longer than a jump takes. */
+    getIsStanding = () => this.isStanding;
 
     subscribe = (listener: () => void) => {
         this.listeners.add(listener);
@@ -138,8 +156,9 @@ class PresenceTracker {
         };
     };
 
-    start(manager: SyncPlayManager, send: (report: StatusReport) => void) {
+    start(manager: SyncPlayManager, send: (report: StatusReport) => void, askWhoIsMissing: () => void) {
         this.stop();
+        this.askWhoIsMissing = askWhoIsMissing;
         this.manager = manager;
         this.send = send;
         this.timer = setInterval(() => this.tick(), TICK);
@@ -152,7 +171,16 @@ class PresenceTracker {
         this.wasStalled = false;
         this.lastGroup = undefined;
         this.positionBeforeJump = null;
+        this.isStanding = false;
+        this.standingSince = 0;
         this.publish([]);
+    }
+
+    /** Forgets those who left. When they come back, what they said before is old. */
+    keepOnly(userIds: string[]) {
+        this.heard.forEach(({ status }, id) => {
+            if (status.Key !== this.key && !userIds.includes(status.UserId)) this.heard.delete(id);
+        });
     }
 
     receive(status: WatchStatus) {
@@ -193,32 +221,56 @@ class PresenceTracker {
         if (!isWaitingForJump(this.lastPosition, this.positionBeforeJump)) this.positionBeforeJump = null;
         const hasSettled = now - this.jumpedAt >= JUMP_SETTLE;
         if (picture && !picture.hasEnded && hasSettled) this.report(picture, groupPosition, now);
+        this.noticeStanding(!!picture && !picture.hasEnded && (!picture.isPlaying || picture.isStill), core?.lastCommand, now);
 
         const runTime = picture?.durationMs ?? 0;
         const people: Presence[] = [];
+        const ownHeardAt = [ ...this.heard.values() ].find(({ status }) => status.Key === this.key)?.heardAt;
+        const ownAge = ownHeardAt === undefined ? undefined : now - ownHeardAt;
         this.heard.forEach((heard, id) => {
             const { status } = heard;
             const age = now - heard.heardAt;
-            if (age > GONE_AFTER) {
+            const isReplaced = () => [ ...this.heard.values() ].some(other => other.status.UserId === status.UserId && other.heardAt > heard.heardAt);
+            if (age > GONE_AFTER || (age > REPLACED_AFTER && isReplaced())) {
                 this.heard.delete(id);
                 return;
             }
             // What was said before a jump says nothing about now
             const isOutdated = heard.at < this.jumpedAt + JUMP_SETTLE;
             const position = isOutdated ? groupPosition : projectPosition(status, now - heard.at);
+            const isMe = status.Key === this.key;
+            // Without a connection, what this device last heard about the others says nothing
+            const isKnown = isMe || ownAge === undefined || ownAge < DEAF_AFTER;
             people.push({
                 key: id,
                 userId: status.UserId,
                 deviceName: status.DeviceName,
-                isMe: status.Key === this.key,
-                behindSeconds: getBehindSeconds(groupPosition, position),
+                isMe,
+                behindSeconds: isKnown ? getBehindSeconds(groupPosition, position) : 0,
                 progress: runTime ? Math.min(position / runTime, 1) : 0,
-                isStalled: status.IsStalled,
-                isSilent: age > SILENT_AFTER,
-                reason: now - heard.reasonAt < REMEMBER_REASON ? heard.reason : 'None'
+                isStalled: isKnown && status.IsStalled,
+                isSilent: isKnown && age > SILENT_AFTER,
+                reason: isKnown && now - heard.reasonAt < REMEMBER_REASON ? heard.reason : 'None'
             });
         });
         this.publish(people);
+    }
+
+    /** Only the server knows for whom it waits, and somebody without a connection can't say it. */
+    private noticeStanding(isStill: boolean, command: { Command: string } | null | undefined, now: number) {
+        if (!isStill) {
+            // The last answer said that somebody is missing
+            if (this.isStanding) this.askWhoIsMissing?.();
+            this.standingSince = 0;
+        } else if (!this.standingSince || command !== this.lastCommand) {
+            this.standingSince = now;
+        }
+        this.lastCommand = command;
+        const time = this.standingSince ? now - this.standingSince : 0;
+        this.isStanding = isStill && (this.isStanding || time >= STAND_MIN);
+        if (!this.isStanding || time > ASK_UNTIL || now - this.lastAsked < ASK_EVERY) return;
+        this.lastAsked = now;
+        this.askWhoIsMissing?.();
     }
 
     private noticeJump(position: number, now: number) {

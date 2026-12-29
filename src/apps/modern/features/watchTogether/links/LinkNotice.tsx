@@ -7,7 +7,8 @@ import React, { type FC } from 'react';
 import globalize from 'lib/globalize';
 
 import PersonDot from '../PersonDot';
-import { type Person, WaitingText } from '../PresenceBar';
+import { WaitingText } from '../PresenceBar';
+import type { Person } from '../utils';
 import { getSyncPlayManager, useLinkStage, useStageTime } from './hooks';
 import { linkStage } from './linkStage';
 
@@ -39,7 +40,7 @@ const LinkNotice: FC<{ people: Person[] }> = ({ people }) => {
     if (phase === 'ended') return <Box role='status'>{globalize.translate('WatchLinkEnded')}</Box>;
 
     // Who still has to tap does not hold up anybody. And when the group went on without somebody, nobody waits any more
-    const others = people.filter(person => person.isStalled && person.reason !== 'Blocked' && !person.isMe);
+    const others = people.filter(person => (person.isStalled || person.isWaitedFor) && person.reason !== 'Blocked' && !person.isMe);
     if (others.length && !isRunning) {
         return (
             <Stack direction='row' role='status' sx={{ flexWrap: 'wrap', alignItems: 'center', gap: 1.25 }}>

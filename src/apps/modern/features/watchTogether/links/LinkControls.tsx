@@ -18,8 +18,7 @@ import screenfull from 'screenfull';
 import globalize from 'lib/globalize';
 import datetime from 'scripts/datetime';
 
-import type { Person } from '../PresenceBar';
-import { getMemberColor } from '../utils';
+import { getMemberColor, type Person } from '../utils';
 import { getSyncPlayManager, useLinkStage, useSharedQueue, useStageTime } from './hooks';
 import { linkStage } from './linkStage';
 

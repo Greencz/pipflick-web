@@ -1,7 +1,7 @@
 import globalize from 'lib/globalize';
 import datetime from 'scripts/datetime';
 
-import type { WatchGroup, WatchItem, WatchMessage } from './types';
+import type { Presence, WatchGroup, WatchItem, WatchMessage } from './types';
 
 /** One colour per person, used for the dot, the time bar and the chat. */
 export const MEMBER_COLORS = [
@@ -77,4 +77,52 @@ export const mergeMessages = (a: WatchMessage[], b: WatchMessage[]) => {
     const known = new Set(a.map(message => message.Id));
     const added = b.filter(message => !known.has(message.Id));
     return added.length ? [ ...a, ...added ].sort((x, y) => x.Id - y.Id) : a;
+};
+
+/** Somebody in the film, with the name and the colour the group knows. */
+export interface Person extends Presence {
+    name: string
+    color: number
+    /** The group stands still for this one. */
+    isWaitedFor: boolean
+    /** It never said where it is, or not since it came back. */
+    isUnheard?: boolean
+}
+
+/**
+ * Everybody who is in the film. The server says for whom it waits, which is out of date as soon as the picture moves.
+ */
+export const getPeople = (statuses: Presence[], group: WatchGroup, isStanding: boolean, myId?: string): Person[] => {
+    // Without a connection, the last answer of the server says nothing
+    const isUpToDate = isStanding && !statuses.some(status => status.isMe && status.isSilent);
+    const people = statuses.flatMap(status => {
+        const member = group.Members.find(i => i.UserId === status.userId);
+        if (!member || (!member.IsConnected && !status.isMe)) return [];
+        const others = statuses.filter(i => i.userId === status.userId && i.key !== status.key);
+        return [ {
+            ...status,
+            name: others.length && status.deviceName ? `${member.Name} (${status.deviceName})` : member.Name,
+            color: member.Color,
+            isWaitedFor: isUpToDate && !status.isMe && !!member.IsWaitedFor && (!others.length || status.isSilent || status.isStalled)
+        } ];
+    });
+    if (!isUpToDate || !people.length) return people;
+
+    const unheard = group.Members.filter(member => (
+        member.IsWaitedFor && member.IsConnected && member.UserId !== myId && !statuses.some(i => i.userId === member.UserId)
+    ));
+    return people.concat(unheard.map(member => ({
+        key: member.UserId,
+        userId: member.UserId,
+        isMe: false,
+        behindSeconds: 0,
+        progress: 0,
+        isStalled: false,
+        isSilent: false,
+        reason: 'None' as const,
+        name: member.Name,
+        color: member.Color,
+        isWaitedFor: true,
+        isUnheard: true
+    })));
 };

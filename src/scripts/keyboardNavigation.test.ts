@@ -5,7 +5,7 @@ vi.mock('./inputManager', () => ({ default: {} }));
 vi.mock('./settings/appSettings', () => ({ default: { enableGamepad: () => false } }));
 vi.mock('../components/layoutManager', () => ({ default: {} }));
 
-import { hasOwnKeys, isTextField } from './keyboardNavigation';
+import { hasOwnKeys, isPageInUse, isTextField } from './keyboardNavigation';
 
 const element = (tagName: string, type?: string) => ({ tagName, type, isContentEditable: false }) as unknown as Element;
 
@@ -58,5 +58,27 @@ describe('hasOwnKeys', () => {
         expect(hasOwnKeys(target, own)).toBe(false);
         expect(hasOwnKeys(document.body, own)).toBe(false);
         expect(hasOwnKeys(document.querySelector('i')!, own)).toBe(true);
+    });
+});
+
+describe('isPageInUse', () => {
+    afterEach(() => {
+        document.body.innerHTML = '';
+    });
+
+    it('is free while somebody only looks', () => {
+        document.body.innerHTML = '<button></button><div class="MuiModal-root MuiModal-hidden"></div>';
+        document.querySelector('button')!.focus();
+        expect(isPageInUse()).toBe(false);
+    });
+
+    it('is in use while somebody types or has a window open', () => {
+        document.body.innerHTML = '<input type="text">';
+        document.querySelector('input')!.focus();
+        expect(isPageInUse()).toBe(true);
+        document.body.innerHTML = '<div class="MuiDialog-root MuiModal-root"><p>Text</p></div>';
+        expect(isPageInUse()).toBe(true);
+        document.body.innerHTML = '<div class="dialogContainer"><div class="dialog opened"></div></div>';
+        expect(isPageInUse()).toBe(true);
     });
 });

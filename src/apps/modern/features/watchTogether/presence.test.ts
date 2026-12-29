@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { getBehindSeconds, getOwnPosition, isWaitingForJump, projectPosition } from './presence';
+import { getBehindSeconds, getOwnPosition, isWaitingForJump, PresenceTracker, projectPosition, type StatusReport } from './presence';
 
 describe('getBehindSeconds', () => {
     it('counts small differences as together', () => {
@@ -37,5 +37,92 @@ describe('getOwnPosition', () => {
     it('believes the player of a film', () => {
         expect(getOwnPosition({}, 5000)).toBe(5000);
         expect(getOwnPosition(undefined, 5000)).toBe(5000);
+    });
+});
+
+describe('PresenceTracker', () => {
+    const picture = { durationMs: 3600000, isPlaying: true, isStill: false, hasEnded: false, bufferedSeconds: 30 };
+    const ask = vi.fn();
+    let tracker: PresenceTracker;
+    let isOnline: boolean;
+    let lastCommand: { Command: string };
+    let start: number;
+
+    const hear = (userId: string, key: string) => {
+        tracker.receive({ Key: key, UserId: userId, PositionTicks: (Date.now() - start) * 10000, When: new Date().toISOString(), IsPlaying: true, IsStalled: false, Reason: 'None' });
+    };
+    /** Lets time pass, while these people are heard every two seconds. */
+    const pass = (seconds: number, ...others: string[]) => {
+        for (let i = 0; i < seconds; i += 2) {
+            if (isOnline) for (const name of others) hear(name, name);
+            vi.advanceTimersByTime(2000);
+        }
+    };
+    const getSilent = () => tracker.getPeople().filter(person => person.isSilent).map(person => person.isMe ? 'me' : person.userId);
+
+    beforeEach(() => {
+        vi.useFakeTimers();
+        ask.mockClear();
+        start = Date.now();
+        isOnline = true;
+        lastCommand = { Command: 'Unpause' };
+        Object.assign(picture, { isPlaying: true, isStill: false });
+        tracker = new PresenceTracker();
+        const position = () => picture.isPlaying ? Date.now() - start : 0;
+        tracker.start({
+            getPlaybackCore: () => ({ getGroupPosition: position, lastCommand }),
+            getPlayerWrapper: () => ({ currentTime: position, getPicture: () => picture }),
+            getTimeSyncCore: () => ({ localDateToRemote: date => date, remoteDateToLocal: date => date })
+        }, (report: StatusReport) => {
+            if (isOnline) hear('me', report.Key);
+        }, ask);
+    });
+
+    afterEach(() => {
+        tracker.stop();
+        vi.useRealTimers();
+    });
+
+    it('says who lost the connection, for as long as the server may wait', () => {
+        pass(6, 'Anna', 'Ben');
+        expect(getSilent()).toEqual([]);
+        pass(10, 'Anna');
+        expect(getSilent()).toEqual([ 'Ben' ]);
+        pass(30, 'Anna');
+        expect(getSilent()).toEqual([ 'Ben' ]);
+        tracker.keepOnly([ 'me', 'Anna' ]);
+        pass(2, 'Anna');
+        expect(tracker.getPeople()).toHaveLength(2);
+    });
+
+    it('blames nobody else when this device lost it', () => {
+        pass(6, 'Anna', 'Ben');
+        isOnline = false;
+        for (let i = 0; i < 40; i++) {
+            vi.advanceTimersByTime(500);
+            expect(getSilent().filter(name => name !== 'me')).toEqual([]);
+        }
+        expect(getSilent()).toEqual([ 'me' ]);
+    });
+
+    it('asks for whom the group waits only while the picture stands', () => {
+        pass(6, 'Anna');
+        expect(ask).not.toHaveBeenCalled();
+        picture.isPlaying = false;
+        pass(4, 'Anna');
+        expect(tracker.getIsStanding()).toBe(true);
+        expect(ask).toHaveBeenCalled();
+        // Somebody paused it and went away
+        pass(60, 'Anna');
+        ask.mockClear();
+        pass(20, 'Anna');
+        expect(ask).not.toHaveBeenCalled();
+        // Another jump, another question
+        lastCommand = { Command: 'Seek' };
+        pass(4, 'Anna');
+        expect(ask).toHaveBeenCalled();
+        picture.isPlaying = true;
+        pass(2, 'Anna');
+        expect(tracker.getIsStanding()).toBe(false);
     });
 });

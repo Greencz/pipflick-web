@@ -189,6 +189,16 @@ export function hasOwnKeys(element, own) {
     return [ ...document.querySelectorAll('.dialogContainer .dialog.opened') ].some(dialog => !own || !dialog.contains(own));
 }
 
+/**
+ * Returns _true_ while somebody types, or has a dialog, a menu or a panel open.
+ * Nothing may open over that by itself, or what they wrote is lost.
+ *
+ * @return {boolean} _true_ if the page has to stay as it is.
+ */
+export function isPageInUse() {
+    return hasOwnKeys(document.activeElement) || !!document.querySelector('.MuiModal-root:not(.MuiModal-hidden)');
+}
+
 export function enable() {
     const hasMediaSession = 'mediaSession' in navigator;
     window.addEventListener('keydown', function (e) {

@@ -12,9 +12,9 @@ import globalize from 'lib/globalize';
 import { useWatchGroups } from './api';
 import PersonDot from './PersonDot';
 import { presence } from './presence';
-import type { DelayReason, Presence, WatchGroup } from './types';
+import type { DelayReason } from './types';
 import { useWatchTogether } from './useWatchTogether';
-import { getMemberColor, getScaleSeconds, listNames } from './utils';
+import { getMemberColor, getPeople, getScaleSeconds, listNames, type Person } from './utils';
 
 const REASONS: Record<DelayReason, string | null> = {
     None: null,
@@ -29,28 +29,12 @@ const REASONS: Record<DelayReason, string | null> = {
 /** Further behind than this, there is a button to skip to the others. */
 const JUMP_SECONDS = 3;
 
-export interface Person extends Presence {
-    name: string
-    color: number
-}
-
-const getPeople = (people: Presence[], group: WatchGroup): Person[] => people.flatMap(person => {
-    const member = group.Members.find(i => i.UserId === person.userId);
-    if (!member || (!member.IsConnected && !person.isMe)) return [];
-    const hasTwoDevices = people.some(i => i.userId === person.userId && i.key !== person.key);
-    return [ {
-        ...person,
-        name: hasTwoDevices && person.deviceName ? `${member.Name} (${person.deviceName})` : member.Name,
-        color: member.Color
-    } ];
-});
-
 const describePerson = (person: Person) => {
     const parts = [];
     if (person.isSilent) parts.push(globalize.translate('WatchTogetherSilent'));
     else if (person.behindSeconds > 0) parts.push(globalize.translate('WatchTogetherSecondsBehind', Math.round(person.behindSeconds) || 1));
     else if (person.behindSeconds < 0) parts.push(globalize.translate('WatchTogetherSecondsAhead', Math.round(-person.behindSeconds) || 1));
-    else if (person.isStalled) parts.push(globalize.translate('WatchTogetherLoading'));
+    else if (person.isStalled || person.isWaitedFor) parts.push(globalize.translate('WatchTogetherLoading'));
 
     const reason = REASONS[person.reason];
     if (reason && !person.isSilent) parts.push(globalize.translate(reason));
@@ -98,7 +82,7 @@ const Strip: FC<{ people: Person[] }> = ({ people }) => {
 
 /** Who is where, above the time bar. */
 export const PresenceRow: FC<{ people: Person[], onJump: () => void }> = ({ people, onJump }) => {
-    const late = people.filter(person => person.isStalled || person.isSilent || person.behindSeconds !== 0);
+    const late = people.filter(person => person.isStalled || person.isWaitedFor || person.isSilent || person.behindSeconds !== 0);
     const me = people.find(person => person.isMe);
     return (
         <Box data-watch-together='presence' sx={{ mx: 1, mb: 0.5 }}>
@@ -125,14 +109,16 @@ export const useGroupPeople = () => {
     const { connectedId } = useWatchTogether();
     const { data: groups } = useWatchGroups();
     const statuses = useSyncExternalStore(presence.subscribe, presence.getPeople);
+    const isStanding = useSyncExternalStore(presence.subscribe, presence.getIsStanding);
     const group = user ? groups?.find(i => i.Id === connectedId) : undefined;
-    return { group, people: group ? getPeople(statuses, group) : [] };
+    return { group, people: group ? getPeople(statuses, group, isStanding, user?.Id) : [] };
 };
 
 /** Says who holds up the group, and why. */
 export const WaitingText: FC<{ people: Person[] }> = ({ people }) => {
     const others = people.filter(person => !person.isMe);
-    const reason = REASONS[(others[0] ?? people[0])?.reason ?? 'None'];
+    const first = others[0] ?? people[0];
+    const reason = first?.isSilent ? 'WatchTogetherNoConnection' : REASONS[first?.reason ?? 'None'];
     const text = others.length ?
         globalize.translate('WatchTogetherWaitingFor', listNames(others.map(person => person.name))) :
         globalize.translate('WatchTogetherOthersWait');
@@ -161,13 +147,13 @@ const PresenceBar: FC = () => {
     if (!group) return null;
     if (people.length < 2) return null;
 
-    const holdingUp = people.filter(person => person.isStalled);
-    const isWaiting = group.BehindMode === 'PauseEveryone' && holdingUp.length > 0;
+    const holdingUp = people.filter(person => person.isWaitedFor || (person.isStalled && group.BehindMode === 'PauseEveryone'));
+    const isWaiting = holdingUp.length > 0;
 
     return (
         <>
             {bar && createPortal(<PresenceRow people={people} onJump={onJump} />, bar)}
-            {markers && createPortal(people.filter(person => !person.isMe).map(person => (
+            {markers && createPortal(people.filter(person => !person.isMe && !person.isUnheard).map(person => (
                 <Box
                     key={person.key}
                     sx={{ position: 'absolute', top: -5, left: `${person.progress * 100}%`, width: 4, height: 10, ml: '-2px', borderRadius: 1, bgcolor: getMemberColor(person.color) }}

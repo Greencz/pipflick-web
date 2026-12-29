@@ -10,6 +10,8 @@ export interface WatchGroupMember {
     Color: number
     IsJoined: boolean
     IsConnected: boolean
+    /** The others stand still until this person is ready. */
+    IsWaitedFor?: boolean
 }
 
 export interface WatchGroup {

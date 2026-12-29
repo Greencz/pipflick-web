@@ -14,6 +14,7 @@ import { PluginType } from 'constants/pluginType';
 import { useApi } from 'hooks/useApi';
 import { useBackToClose } from 'hooks/useBackToClose';
 import globalize from 'lib/globalize';
+import { isPageInUse } from 'scripts/keyboardNavigation';
 
 import { leaveGroup, refreshGroups, reportStatus, useWatchGroups } from './api';
 import { receiveMessage } from './chat';
@@ -126,7 +127,12 @@ const WatchTogetherHost: FC = () => {
         };
     }, [ api, apiClient, user ]);
 
-    const behindMode = groups?.find(group => group.Id === connectedId)?.BehindMode;
+    const connected = groups?.find(group => group.Id === connectedId);
+    useEffect(() => {
+        if (connected) presence.keepOnly(connected.Members.filter(member => member.IsConnected).map(member => member.UserId));
+    }, [ connected ]);
+
+    const behindMode = connected?.BehindMode;
     useEffect(() => {
         const manager = pluginManager.firstOfType(PluginType.SyncPlay)?.instance?.Manager;
         if (manager && behindMode) manager.getPlaybackCore().behindMode = behindMode;
@@ -139,6 +145,8 @@ const WatchTogetherHost: FC = () => {
             reportStatus(api, report).catch(err => {
                 console.debug('[WatchTogether] could not tell the others where this is', err);
             });
+        }, () => {
+            void refreshGroups();
         });
         return () => presence.stop();
     }, [ api, connectedId ]);
@@ -155,7 +163,7 @@ const WatchTogetherHost: FC = () => {
         const group = started[0];
         const { connectedId: current, isConnecting: isBusy } = watchTogether.getState();
         // eslint-disable-next-line compat/compat -- where it is missing, the page counts as visible
-        const isFree = !current && !isBusy && !playbackManager.isPlaying() && !document.hidden;
+        const isFree = !current && !isBusy && !playbackManager.isPlaying() && !document.hidden && !isPageInUse();
         if (isFree && !watchTogether.steppedAway.has(group.Id)) {
             watchTogether.open(group.Id).catch(err => {
                 console.error('[WatchTogether] could not open the group', err);
@@ -189,7 +197,8 @@ const WatchTogetherHost: FC = () => {
             <WatchTogetherPanel />
             {waiting && <JoinScreen group={waiting} />}
             {isShowingBanners && notices && createPortal(<Stack spacing={1}>{cards}</Stack>, notices)}
-            {isShowingBanners && !notices && (
+            {/* At the end of the page, because an open window hides everything before it from screen readers */}
+            {isShowingBanners && !notices && createPortal(
                 <Stack
                     className='watchTogetherCards'
                     spacing={1}
@@ -199,13 +208,15 @@ const WatchTogetherHost: FC = () => {
                         right: { xs: 'calc(12px + var(--chat-side, 0px))', sm: 'calc(24px + var(--chat-side, 0px))' },
                         bottom: 'calc(16px + max(env(safe-area-inset-bottom), var(--pf-bar, 0px), var(--chat-bottom, 0px)))',
                         left: { xs: 12, sm: 'auto' },
-                        zIndex: 1200,
+                        // Over an open window too, whoever is busy there still wants to know
+                        zIndex: 1350,
                         width: { sm: 380 },
                         pointerEvents: 'none'
                     }}
                 >
                     {cards}
-                </Stack>
+                </Stack>,
+                document.body
             )}
         </>
     );

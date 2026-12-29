@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import type { WatchGroup } from './types';
-import { findGroupOf, findNewlyLive, getGroupName, getStartLabel, mergeMessages } from './utils';
+import type { Presence, WatchGroup } from './types';
+import { findGroupOf, findNewlyLive, getGroupName, getPeople, getStartLabel, mergeMessages } from './utils';
 
 vi.mock('lib/globalize', () => ({ default: { translate: (key: string) => key === 'WatchTogetherAnd' ? 'and' : key } }));
 
@@ -72,5 +72,32 @@ describe('getStartLabel', () => {
         expect(getStartLabel(group({ ItemId: 'film' }), undefined, 'me')).toBe('WatchTogetherContinue');
         expect(getStartLabel(group(live), undefined, 'me')).toBe('WatchTogetherJoin');
         expect(getStartLabel(group(), undefined, 'me')).toBeUndefined();
+    });
+});
+
+describe('getPeople', () => {
+    const status = (userId: string, values: Partial<Presence> = {}): Presence => ({
+        key: userId, userId, isMe: userId === 'me', behindSeconds: 0, progress: 0.5, isStalled: false, isSilent: false, reason: 'None', ...values
+    });
+    const waiting = group({ Members: [ person('me', true), { ...person('Anna', true), IsWaitedFor: true }, person('Ben', true) ] });
+    const waitedFor = (...args: Parameters<typeof getPeople>) => getPeople(...args).filter(i => i.isWaitedFor).map(i => i.name);
+
+    it('names who the group waits for, also without a connection', () => {
+        const people = [ status('me'), status('Anna', { isSilent: true }), status('Ben') ];
+        expect(waitedFor(people, waiting, true, 'me')).toEqual([ 'Anna' ]);
+        // The film goes on, and the answer of the server is old
+        expect(waitedFor(people, waiting, false, 'me')).toEqual([]);
+        // This device lost the connection itself
+        expect(waitedFor([ status('me', { isSilent: true }), status('Anna') ], waiting, true, 'me')).toEqual([]);
+    });
+
+    it('names somebody who came back and has not said anything yet', () => {
+        expect(waitedFor([ status('me'), status('Ben') ], waiting, true, 'me')).toEqual([ 'Anna' ]);
+        expect(getPeople([ status('me'), status('Ben') ], waiting, false, 'me')).toHaveLength(2);
+    });
+
+    it('leaves out who is not in the film', () => {
+        const left = group({ Members: [ person('me', true), person('Anna') ] });
+        expect(getPeople([ status('me'), status('Anna') ], left, true, 'me').map(i => i.name)).toEqual([ 'me' ]);
     });
 });
