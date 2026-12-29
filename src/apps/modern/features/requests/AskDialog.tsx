@@ -14,6 +14,7 @@ import globalize from 'lib/globalize';
 
 import { formatMinutes } from '../statistics/utils';
 
+import AboutMedia from './AboutMedia';
 import { useFilm, useQualities, useRequests, useSeasons } from './api';
 import AskForm from './AskForm';
 import ChangeQuality from './ChangeQuality';
@@ -86,6 +87,7 @@ const AskDialog: FC<AskDialogProps> = ({ media: found, onClose }) => {
             )}
             {request && <WaitingPanel request={request} others={media.AskedBy} offer={offer} minutes={media.Minutes} isChoosing={found.isChoosing && request.State === 'Arrived'} onClose={onClose} />}
             {isHere && offer && <ChangeQuality kind={media.Kind} externalId={media.ExternalId} offer={offer} current={offer.Current} minutes={media.Minutes} isHere others={[]} onClose={onClose} />}
+            {!outcome && <AboutMedia kind={media.Kind} externalId={media.ExternalId} title={media.Title} />}
             {isLoading && <Skeleton variant='rounded' height={160} sx={{ mb: 2 }} aria-label={globalize.translate('RequestSeasons')} />}
             {areSeasonsMissing && <Alert severity='warning'>{globalize.translate('RequestSeasonsFailed')}</Alert>}
         </>

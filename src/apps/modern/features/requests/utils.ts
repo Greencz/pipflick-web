@@ -34,6 +34,9 @@ const formatDate = (date: string) => {
 /** Whether pressing the button joins somebody who asked already. */
 export const isMeToo = ({ State, IsComing, AskedBy }: FoundMedia) => (State === 'None' || State === 'Declined') && (IsComing || AskedBy.length > 0);
 
+/** "7.8" */
+export const formatRating = (rating: number) => new Intl.NumberFormat(globalize.getCurrentLocale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(rating);
+
 /** Genres of series that the film database only names in English. */
 const GENRES: Record<number, string> = { 10759: 'DiscoverGenreAdventure', 10762: 'DiscoverGenreChildren', 10765: 'DiscoverGenreFantasy', 10768: 'DiscoverGenreWar' };
 

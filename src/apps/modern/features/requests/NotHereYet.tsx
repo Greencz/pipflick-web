@@ -16,7 +16,7 @@ import { withRequests } from './utils';
 const FEW = 12;
 
 /** Films and series the server does not have, below the ones it has. */
-const NotHereYet: FC<{ term: string }> = ({ term }) => {
+const NotHereYet: FC<{ term: string, isInPage?: boolean }> = ({ term, isInPage }) => {
     const { user } = useApi();
     const { data: requests } = useRequests(true);
     const { data, isLoading, isError } = useMediaSearch(term);
@@ -33,8 +33,8 @@ const NotHereYet: FC<{ term: string }> = ({ term }) => {
     if (data && !data.Items.length && !isIncomplete) return null;
 
     return (
-        <section className='padded-left padded-right' aria-labelledby='not-here-title'>
-            <Typography id='not-here-title' variant='h2' className='sectionTitle' sx={{ mb: 0.5 }}>{globalize.translate('RequestsNotHere')}</Typography>
+        <section className={isInPage ? undefined : 'padded-left padded-right'} aria-labelledby='not-here-title'>
+            <Typography id='not-here-title' variant='h2' className={isInPage ? undefined : 'sectionTitle'} sx={{ mb: 0.5, ...(isInPage && { fontSize: '1.25rem', fontWeight: 700 }) }}>{globalize.translate('RequestsNotHere')}</Typography>
             <Typography sx={{ mb: 2, color: 'text.secondary' }}>{globalize.translate('RequestsNotHereHelp')}</Typography>
             {isIncomplete && <Alert severity='warning' sx={{ mb: 2 }}>{globalize.translate('RequestsIncomplete')}</Alert>}
             <ul className='posterGrid' aria-busy={isLoading}>

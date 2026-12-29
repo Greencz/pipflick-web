@@ -10,6 +10,7 @@ import { askFor } from './api';
 import LiveCover, { hasCover } from './LiveCover';
 import MediaPoster from './MediaPoster';
 import PlayButton from './PlayButton';
+import Rating from './Rating';
 import type { FoundMedia } from './types';
 import { getErrorText, getFoundText, getOutcomeText, isMeToo } from './utils';
 
@@ -59,7 +60,7 @@ const FoundCard: FC<FoundCardProps> = ({ media, hasToWait, onOpen }) => {
                     {isCovered && <LiveCover media={media} />}
                 </span>
                 <span className='poster-title'>{media.Title}</span>
-                <span className='poster-year'>{[ media.Year, globalize.translate(media.Kind === 'Movie' ? 'RequestFilm' : 'RequestSeries') ].filter(Boolean).join(', ')}</span>
+                <span className='poster-year poster-facts'>{[ media.Year, globalize.translate(media.Kind === 'Movie' ? 'RequestFilm' : 'RequestSeries') ].filter(Boolean).join(', ')}{!!media.Rating && <Rating value={media.Rating} />}</span>
                 {state && <span className='poster-state'>{state}</span>}
             </ButtonBase>
             {isHere ? <PlayButton request={media.Request!} isWide /> : (

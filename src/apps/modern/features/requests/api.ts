@@ -1,4 +1,6 @@
 import type { Api } from '@jellyfin/sdk/lib/api';
+import { BaseItemKind } from '@jellyfin/sdk/lib/generated-client/models/base-item-kind';
+import { getLibraryApi } from '@jellyfin/sdk/lib/utils/api/library-api';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 
 import { useApi } from 'hooks/useApi';
@@ -8,11 +10,12 @@ import { queryClient } from 'utils/query/queryClient';
 import { request } from '../social/api';
 
 import type { StopAnswer } from './StopDialog';
-import type { AskOutcome, DiscoverList, DiscoverPage, MediaKind, MediaQuality, MediaRequest, MediaRequests, MediaSearch, MediaTitle, QualityOffer, RequestSettings, SeriesSeasons } from './types';
+import type { AskOutcome, DiscoverList, DiscoverPage, MediaAbout, MediaKind, MediaQuality, MediaRequest, MediaRequests, MediaSearch, MediaTitle, QualityOffer, RequestSettings, SeriesSeasons } from './types';
 import { isBetter } from './quality';
 import { countNews } from './utils';
 
 const REQUESTS_KEY = [ 'Social', 'Requests' ];
+const MOST_HERE = 12;
 
 export const refreshRequests = () => queryClient.invalidateQueries({ queryKey: REQUESTS_KEY });
 
@@ -55,21 +58,37 @@ export const useMediaSearch = (term: string) => {
     });
 };
 
+/** Films and series with that title that can be watched right away. */
+export const useHereSearch = (term: string) => {
+    const { api, user } = useApi();
+    return useQuery({
+        queryKey: [ ...REQUESTS_KEY, 'Here', user?.Id, term ],
+        queryFn: async ({ signal }) => (await getLibraryApi(api!).getItems({
+            userId: user?.Id,
+            searchTerm: term,
+            includeItemTypes: [ BaseItemKind.Movie, BaseItemKind.Series ],
+            recursive: true,
+            limit: MOST_HERE
+        }, { signal })).data.Items ?? [],
+        enabled: !!api && !!user && term.length > 1
+    });
+};
+
 /** Films or series that are not here, page by page. */
-export const useDiscover = (kind: MediaKind, list: DiscoverList, genre?: number) => {
+export const useDiscover = (kind: MediaKind, list: DiscoverList, genre?: number, filters: Record<string, string> = {}, isEnabled = true) => {
     const { api, user } = useApi();
     const language = globalize.getCurrentLocale() ?? 'en';
     return useInfiniteQuery({
-        queryKey: [ ...REQUESTS_KEY, 'Discover', user?.Id, kind, list, genre, language ],
+        queryKey: [ ...REQUESTS_KEY, 'Discover', user?.Id, kind, list, genre, filters, language ],
         queryFn: ({ pageParam }) => {
-            const query = new URLSearchParams({ kind, list, page: String(pageParam), language });
+            const query = new URLSearchParams({ kind, list, page: String(pageParam), language, ...filters });
             if (genre) query.set('genre', String(genre));
             return request<DiscoverPage>(api!, 'GET', `Requests/Discover?${query}`);
         },
         initialPageParam: 1,
         getNextPageParam: (last, _, page) => last.HasMore ? page + 1 : undefined,
         staleTime: 5 * 60 * 1000,
-        enabled: !!api && !!user
+        enabled: !!api && !!user && isEnabled
     });
 };
 
@@ -91,6 +110,19 @@ export const useFilm = (externalId?: number) => {
         queryFn: () => request<MediaTitle>(api!, 'GET', `Requests/Movie/${externalId}`),
         staleTime: 5 * 60 * 1000,
         enabled: !!api && !!user && !!externalId
+    });
+};
+
+/** What helps to decide whether to watch it. */
+export const useAbout = (kind: MediaKind, externalId: number) => {
+    const { api, user } = useApi();
+    const language = globalize.getCurrentLocale() ?? 'en';
+    return useQuery({
+        queryKey: [ ...REQUESTS_KEY, 'About', user?.Id, kind, externalId, language ],
+        queryFn: () => request<MediaAbout>(api!, 'GET', `Requests/About?${new URLSearchParams({ kind, externalId: String(externalId), language })}`),
+        staleTime: 60 * 60 * 1000,
+        retry: false,
+        enabled: !!api && !!user
     });
 };
 

@@ -21,6 +21,22 @@ export interface MediaTitle {
     Minutes?: number | null
 }
 
+/** What helps to decide whether to watch something. */
+export interface MediaAbout {
+    Genres: string[]
+    /** From 0 to 10. Unknown when too few people said what they think. */
+    Rating?: number | null
+    /** How long the film or an episode is. */
+    Minutes?: number | null
+    /** The language it was made in. */
+    OriginalLanguage?: string | null
+    /** Of a film, or who created a series. */
+    Directors: string[]
+    Actors: string[]
+    /** At YouTube. */
+    TrailerId?: string | null
+}
+
 /** A film or series that is not in the library, or a series of which something is missing. */
 export interface FoundMedia extends MediaTitle {
     SeasonCount: number
@@ -37,6 +53,8 @@ export interface FoundMedia extends MediaTitle {
     Progress?: number | null
     /** Why it waits, when this user asked for it and it does not wait for an answer. */
     Problem?: RequestProblem
+    /** From 0 to 10. */
+    Rating?: number | null
     /** What is known about it right now, from whoever asked for it. */
     Request?: MediaRequest
 }

@@ -3,6 +3,29 @@
     display: block;
 }
 
+/* A star and a number, next to other small words */
+.mediaRating {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2em;
+    color: var(--jf-palette-text-primary);
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.mediaRating > svg {
+    width: 1.1em;
+    height: 1.1em;
+    color: #ffcf8a;
+}
+
+.poster-facts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 0.6em;
+}
+
 /* On top of a poster: how far it is. Dark enough at the bottom to be read on any picture */
 .liveCover {
     position: absolute;
