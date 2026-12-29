@@ -75,7 +75,7 @@ export interface WatchUpdate {
     NextTitle?: string | null
 }
 
-export type DelayReason = 'None' | 'Connection' | 'Server' | 'Device' | 'Ad' | 'Error' | 'Blocked';
+export type DelayReason = 'None' | 'Connection' | 'Server' | 'Device' | 'Ad' | 'Error' | 'Blocked' | 'Writing';
 
 /** Where one device of a group is in the film, as told by the server. */
 export interface WatchStatus {

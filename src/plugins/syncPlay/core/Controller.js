@@ -3,6 +3,7 @@
  * @module components/syncPlay/core/Controller
  */
 
+import { finishWriting } from '../../../scripts/writing';
 import * as Helper from './Helper';
 
 /**
@@ -68,6 +69,8 @@ class Controller {
      * @param {Object} options The play data.
      */
     play(options) {
+        // It may open here at once, whatever was written before
+        finishWriting();
         const apiClient = this.manager.getApiClient();
         const sendPlayRequest = (items) => {
             const queue = items.map(item => item.Id);
@@ -94,6 +97,7 @@ class Controller {
      * @param {string} playlistItemId The item playlist identifier.
      */
     setCurrentPlaylistItem(playlistItemId) {
+        finishWriting();
         const apiClient = this.manager.getApiClient();
         apiClient.requestSyncPlaySetPlaylistItem({
             PlaylistItemId: playlistItemId

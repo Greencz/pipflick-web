@@ -52,6 +52,13 @@ export const findLetterField = (target: Element | null): HTMLElement | null | un
     return panels.flatMap(panel => findShown(FIELD, panel, isFree))[0] ?? null;
 };
 
+/** Goes on behind what is there already. */
+export const focusAtEnd = (field: HTMLElement) => {
+    field.focus({ preventScroll: true });
+    const { value } = field as HTMLTextAreaElement;
+    (field as HTMLTextAreaElement).setSelectionRange?.(value.length, value.length);
+};
+
 const onKeyDown = (e: KeyboardEvent) => {
     // A remote control has no letters, and a field would open the keyboard on the screen
     if (e.defaultPrevented || layoutManager.tv) return;
@@ -64,9 +71,7 @@ const onKeyDown = (e: KeyboardEvent) => {
     if (field === undefined) return;
     if (field) {
         // The browser writes the letter into whatever has the focus after this
-        field.focus({ preventScroll: true });
-        const { value } = field as HTMLTextAreaElement;
-        (field as HTMLTextAreaElement).setSelectionRange?.(value.length, value.length);
+        focusAtEnd(field);
     }
     if (!isPasting) e.stopImmediatePropagation();
 };

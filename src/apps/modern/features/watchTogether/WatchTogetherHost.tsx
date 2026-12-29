@@ -16,10 +16,14 @@ import { useApi } from 'hooks/useApi';
 import { useBackToClose } from 'hooks/useBackToClose';
 import globalize from 'lib/globalize';
 import { isPageInUse } from 'scripts/keyboardNavigation';
+import { isWriting } from 'scripts/writing';
 import Events from 'utils/events';
 
 import { leaveGroup, refreshGroups, reportStatus, useWatchGroups } from './api';
+import CardStack from './CardStack';
 import { receiveMessage } from './chat';
+import HeldCard from './HeldCard';
+import { heldStart, useHeldStart } from './heldStart';
 import { useSlots } from './links/slots';
 import { forgetPause, notePause } from './pause';
 import { describePlan, getMyAnswer } from './plan/describePlan';
@@ -143,6 +147,19 @@ const JoinScreen: FC<{ group: WatchGroup }> = ({ group }) => {
     );
 };
 
+/** Whether a film may open here by itself. */
+const isFree = () => {
+    const { connectedId, isConnecting } = watchTogether.getState();
+    // eslint-disable-next-line compat/compat -- where it is missing, the page counts as visible
+    return !connectedId && !isConnecting && !playbackManager.isPlaying() && !document.hidden && !isPageInUse() && !isWriting();
+};
+
+const openGroup = (groupId: string) => {
+    watchTogether.open(groupId).catch(err => {
+        console.error('[WatchTogether] could not open the group', err);
+    });
+};
+
 /** Invitations, groups that others started, and the panel. Present on every page. */
 const WatchTogetherHost: FC = () => {
     const { api, __legacyApiClient__: apiClient, user } = useApi();
@@ -151,6 +168,8 @@ const WatchTogetherHost: FC = () => {
     const { notices, isListed, isBellOpen, shownId, invitationId } = useSlots();
     const { pathname } = useLocation();
     const [ dismissed, setDismissed ] = useState<string[]>([]);
+    const [ lateId, setLateId ] = useState<string>();
+    const heldItem = useHeldStart();
     const starting = useStarting(groups, user?.Id);
     const before = useRef<WatchGroup[] | null>(null);
 
@@ -213,15 +232,33 @@ const WatchTogetherHost: FC = () => {
         setDismissed(ids => ids.filter(id => started.every(group => group.Id !== id)));
 
         const group = started[0];
-        const { connectedId: current, isConnecting: isBusy } = watchTogether.getState();
-        // eslint-disable-next-line compat/compat -- where it is missing, the page counts as visible
-        const isFree = !current && !isBusy && !playbackManager.isPlaying() && !document.hidden && !isPageInUse();
-        if (isFree && !watchTogether.steppedAway.has(group.Id)) {
-            watchTogether.open(group.Id).catch(err => {
-                console.error('[WatchTogether] could not open the group', err);
-            });
-        }
+        if (watchTogether.steppedAway.has(group.Id)) return;
+        if (isFree()) openGroup(group.Id);
+        else if (isWriting()) setLateId(group.Id);
     }, [ groups, user?.Id ]);
+
+    // Somebody was writing when it started. It opens when they have finished, unless they said no or it is over
+    const late = groups?.find(group => group.Id === lateId);
+    const isLate = !!late && isOthersLive(late, user?.Id) && late.Id !== connectedId && !dismissed.includes(late.Id);
+    useEffect(() => {
+        if (!lateId) return;
+        if (!isLate) {
+            setLateId(undefined);
+            return;
+        }
+        const timer = setInterval(() => {
+            if (!isFree()) return;
+            setLateId(undefined);
+            if (!watchTogether.steppedAway.has(lateId)) openGroup(lateId);
+        }, 500);
+        return () => clearInterval(timer);
+    }, [ isLate, lateId ]);
+
+    // Nobody watches any more, so there is nothing to come in to
+    const isConnectedLive = !!connected && isOthersLive(connected, user?.Id);
+    useEffect(() => {
+        if (isConnectedLive) return () => heldStart.drop();
+    }, [ isConnectedLive ]);
 
     const onHide = useCallback((group: WatchGroup) => setDismissed(ids => [ ...ids, group.Id ]), []);
     /** A plan that is moved deserves a new question. */
@@ -233,6 +270,10 @@ const WatchTogetherHost: FC = () => {
             console.error('[WatchTogether] could not decline', err);
         });
     }, [ api, onHide ]);
+
+    const onHideHeld = useCallback(() => {
+        if (connected) onHide(connected);
+    }, [ connected, onHide ]);
 
     if (!user || !groups) return null;
 
@@ -249,12 +290,14 @@ const WatchTogetherHost: FC = () => {
         ![ connectedId, shownId, invitationId ].includes(group.Id) && !dismissed.includes(`${group.Id}${group.Plan?.StartsAt}`)
     ));
 
-    const isShowingBanners = !waiting && !isConnecting && !isListed && !isBellOpen && banners.length + starts.length > 0;
+    const hasBanners = !isConnecting && !isListed && !isBellOpen && banners.length + starts.length > 0;
+    const isShowingBanners = !waiting && (hasBanners || !!heldItem);
     const isAtTop = BUTTONS_BELOW.includes(pathname);
     // One at a time where somebody watches or writes, the next one comes after it
     const cards = [
-        ...starts.map(group => <StartCard key={`plan-${group.Id}`} group={group} onHide={onHidePlan} />),
-        ...banners.map(group => <Banner key={group.Id} group={group} isSmall={!!notices || isAtTop} onHide={onHide} onDecline={onDecline} />)
+        ...(heldItem ? [ <HeldCard key='held' item={heldItem} onHide={onHideHeld} /> ] : []),
+        ...(hasBanners ? starts.map(group => <StartCard key={`plan-${group.Id}`} group={group} onHide={onHidePlan} />) : []),
+        ...(hasBanners ? banners.map(group => <Banner key={group.Id} group={group} isSmall={!!notices || isAtTop} onHide={onHide} onDecline={onDecline} />) : [])
     ].slice(0, notices || isAtTop ? 1 : 2);
 
     return (
@@ -262,30 +305,7 @@ const WatchTogetherHost: FC = () => {
             <WatchTogetherPanel />
             {waiting && <JoinScreen group={waiting} />}
             {isShowingBanners && notices && createPortal(cards, notices)}
-            {/* At the end of the page, because an open window hides everything before it from screen readers */}
-            {isShowingBanners && !notices && createPortal(
-                <Stack
-                    className='watchTogetherCards'
-                    spacing={1}
-                    sx={{
-                        position: 'fixed',
-                        // Never over the chat
-                        right: { xs: 'calc(12px + var(--chat-side, 0px))', sm: 'calc(24px + var(--chat-side, 0px))' },
-                        // Join must not be where Pause is, or the Join of another group
-                        ...(isAtTop ?
-                            { top: 'calc(72px + env(safe-area-inset-top) + var(--pf-waiting, 0px))' } :
-                            { bottom: 'calc(16px + max(env(safe-area-inset-bottom), var(--pf-bar, 0px), var(--chat-bottom, 0px)))' }),
-                        left: { xs: 12, sm: 'auto' },
-                        // Over an open window too, whoever is busy there still wants to know
-                        zIndex: 1350,
-                        width: { sm: 380 },
-                        pointerEvents: 'none'
-                    }}
-                >
-                    {cards}
-                </Stack>,
-                document.body
-            )}
+            {isShowingBanners && !notices && <CardStack isAtTop={isAtTop}>{cards}</CardStack>}
         </>
     );
 };

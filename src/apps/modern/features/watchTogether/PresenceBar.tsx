@@ -25,6 +25,9 @@ export const jumpToGroup = () => {
     pluginManager.firstOfType(PluginType.SyncPlay)?.instance?.Manager.getPlaybackCore().jumpToGroup();
 };
 
+/** Not in the film yet. The group plays on without them. */
+const isWriting = (person: Person) => person.reason === 'Writing';
+
 /** The last seconds before the group's position, large enough to see who is where. */
 const Strip: FC<{ people: Person[] }> = ({ people }) => {
     const scale = getScaleSeconds(Math.max(...people.map(person => person.behindSeconds)));
@@ -62,7 +65,7 @@ const Strip: FC<{ people: Person[] }> = ({ people }) => {
 
 /** Who is where, above the time bar. */
 export const PresenceRow: FC<{ people: Person[], pausedBy?: WatchGroupMember, onJump: () => void }> = ({ people, pausedBy, onJump }) => {
-    const late = people.filter(person => person.isStalled || person.isWaitedFor || person.isSilent || person.behindSeconds !== 0);
+    const late = people.filter(person => person.isStalled || person.isWaitedFor || person.isSilent || isWriting(person) || person.behindSeconds !== 0);
     const me = people.find(person => person.isMe);
     return (
         <Box data-watch-together='presence' sx={{ mx: 1, mb: 0.5 }}>
@@ -79,7 +82,7 @@ export const PresenceRow: FC<{ people: Person[], pausedBy?: WatchGroupMember, on
                     <Button size='small' variant='contained' onClick={onJump} sx={{ minHeight: 40, textTransform: 'none' }}>{globalize.translate('WatchTogetherJump')}</Button>
                 )}
             </Stack>
-            <Strip people={people} />
+            <Strip people={people.filter(person => !isWriting(person))} />
         </Box>
     );
 };
@@ -109,6 +112,21 @@ export const WaitingText: FC<{ people: Person[] }> = ({ people }) => {
     return <span>{text}{reason && <Box component='span' sx={{ color: 'rgba(255, 255, 255, 0.75)' }}>, {reason}</Box>}</span>;
 };
 
+/** Long enough to read, and then the row above the time bar still says it. */
+const WRITING_SHOWN = 8000;
+
+/** Whoever is still writing, as long as that is news. */
+const useNewWriters = (people: Person[]) => {
+    const writers = people.filter(person => !person.isMe && isWriting(person));
+    const ids = writers.map(person => person.userId).join();
+    const [ seenIds, setSeenIds ] = useState('');
+    useEffect(() => {
+        const timer = setTimeout(() => setSeenIds(ids), ids ? WRITING_SHOWN : 0);
+        return () => clearTimeout(timer);
+    }, [ ids ]);
+    return ids === seenIds ? [] : writers;
+};
+
 /** Finds an element of the legacy player page, which appears some time after this component. */
 export const useElement = (selector: string) => {
     const [ element, setElement ] = useState<Element | null>(null);
@@ -130,7 +148,9 @@ const PresenceBar: FC = () => {
 
     const holdingUp = people.length < 2 ? [] : people.filter(person => person.isWaitedFor || (person.isStalled && group?.BehindMode === 'PauseEveryone'));
     const isWaiting = holdingUp.length > 0;
-    const hasLine = isWaiting || (!!pausedBy && isNewPause && people.length > 1);
+    const newWriters = useNewWriters(people);
+    const isPauseNews = !!pausedBy && isNewPause && people.length > 1;
+    const hasLine = isWaiting || isPauseNews || newWriters.length > 0;
     // An invitation goes below what is said about the film
     useEffect(() => {
         const { style } = document.documentElement;
@@ -145,7 +165,7 @@ const PresenceBar: FC = () => {
     return (
         <>
             {bar && createPortal(<PresenceRow people={people} pausedBy={pausedBy} onJump={onJump} />, bar)}
-            {markers && createPortal(people.filter(person => !person.isMe && !person.isUnheard).map(person => (
+            {markers && createPortal(people.filter(person => !person.isMe && !person.isUnheard && !isWriting(person)).map(person => (
                 <Box
                     key={person.key}
                     sx={{ position: 'absolute', top: -5, left: `${person.progress * 100}%`, width: 4, height: 10, ml: '-2px', borderRadius: 1, bgcolor: getMemberColor(person.color) }}
@@ -172,12 +192,19 @@ const PresenceBar: FC = () => {
                         color: '#fff'
                     }}
                 >
-                    {isWaiting ? (
+                    {isWaiting && (
                         <>
                             {holdingUp.slice(0, 3).map(person => <PersonDot key={person.key} name={person.name} color={person.color} size={26} />)}
                             <WaitingText people={holdingUp} />
                         </>
-                    ) : (
+                    )}
+                    {!isWaiting && !isPauseNews && newWriters.slice(0, 1).map(person => (
+                        <React.Fragment key={person.key}>
+                            <PersonDot name={person.name} color={person.color} size={26} />
+                            <span>{person.name} {describePerson(person)}</span>
+                        </React.Fragment>
+                    ))}
+                    {!isWaiting && isPauseNews && (
                         <>
                             <PersonDot name={pausedBy!.Name} color={pausedBy!.Color} size={26} />
                             <span>{globalize.translate('WatchTogetherPaused', pausedBy!.Name)}</span>

@@ -2648,6 +2648,8 @@
     "WatchTogetherCreateStart": "Vytvořit skupinu a začít sledovat",
     "WatchTogetherCreated": "Skupina je vytvořená.",
     "WatchTogetherDecline": "Ne, díky",
+    "WatchTogetherHasStarted": "{0} už běží",
+    "WatchTogetherIsWriting": "ještě píše a pak se přidá",
     "WatchTogetherLater": "Později",
     "WatchTogetherInvitations": "Pozvánky",
     "WatchTogetherFailed": "To se nepovedlo. Zkus to znovu.",
@@ -2704,9 +2706,11 @@
     "WatchTogetherHasToTap": "ještě musí klepnout na „Klepni a přidej se“",
     "WatchTogetherPerhapsAd": "možná reklama",
     "WatchTogetherWaitingFor": "Čeká se na {0}",
+    "WatchTogetherWatchNow": "Sledovat hned",
     "WatchTogetherWatching": "Sleduje",
     "WatchTogetherWho": "S kým chceš sledovat?",
     "WatchTogetherWith": "Spolu: {0}",
+    "WatchTogetherWriteOn": "V klidu dopiš. Otevře se to, až budeš mít hotovo.",
     "WatchTogetherYou": "{0} (ty)",
     "WatchTogetherYourGroups": "Tvoje skupiny"
 }

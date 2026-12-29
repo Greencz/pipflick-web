@@ -20,6 +20,8 @@ class QueueCore {
         this.isStarting = false;
         // Plays addresses from the internet, set by features/watchTogether.
         this.linkStage = null;
+        // Whether what the group plays has to wait here, because somebody is writing. Set by features/watchTogether.
+        this.holdBack = null;
         this.receivedAt = 0;
     }
 
@@ -329,6 +331,14 @@ class QueueCore {
     }
 
     /**
+     * Whether to leave the page as it is. Whoever holds it back starts the playback later.
+     * @returns {boolean} _true_ if nothing may open now.
+     */
+    isHeldBack() {
+        return !this.linkStage?.isOpen() && !!this.holdBack?.();
+    }
+
+    /**
      * Prepares this client for playback by loading the group's content.
      * @param {Object} apiClient The ApiClient.
      */
@@ -342,6 +352,8 @@ class QueueCore {
             console.debug('SyncPlay startPlayback: empty playlist.');
             return;
         }
+
+        if (this.isHeldBack()) return;
 
         if (this.getCurrentItem()?.IsLink) {
             this.startLink(apiClient);
@@ -390,6 +402,8 @@ class QueueCore {
             console.debug('SyncPlay setCurrentPlaylistItem: ignoring, not following playback.');
             return;
         }
+
+        if (this.isHeldBack()) return;
 
         if (this.getCurrentItem()?.IsLink || this.linkStage?.isOpen()) {
             this.startPlayback(apiClient);

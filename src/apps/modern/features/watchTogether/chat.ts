@@ -40,6 +40,15 @@ const setState = (changes: Partial<ChatState>) => {
     });
 };
 
+/** What is written and not sent yet. */
+const drafts = new Map<string, string>();
+
+export const getDraft = (groupId: string) => drafts.get(groupId) ?? '';
+
+export const keepDraft = (groupId: string, text: string) => {
+    drafts.set(groupId, text);
+};
+
 export const getChat = () => state;
 
 export const subscribeToChat = (listener: () => void) => {

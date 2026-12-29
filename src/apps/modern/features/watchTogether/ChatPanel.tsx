@@ -17,9 +17,10 @@ import toast from 'components/toast/toast';
 import { useApi } from 'hooks/useApi';
 import globalize from 'lib/globalize';
 import datetime from 'scripts/datetime';
+import { focusAtEnd } from 'scripts/letterKeys';
 
 import { loadOlderMessages, MESSAGES_PAGE, sendMessage, useWatchMessages } from './api';
-import { getChat, setCanGlow, setChatPlace, subscribeToChat } from './chat';
+import { getChat, getDraft, keepDraft, setCanGlow, setChatPlace, subscribeToChat } from './chat';
 import type { WatchGroup, WatchMessage } from './types';
 import { getMemberColor } from './utils';
 
@@ -49,7 +50,12 @@ const ChatPanel: FC<ChatPanelProps> = ({ group, canMove, notices }) => {
     const { api } = useApi();
     const { place, canGlow, isWriting } = useSyncExternalStore(subscribeToChat, getChat);
     const { data: messages = [] } = useWatchMessages(group.Id);
-    const [ text, setText ] = useState('');
+    // The next film of the group has a page of its own, and nothing half written may be lost on the way
+    const [ text, setDraft ] = useState(() => getDraft(group.Id));
+    const setText = useCallback((value: string) => {
+        keepDraft(group.Id, value);
+        setDraft(value);
+    }, [ group.Id ]);
     const [ isSending, setIsSending ] = useState(false);
     const [ hasReachedStart, setHasReachedStart ] = useState(false);
     const [ isAtEnd, setIsAtEnd ] = useState(true);
@@ -68,7 +74,7 @@ const ChatPanel: FC<ChatPanelProps> = ({ group, canMove, notices }) => {
     }, [ lastId, scrollToEnd ]);
 
     useEffect(() => {
-        if (isWriting) input.current?.focus({ preventScroll: true });
+        if (isWriting && input.current) focusAtEnd(input.current);
     }, [ isWriting ]);
 
     // The keyboard of a phone and moving the chat change its height
@@ -117,9 +123,9 @@ const ChatPanel: FC<ChatPanelProps> = ({ group, canMove, notices }) => {
                 // The button is off without a text, and would leave the next keys to the film
                 if (hadFocus) input.current?.focus({ preventScroll: true });
             });
-    }, [ api, group.Id, isSending, text ]);
+    }, [ api, group.Id, isSending, setText, text ]);
 
-    const onTextChange = useCallback((e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setText(e.target.value), []);
+    const onTextChange = useCallback((e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setText(e.target.value), [ setText ]);
     const onKeyDown = useCallback((e: KeyboardEvent) => {
         if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
             e.preventDefault();

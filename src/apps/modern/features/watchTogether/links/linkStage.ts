@@ -3,7 +3,9 @@ import { pluginManager } from 'components/pluginManager';
 import { appRouter } from 'components/router/appRouter';
 import { getSavedVolume, saveVolume } from 'components/htmlMediaHelper';
 import { PluginType } from 'constants/pluginType';
+import { isWriting } from 'scripts/writing';
 
+import { getChat, setChatPlace } from '../chat';
 import { type Address, getUsableAddress, readAddress } from './address';
 import { createPlayer } from './players';
 import type { LinkPlayer, SpeedSteps } from './players/types';
@@ -175,6 +177,7 @@ class LinkStage {
         const isEmbedded = isEmbed(link.Kind);
         this.setState({ phase: 'loading', link, problem: undefined, hold: undefined, isPaused: false, isEmbedded });
 
+        const { place: chatPlace } = getChat();
         await this.closeFilm();
         if (run !== this.run) return;
         if (this.manager?.currentPlayer !== this) this.manager?.bindToPlayer(this);
@@ -184,6 +187,8 @@ class LinkStage {
             this.fail('Unknown');
             return;
         }
+        // On a phone the page of the film takes the chat with it. Whoever is writing there goes on
+        if (chatPlace !== 'closed' && getChat().place === 'closed' && isWriting()) setChatPlace(chatPlace, true);
 
         // A video site may only start by itself while people can see it
         if (isEmbedded && document.hidden) {

@@ -7,6 +7,7 @@ import React, { FC, StrictMode, useCallback, useEffect, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 
 import NoticeHost from 'apps/modern/features/notifications/NoticeHost';
+import HeldHost from 'apps/modern/features/watchTogether/HeldHost';
 import AppBody from 'components/AppBody';
 import OffsetAppBar from 'components/OffsetAppBar';
 import AppToolbar from 'components/toolbar/AppToolbar';
@@ -113,6 +114,7 @@ export const Component: FC = () => {
                     </AppBody>
                 </Box>
             </Box>
+            <HeldHost />
             <NoticeHost />
             <ThemeCss dashboard />
         </LocalizationProvider>

@@ -10,7 +10,8 @@ const REASONS: Record<DelayReason, string | null> = {
     Device: 'WatchTogetherSlowDevice',
     Ad: 'WatchTogetherPerhapsAd',
     Error: 'WatchTogetherCannotPlay',
-    Blocked: 'WatchTogetherHasToTap'
+    Blocked: 'WatchTogetherHasToTap',
+    Writing: 'WatchTogetherIsWriting'
 };
 
 /** What is said differently to the person it is about. */

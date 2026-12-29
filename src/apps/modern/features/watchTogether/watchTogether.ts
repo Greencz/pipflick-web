@@ -5,10 +5,12 @@ import { playbackManager } from 'components/playback/playbackmanager';
 import { pluginManager } from 'components/pluginManager';
 import { PluginType } from 'constants/pluginType';
 import { history } from 'RootAppRouter';
+import { finishWriting, quietKeys } from 'scripts/writing';
 import Events, { type Event } from 'utils/events';
 
 import { addLink, connectToGroup, getLinks, refreshGroups, setLinkRunTime } from './api';
-import { linkStage } from './links/linkStage';
+import { heldStart } from './heldStart';
+import { linkStage, STAGE_PATH } from './links/linkStage';
 import { isInvitationPath } from './invitations/address';
 import type { CheckedLink } from './links/types';
 import type { WatchItem } from './types';
@@ -157,6 +159,7 @@ class WatchTogether {
         if (manager) {
             Events.on(manager, 'enabled', onEnabled);
             manager.getQueueCore().linkStage = linkStage;
+            heldStart.start(manager);
         }
         linkStage.getLinks = async ids => {
             const links = await getLinks(api, manager?.getGroupInfo()?.GroupId);
@@ -223,7 +226,7 @@ class WatchTogether {
     async open(groupId: string) {
         this.setState({ isConnecting: true });
         if (await canPlayWithoutClick()) {
-            await this.connect(groupId);
+            await this.enter(groupId);
         } else {
             this.setState({ needsClickId: groupId, isConnecting: false });
         }
@@ -235,8 +238,14 @@ class WatchTogether {
         this.setState({ needsClickId: undefined });
     };
 
-    /** Watches with a group on this device: what it is watching, or something new. */
-    async connect(groupId: string, item?: WatchItem) {
+    /** Somebody wants to watch with a group on this device: what it is watching, or something new. */
+    connect(groupId: string, item?: WatchItem) {
+        finishWriting();
+        return this.enter(groupId, item);
+    }
+
+    /** The same without anybody asking for it, so it leaves alone who is writing. */
+    private async enter(groupId: string, item?: WatchItem) {
         const manager = getSyncPlay()?.Manager;
         if (!this.api || !this.apiClient || !manager) throw new Error('Not signed in');
 
@@ -287,8 +296,10 @@ class WatchTogether {
 
         const id = 'link' in item ? (await addLink(this.api, connectedId, item.link)).Id : item.id;
         const queue = manager.getQueueCore();
-        const isIdle = queue.isPlaylistEmpty() || (!linkStage.isOpen() && !manager.isPlaybackActive() && !queue.isStarting);
+        const isBusy = linkStage.isOpen() || manager.isPlaybackActive() || queue.isStarting || !!heldStart.getItem();
+        const isIdle = queue.isPlaylistEmpty() || !isBusy;
         if (isIdle) {
+            finishWriting();
             const startPositionTicks = 'link' in item ? item.link.startMs * TICKS_PER_MS : 0;
             await this.apiClient.requestSyncPlaySetNewQueue({ PlayingQueue: [ id ], PlayingItemPosition: 0, StartPositionTicks: startPositionTicks });
             return;
@@ -350,6 +361,7 @@ class WatchTogether {
 
     /** Notices when a step back that was meant for something else takes the film away. */
     private onMove(action: string, path: string) {
+        if (path === FILM_PATH || path === STAGE_PATH) quietKeys();
         if (path === FILM_PATH) {
             this.filmOpenedAt ??= Date.now();
             return;
@@ -384,7 +396,7 @@ class WatchTogether {
                     return;
                 }
                 try {
-                    await this.connect(groupId);
+                    await this.enter(groupId);
                     return;
                 } catch (err) {
                     const status = (err as { response?: { status?: number } }).response?.status;

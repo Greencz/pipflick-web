@@ -2648,6 +2648,8 @@
     "WatchTogetherCreateStart": "Create group and start watching",
     "WatchTogetherCreated": "Group created.",
     "WatchTogetherDecline": "No thanks",
+    "WatchTogetherHasStarted": "{0} has started",
+    "WatchTogetherIsWriting": "is still writing and will join after that",
     "WatchTogetherLater": "Later",
     "WatchTogetherInvitations": "Invitations",
     "WatchTogetherFailed": "That didn't work. Please try again.",
@@ -2704,9 +2706,11 @@
     "WatchTogetherHasToTap": "still has to tap “Tap to join”",
     "WatchTogetherPerhapsAd": "perhaps an ad",
     "WatchTogetherWaitingFor": "Waiting for {0}",
+    "WatchTogetherWatchNow": "Watch now",
     "WatchTogetherWatching": "Watching",
     "WatchTogetherWho": "Who do you want to watch with?",
     "WatchTogetherWith": "With {0}",
+    "WatchTogetherWriteOn": "Go on writing. It opens when you’ve finished.",
     "WatchTogetherYou": "{0} (you)",
     "WatchTogetherYourGroups": "Your groups"
 }

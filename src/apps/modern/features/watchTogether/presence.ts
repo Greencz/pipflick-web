@@ -198,17 +198,34 @@ export class PresenceTracker {
         });
     }
 
+    /** Nothing plays here yet, because somebody is writing. Whoever watches sees why this person is missing. */
+    reportWriting(groupMs: number, isPlaying: boolean) {
+        if (!this.manager) return;
+        this.send?.({
+            Key: this.key,
+            PositionTicks: Math.max(Math.round(groupMs * TICKS_PER_MS), 0),
+            When: this.manager.getTimeSyncCore().localDateToRemote(new Date()).toISOString(),
+            IsPlaying: isPlaying,
+            IsStalled: false,
+            IsBehind: false,
+            BufferedSeconds: 0,
+            Reason: 'Writing'
+        });
+    }
+
     receive(status: WatchStatus) {
         if (!this.manager) return;
         const id = status.UserId + status.Key;
         const old = this.heard.get(id);
         const now = Date.now();
+        // Whoever came in is there, and nothing explains it any more
+        const isKept = status.Reason === 'None' && old?.reason !== 'Writing';
         this.heard.set(id, {
             status,
             at: this.manager.getTimeSyncCore().remoteDateToLocal(new Date(status.When)).getTime(),
             heardAt: now,
-            reason: status.Reason === 'None' ? old?.reason ?? 'None' : status.Reason,
-            reasonAt: status.Reason === 'None' ? old?.reasonAt ?? 0 : now,
+            reason: isKept ? old?.reason ?? 'None' : status.Reason,
+            reasonAt: isKept ? old?.reasonAt ?? 0 : now,
             apartSince: old?.apartSince
         });
     }
@@ -262,7 +279,7 @@ export class PresenceTracker {
                 userId: status.UserId,
                 deviceName: status.DeviceName,
                 isMe,
-                behindSeconds: isKnown ? this.getLasting(heard, getBehindSeconds(groupPosition, position), now) : 0,
+                behindSeconds: isKnown && status.Reason !== 'Writing' ? this.getLasting(heard, getBehindSeconds(groupPosition, position), now) : 0,
                 progress: runTime ? Math.min(position / runTime, 1) : 0,
                 isStalled: isKnown && status.IsStalled,
                 isSilent: isKnown && age > SILENT_AFTER,
