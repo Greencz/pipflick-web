@@ -60,6 +60,9 @@
         justify-content: flex-start;
         gap: 0.5rem 0;
         margin: 0.9rem 0 0;
+
+        /* No room for the poster that is not there */
+        padding-inline: 0 !important;
         font-size: 100%;
     }
 
@@ -205,6 +208,38 @@
 
     .detailRibbon {
         margin-top: -5.5rem;
+    }
+}
+
+/* A phone held sideways shows the button to play without scrolling */
+@media (orientation: landscape) and (max-height: 499px) {
+    .layout-mobile .cinemaDetailPage {
+        .itemBackdrop {
+            height: 42vh;
+            height: 42svh;
+
+            /* The title is further up, where a light picture would swallow it */
+            &::before {
+                background:
+                    linear-gradient(90deg, rgba(var(--pf-shade), 0.7) 0, rgba(var(--pf-shade), 0) 60%),
+                    linear-gradient(180deg, rgba(var(--pf-shade), 0.75) 0, rgba(var(--pf-shade), 0) 8rem) !important;
+            }
+        }
+
+        h1.itemName {
+            margin-bottom: 0.1em;
+            font-size: 2rem;
+        }
+
+        .mainDetailButtons {
+            margin-top: 0.4rem;
+        }
+
+        .detailButton-main,
+        .btnWatchTogether {
+            flex: 0 0 auto;
+            margin-inline-end: 0.6rem !important;
+        }
     }
 }
 
