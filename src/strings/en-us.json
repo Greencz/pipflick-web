@@ -2384,7 +2384,7 @@
     "PlanOwnTime": "Everybody sees it in their own time.",
     "PlanSave": "Plan it and tell everybody",
     "PlanSaveChange": "Save and tell everybody",
-    "PlanSaved": "Planned. Everybody is told and gets a reminder 15 minutes before.",
+    "PlanSaved": "Planned. Everybody is told now and reminded shortly before.",
     "PlanShow": "Show",
     "PlanSilent": "No answer yet: {0}",
     "PlanStart": "Start now",
