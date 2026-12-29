@@ -1758,6 +1758,9 @@ export class PlaybackManager {
                 return;
             }
 
+            // Between two films there is nothing to change
+            if (!getPlayerData(player).streamInfo) return;
+
             params = params || {};
             const run = startRun;
 
