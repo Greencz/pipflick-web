@@ -17,7 +17,8 @@ import { findGroupOf, getGroupName, listNames } from './utils';
 
 interface NewGroupProps {
     groups: WatchGroup[]
-    people: WatchPerson[]
+    /** Unknown until the server answered. */
+    people?: WatchPerson[]
     item?: WatchItem
     isBusy: boolean
     onCreate: (userIds: string[], name: string) => void
@@ -55,7 +56,7 @@ const NewGroup: FC<NewGroupProps> = ({ groups, people, item, isBusy, onCreate, o
                 <Typography variant='h3' sx={{ mb: 1, fontSize: '1rem', color: 'text.secondary' }}>
                     {globalize.translate(groups.length ? 'WatchTogetherNewPeople' : 'WatchTogetherWho')}
                 </Typography>
-                <PeoplePicker people={people} selected={selected} onChange={setSelected} />
+                {people && <PeoplePicker people={people} selected={selected} onChange={setSelected} />}
             </Box>
             {existing && <Typography>{globalize.translate('WatchTogetherHaveGroup', getGroupName(existing, user?.Id))}</Typography>}
             {selected.length > 0 && !existing && (
@@ -63,11 +64,11 @@ const NewGroup: FC<NewGroupProps> = ({ groups, people, item, isBusy, onCreate, o
                     label={globalize.translate('WatchTogetherName')}
                     value={name}
                     onChange={onNameChange}
-                    helperText={globalize.translate('WatchTogetherNameHelp', listNames(people.filter(i => selected.includes(i.Id)).map(i => i.Name)))}
+                    helperText={globalize.translate('WatchTogetherNameHelp', listNames((people ?? []).filter(i => selected.includes(i.Id)).map(i => i.Name)))}
                     slotProps={{ htmlInput: { maxLength: MAX_NAME } }}
                 />
             )}
-            {people.length > 0 && (
+            {!!people?.length && (
                 <Box>
                     <Button type='submit' fullWidth variant='contained' size='large' disabled={isBusy || !selected.length} sx={{ minHeight: 52 }}>
                         {globalize.translate(label)}

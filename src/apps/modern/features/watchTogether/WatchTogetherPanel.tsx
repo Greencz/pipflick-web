@@ -160,7 +160,7 @@ const WatchTogetherPanel: FC = () => {
     const { api, user } = useApi();
     const { isPanelOpen, panelRequest, isLinkWanted, item, connectedId, panelGroupId, panelPage } = useWatchTogether();
     const { data: groups = [] } = useWatchGroups();
-    const { data: people = [] } = useWatchPeople(isPanelOpen);
+    const { data: people } = useWatchPeople(isPanelOpen);
     const { panel } = useSlots();
     const navigate = useNavigate();
 
