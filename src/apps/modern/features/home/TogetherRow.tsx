@@ -54,20 +54,21 @@ const GroupCard: FC<{ group: WatchGroup, item?: BaseItemDto }> = ({ group, item 
     const { Plan: plan } = group;
     const isAsked = !!plan && getMyAnswer(plan, user?.Id) === undefined;
 
+    const chooseLabel = group.SuggestionCount ? globalize.translate('ChooseCount', group.SuggestionCount) : globalize.translate('Choose');
     // At most two, the most urgent first
     const actions = [
-        isNow && { key: 'start', label: globalize.translate(plan!.Pick ? 'PlanStart' : 'Choose'), onClick: onStart },
+        isNow && { key: 'start', label: plan!.Pick ? globalize.translate('PlanStart') : chooseLabel, onClick: onStart },
         isLive && { key: 'join', label: globalize.translate('WatchTogetherJoin'), onClick: onContinue },
         !isNow && !isLive && isAsked && { key: 'answer', label: globalize.translate('PlanAsk'), onClick: onOpen },
-        !!group.SuggestionCount && { key: 'choose', label: globalize.translate('ChooseCount', group.SuggestionCount), onClick: onVote },
+        !!group.SuggestionCount && (!isNow || !!plan!.Pick) && { key: 'choose', label: chooseLabel, onClick: onVote },
         !isLive && group.ItemId && !plan && { key: 'continue', label: globalize.translate('WatchTogetherContinue'), onClick: onContinue },
         !isNow && !isLive && !!plan && !isAsked && { key: 'open', label: globalize.translate('PlanShow'), onClick: onOpen }
     ].filter(i => !!i).slice(0, 2);
     const buttons = actions.map(({ key, label, onClick }, i) => (
         <button key={key} type='button' className={`togetherCard-action${i ? ' togetherCard-second' : ''}`} disabled={isBusy} onClick={onClick}>{label}</button>
     ));
-    // Long words on a button leave no room for the name beside it
-    const isBelow = actions.length > 1 || actions[0]?.key === 'choose';
+    // Long words on a button leave no room beside it for the name, or for the time of a plan
+    const isBelow = !!plan || actions.length > 1 || actions[0]?.key === 'choose';
 
     return (
         <li className={`togetherCard${isBelow ? ' togetherCard-group' : ''}`}>

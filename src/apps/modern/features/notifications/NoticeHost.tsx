@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 
 import toast from 'components/toast/toast';
 import { useApi } from 'hooks/useApi';
+import globalize from 'lib/globalize';
 
 import { loadGroups } from '../watchTogether/api';
 import { useWatchTogether } from '../watchTogether/useWatchTogether';
@@ -13,7 +14,7 @@ import { getUnreadCount, markRead, markShown, refreshNotices, useNotices } from 
 import { isAbout } from './describe';
 import { closeRead, refreshPush } from './push';
 import type { Notice, NoticeUpdate } from './types';
-import { getNoticeText } from './utils';
+import { getNoticeText, openNotice } from './utils';
 
 /** A card in the corner asks about these already, with buttons to join. */
 const hasCard = ({ Event }: Notice) => Event === 'GroupInvited' || Event === 'GroupStarted';
@@ -34,6 +35,9 @@ const isSaidElsewhere = async (notice: Notice, userId: string) => {
     return groups.some(group => group.Id === Details.TargetId && !group.IsJoined);
 };
 
+/** Opens over whatever is on the screen, so nobody loses a film by pressing the message. */
+const isPressable = ({ Kind, Event, Details }: Notice) => !!Details.TargetId && Event !== 'PlanCancelled' && (Kind === 'Group' || Kind === 'Plan');
+
 /** Says what just happened, and knows what was seen. Present on every page, also in the player. */
 const NoticeHost: FC = () => {
     const { api, __legacyApiClient__: apiClient, user } = useApi();
@@ -51,11 +55,19 @@ const NoticeHost: FC = () => {
             // eslint-disable-next-line compat/compat -- where it is missing, the page counts as visible
             if (!added || document.hidden) return;
             isSaidElsewhere(added, userId).then(isSaid => {
-                if (!isSaid) toast(getNoticeText(added));
+                if (isSaid) return;
+                const text = getNoticeText(added);
+                toast(isPressable(added) ? {
+                    text,
+                    action: globalize.translate(added.Event === 'ChoiceStarted' ? 'NoticeVote' : 'PlanShow'),
+                    onAction: () => {
+                        openNotice(api, added, navigate, userId).catch((err: unknown) => console.warn('[Notifications] could not open it', err));
+                    }
+                } : text);
             }).catch((err: unknown) => console.warn('[Notifications] could not announce it', err));
             markShown(api, [ added.Id ]).catch((err: unknown) => console.debug('[Notifications] could not tell that it was seen', err));
         });
-    }, [ api, apiClient, userId ]);
+    }, [ api, apiClient, navigate, userId ]);
 
     useEffect(() => {
         if (!api || !userId) return;

@@ -34,6 +34,11 @@ const PlanCard: FC<PlanCardProps> = ({ group, plan, onChange }) => {
     const [ isBusy, setIsBusy ] = useState(false);
     const [ hasFailed, setHasFailed ] = useState(false);
     const isNow = usePlanTime(plan);
+    const answer = getMyAnswer(plan, user?.Id);
+    // Without a title, choosing one is what comes next. Whoever did not answer yet does that first
+    const hasStep = isNow || plan.IsOpen;
+    const isStep = isNow || answer === true;
+    const chooseLabel = group.SuggestionCount ? globalize.translate('ChooseCount', group.SuggestionCount) : globalize.translate('Choose');
 
     const run = useCallback((action: () => Promise<void>) => {
         setIsBusy(true);
@@ -75,12 +80,12 @@ const PlanCard: FC<PlanCardProps> = ({ group, plan, onChange }) => {
                     ))}
                 </Box>
                 {hasFailed && <Alert severity='error'>{globalize.translate('WatchTogetherFailed')}</Alert>}
-                {isNow && (
-                    <Button variant='contained' size='large' onClick={onStart} disabled={isBusy} sx={{ minHeight: 56, overflowWrap: 'anywhere' }}>
-                        {plan.Pick ? globalize.translate('ChoosePlay', plan.Pick.Name) : globalize.translate('Choose')}
+                {hasStep && (
+                    <Button variant={isStep ? 'contained' : 'outlined'} size='large' onClick={onStart} disabled={isBusy} sx={{ minHeight: 56, overflowWrap: 'anywhere' }}>
+                        {plan.Pick ? globalize.translate('ChoosePlay', plan.Pick.Name) : chooseLabel}
                     </Button>
                 )}
-                {(!isNow || getMyAnswer(plan, user?.Id) === undefined) && <PlanAnswer groupId={group.Id} answer={getMyAnswer(plan, user?.Id)} />}
+                <PlanAnswer groupId={group.Id} answer={answer} isQuiet={hasStep && isStep} />
                 <Stack direction='row' spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
                     <Button color='inherit' onClick={onChange} disabled={isBusy} sx={{ flexGrow: 1, minHeight: 44 }}>{globalize.translate('PlanChange')}</Button>
                     <Button color='error' variant={isCancelling ? 'contained' : 'text'} onClick={onCancel} disabled={isBusy} sx={{ flexGrow: 1, minHeight: 44, ...(isCancelling ? {} : { color: '#ff9a92' }) }}>

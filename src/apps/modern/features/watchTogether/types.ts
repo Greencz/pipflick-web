@@ -69,6 +69,8 @@ export interface WatchUpdate {
     Status?: WatchStatus | null
     Message?: WatchMessage | null
     Reaction?: Reaction | null
+    /** What the group chose to watch after this. */
+    NextTitle?: string | null
 }
 
 export type DelayReason = 'None' | 'Connection' | 'Server' | 'Device' | 'Ad' | 'Error' | 'Blocked';

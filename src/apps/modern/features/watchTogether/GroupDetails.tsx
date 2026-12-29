@@ -24,7 +24,7 @@ import PeoplePicker from './PeoplePicker';
 import PersonDot from './PersonDot';
 import PlanCard from './plan/PlanCard';
 import type { BehindMode, WatchGroup, WatchGroupMember, WatchItem } from './types';
-import { getStartLabel, listNames } from './utils';
+import { getStartLabel, isOthersLive, listNames } from './utils';
 
 const BEHIND_MODES: { mode: BehindMode, label: string, help: string }[] = [
     { mode: 'PauseEveryone', label: 'WatchTogetherPauseEveryone', help: 'WatchTogetherPauseEveryoneHelp' },
@@ -32,9 +32,11 @@ const BEHIND_MODES: { mode: BehindMode, label: string, help: string }[] = [
     { mode: 'ShowOnly', label: 'WatchTogetherShowOnly', help: 'WatchTogetherShowOnlyHelp' }
 ];
 
-const getStatus = (member: WatchGroupMember) => {
+/** What to say beside somebody. Whoever looks at this knows about themselves, and while nothing plays nobody is missing. */
+const getStatus = (member: WatchGroupMember, isLive: boolean, userId?: string) => {
     if (member.IsConnected) return 'WatchTogetherWatching';
-    return member.IsJoined ? 'WatchTogetherAway' : 'WatchTogetherInvited';
+    if (!member.IsJoined) return 'WatchTogetherInvited';
+    return isLive && member.UserId !== userId ? 'WatchTogetherAway' : undefined;
 };
 
 interface GroupDetailsProps {
@@ -58,6 +60,23 @@ interface GroupDetailsProps {
     onError: () => void
 }
 
+/** Starts, joins or goes on, or leads to a film. */
+const MainButton: FC<Pick<GroupDetailsProps, 'group' | 'item' | 'isBusy' | 'onStart' | 'onChooseFilm'>> = ({ group, item, isBusy, onStart, onChooseFilm }) => {
+    const { user } = useApi();
+    const onStartClick = useCallback(() => onStart(group.Id, item), [ group.Id, item, onStart ]);
+    const label = getStartLabel(group, item, user?.Id);
+    // What was planned is what comes next, except for joining those who watch already
+    const isSecond = !!group.Plan && !item && !isOthersLive(group, user?.Id);
+    const look = { variant: isSecond ? 'outlined' : 'contained', size: 'large', sx: { minHeight: isSecond ? 48 : 52 } } as const;
+    if (label) return <Button {...look} onClick={onStartClick} disabled={isBusy}>{globalize.translate(label)}</Button>;
+    return (
+        <Stack spacing={1}>
+            <Button {...look} onClick={onChooseFilm}>{globalize.translate('WatchTogetherChooseFilm')}</Button>
+            <Typography variant='body2' sx={{ color: 'text.secondary', textAlign: 'center' }}>{globalize.translate('WatchTogetherChooseFilmHelp')}</Typography>
+        </Stack>
+    );
+};
+
 /** Who is in a group, its settings, and the way out. */
 const GroupDetails: FC<GroupDetailsProps> = ({ group, item, isNew, isInvitationWanted, isConnected, isBusy, onStart, onChooseFilm, onLink, onChoose, onPlan, onLeft, onError }) => {
     const { api, user } = useApi();
@@ -79,7 +98,6 @@ const GroupDetails: FC<GroupDetailsProps> = ({ group, item, isNew, isInvitationW
         void run(updateGroup(api!, group.Id, group.Name ?? null, e.target.value as BehindMode));
     }, [ api, group, run ]);
     const onNameSave = useCallback((name: string | null) => run(updateGroup(api!, group.Id, name, group.BehindMode)), [ api, group, run ]);
-    const onStartClick = useCallback(() => onStart(group.Id, item), [ group.Id, item, onStart ]);
     const onInviteClick = useCallback(() => {
         if (!isInviting) {
             setIsInviting(true);
@@ -98,7 +116,6 @@ const GroupDetails: FC<GroupDetailsProps> = ({ group, item, isNew, isInvitationW
         void run(leaveGroup(api!, group.Id)).then(onLeft);
     }, [ api, group.Id, isLeaving, onLeft, run ]);
 
-    const startLabel = getStartLabel(group, item, user?.Id);
     const invited = group.Members.filter(member => !member.IsJoined).map(member => member.Name);
 
     return (
@@ -110,36 +127,32 @@ const GroupDetails: FC<GroupDetailsProps> = ({ group, item, isNew, isInvitationW
                 </Alert>
             )}
             {group.Plan && <PlanCard group={group} plan={group.Plan} onChange={onPlan} />}
-            {!isConnected && (startLabel ? (
-                <Button variant='contained' size='large' onClick={onStartClick} disabled={isBusy} sx={{ minHeight: 52 }}>{globalize.translate(startLabel)}</Button>
-            ) : (
-                <Stack spacing={1}>
-                    <Button variant='contained' size='large' onClick={onChooseFilm} sx={{ minHeight: 52 }}>{globalize.translate('WatchTogetherChooseFilm')}</Button>
-                    <Typography variant='body2' sx={{ color: 'text.secondary', textAlign: 'center' }}>{globalize.translate('WatchTogetherChooseFilmHelp')}</Typography>
-                </Stack>
-            ))}
+            {!isConnected && <MainButton group={group} item={item} isBusy={isBusy} onStart={onStart} onChooseFilm={onChooseFilm} />}
             {!isConnected && !item && (
                 <Button variant='outlined' size='large' startIcon={<AddLink />} onClick={onLink} disabled={isBusy} sx={{ minHeight: 48 }}>{globalize.translate('WatchLink')}</Button>
             )}
-            <Stack direction='row' spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
-                <Button variant='outlined' size='large' startIcon={<HowToVote />} onClick={onChoose} sx={{ flex: '1 1 auto', minHeight: 48 }}>
-                    {group.SuggestionCount ? globalize.translate('ChooseCount', group.SuggestionCount) : globalize.translate('Choose')}
-                </Button>
-                {!group.Plan && (
-                    <Button variant='outlined' size='large' startIcon={<Event />} onClick={onPlan} sx={{ flex: '1 1 auto', minHeight: 48 }}>{globalize.translate('Plan')}</Button>
-                )}
-            </Stack>
+            {/* A plan without a title has the first button itself, and no second one is needed */}
+            {!group.Plan?.IsOpen && (
+                <Stack direction='row' spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
+                    <Button variant='outlined' size='large' startIcon={<HowToVote />} onClick={onChoose} sx={{ flex: '1 1 auto', minHeight: 48 }}>
+                        {group.SuggestionCount ? globalize.translate('ChooseCount', group.SuggestionCount) : globalize.translate('Choose')}
+                    </Button>
+                    {!group.Plan && (
+                        <Button variant='outlined' size='large' startIcon={<Event />} onClick={onPlan} sx={{ flex: '1 1 auto', minHeight: 48 }}>{globalize.translate('Plan')}</Button>
+                    )}
+                </Stack>
+            )}
             {/* The page of links shows it anyway */}
             {isConnected && !panel && <UpNext group={group} />}
             <Stack spacing={1.5}>
-                {group.Members.map(member => (
+                {group.Members.map(member => ({ member, status: getStatus(member, group.IsLive, user?.Id) })).map(({ member, status }) => (
                     <Stack key={member.UserId} direction='row' spacing={1.5} sx={{ alignItems: 'center' }}>
                         <PersonDot name={member.Name} color={member.Color} isDimmed={!member.IsConnected} />
                         <Typography noWrap sx={{ flexGrow: 1 }}>
                             {member.UserId === user?.Id ? globalize.translate('WatchTogetherYou', member.Name) : member.Name}
                         </Typography>
                         <Typography variant='body2' sx={{ color: 'text.secondary', whiteSpace: 'nowrap' }}>
-                            {globalize.translate(getStatus(member))}
+                            {status && globalize.translate(status)}
                         </Typography>
                     </Stack>
                 ))}

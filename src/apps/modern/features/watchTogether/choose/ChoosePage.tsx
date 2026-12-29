@@ -99,6 +99,13 @@ const ChoosePage: FC<ChoosePageProps> = ({ group, item, isConnected, onPlanned }
         setProblem(found ?? 'Failed');
     }, []);
 
+    /** The posters are far below the place where the page says what went wrong. */
+    const failIdea = useCallback((err: unknown) => {
+        const found = getProblem(err);
+        if (!found) console.error('[ChoosePage] could not suggest it', err);
+        toast(globalize.translate(found ? `WatchLinkProblem${found}` : 'WatchTogetherFailed'));
+    }, []);
+
     const add = useCallback(async (pick: NewPick, name: string) => {
         setProblem(undefined);
         setIsBusy(true);
@@ -123,8 +130,8 @@ const ChoosePage: FC<ChoosePageProps> = ({ group, item, isConnected, onPlanned }
         takeBack(api!, group.Id, id).catch(fail);
     }, [ api, fail, group.Id ]);
 
-    /** Ends the vote and does something with the winner. */
-    const end = useCallback((action: (winner: WatchPick) => Promise<void>) => {
+    /** Ends the vote and does something with the winner. Returns whether it has to wait. */
+    const end = useCallback((action: (winner: WatchPick) => Promise<boolean>) => {
         setIsBusy(true);
         setProblem(undefined);
         decide(api!, group.Id, leaders.map(i => i.Id)).then(async winner => {
@@ -132,15 +139,16 @@ const ChoosePage: FC<ChoosePageProps> = ({ group, item, isConnected, onPlanned }
                 setProblem('Changed');
                 return;
             }
-            await action(winner);
+            const isNext = await action(winner);
             // It plays or is planned already, so what is left of the vote does not matter any more
-            finish(api!, group.Id).catch((err: unknown) => console.warn('[ChoosePage] could not clear the vote', err));
+            finish(api!, group.Id, isNext).catch((err: unknown) => console.warn('[ChoosePage] could not clear the vote', err));
         }).catch(fail).finally(() => setIsBusy(false));
     }, [ api, fail, group.Id, leaders ]);
     const onPlay = useCallback(() => end(async winner => {
         const isNext = await startPick(api!, userId, group.Id, winner);
         watchTogether.closePanel();
         toast(globalize.translate(isNext ? 'ChooseIsNext' : 'ChooseWon', winner.Name));
+        return isNext;
     }), [ api, end, group.Id, userId ]);
 
     const { Plan: plan } = group;
@@ -150,6 +158,7 @@ const ChoosePage: FC<ChoosePageProps> = ({ group, item, isConnected, onPlanned }
         await setPlan(api!, group.Id, new Date(StartsAt), toNewPick(winner));
         toast(globalize.translate('ChoosePlanned', winner.Name, describeTime(StartsAt)));
         onPlanned();
+        return false;
     }), [ api, end, group.Id, onPlanned, plan ]);
     const labels = getLabels(leaders, isOverThere, isAhead ? plan?.StartsAt : undefined);
     const planned = isAhead ? plan?.Pick?.Name : undefined;
@@ -200,7 +209,7 @@ const ChoosePage: FC<ChoosePageProps> = ({ group, item, isConnected, onPlanned }
                     {isItemNew && (
                         <Button variant='outlined' size='large' onClick={onItem} disabled={isBusy} sx={{ minHeight: 48 }}>{globalize.translate('ChooseSuggestTitle', item.name)}</Button>
                     )}
-                    <PickIdeas group={group} takenIds={ids} isBusy={isBusy} onPick={add} onError={fail} />
+                    <PickIdeas group={group} takenIds={ids} isBusy={isBusy} onPick={add} onError={failIdea} />
                 </Stack>
             )}
         </Stack>

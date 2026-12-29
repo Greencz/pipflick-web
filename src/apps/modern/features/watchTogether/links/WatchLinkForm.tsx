@@ -1,3 +1,4 @@
+import type { Api } from '@jellyfin/sdk/lib/api';
 import type { BaseItemDto } from '@jellyfin/sdk/lib/generated-client/models/base-item-dto';
 import { BaseItemKind } from '@jellyfin/sdk/lib/generated-client/models/base-item-kind';
 import { ItemSortBy } from '@jellyfin/sdk/lib/generated-client/models/item-sort-by';
@@ -14,9 +15,12 @@ import React, { type ChangeEvent, type ClipboardEvent, type FC, type FormEvent, 
 
 import { useApi } from 'hooks/useApi';
 import globalize from 'lib/globalize';
+import { queryClient } from 'utils/query/queryClient';
 
 import { findAddresses } from './address';
 import { checkLink } from './checkLink';
+import { findMeant, isName } from './names';
+import NotInLibrary from './NotInLibrary';
 import { type CheckedLink, getProblem, type LinkProblem } from './types';
 
 const MIN_SEARCH = 2;
@@ -36,23 +40,19 @@ const getFilmName = ({ Name, ProductionYear, SeriesName }: BaseItemDto) => {
     return ProductionYear ? `${Name} (${ProductionYear})` : Name;
 };
 
-const useFilms = (search: string, hasSeries?: boolean) => {
-    const { api, user } = useApi();
-    return useQuery({
-        queryKey: [ 'WatchTogether', 'Films', user?.Id, search, !!hasSeries ],
-        queryFn: async ({ signal }) => (await getLibraryApi(api!).getItems({
-            userId: user!.Id,
-            searchTerm: search,
-            includeItemTypes: hasSeries ?
-                [ BaseItemKind.Movie, BaseItemKind.Series, BaseItemKind.Video ] :
-                [ BaseItemKind.Movie, BaseItemKind.Episode, BaseItemKind.Video ],
-            sortBy: [ ItemSortBy.SortName ],
-            recursive: true,
-            limit: MAX_HITS
-        }, { signal })).data.Items ?? [],
-        enabled: !!api && !!user && search.length >= MIN_SEARCH
-    });
-};
+const getFilmsQuery = (search: string, api?: Api, userId?: string, hasSeries?: boolean) => ({
+    queryKey: [ 'WatchTogether', 'Films', userId, search, !!hasSeries ],
+    queryFn: async ({ signal }: { signal: AbortSignal }) => (await getLibraryApi(api!).getItems({
+        userId,
+        searchTerm: search,
+        includeItemTypes: hasSeries ?
+            [ BaseItemKind.Movie, BaseItemKind.Series, BaseItemKind.Video ] :
+            [ BaseItemKind.Movie, BaseItemKind.Episode, BaseItemKind.Video ],
+        sortBy: [ ItemSortBy.SortName ],
+        recursive: true,
+        limit: MAX_HITS
+    }, { signal })).data.Items ?? []
+});
 
 const FilmHit: FC<{ item: BaseItemDto, isBusy: boolean, onAdd: (id: string, name: string) => void }> = ({ item, isBusy, onAdd }) => {
     const onClick = useCallback(() => onAdd(item.Id!, item.Name ?? ''), [ item, onAdd ]);
@@ -62,6 +62,11 @@ const FilmHit: FC<{ item: BaseItemDto, isBusy: boolean, onAdd: (id: string, name
             <Button variant='outlined' disabled={isBusy} onClick={onClick} sx={{ flexShrink: 0, minHeight: 44 }}>{globalize.translate('WatchLinkAdd')}</Button>
         </Stack>
     );
+};
+
+const getProblemText = (problem: LinkProblem | 'NotAdded' | 'Several') => {
+    if (problem === 'NotAdded') return globalize.translate('WatchTogetherFailed');
+    return globalize.translate(problem === 'Several' ? 'WatchLinkSeveral' : `WatchLinkProblem${problem}`);
 };
 
 interface WatchLinkFormProps {
@@ -77,13 +82,14 @@ interface WatchLinkFormProps {
 
 /** A field for an address. Tries it here first, so that nobody in the group gets something that can't play. */
 const WatchLinkForm: FC<WatchLinkFormProps> = ({ onLink, onFilm, hasSeries, isWanted }) => {
+    const { api, user } = useApi();
     const [ text, setText ] = useState('');
     const [ isBusy, setIsBusy ] = useState(false);
-    const [ problem, setProblem ] = useState<LinkProblem | 'NotAdded'>();
+    const [ problem, setProblem ] = useState<LinkProblem | 'NotAdded' | 'Several'>();
     const place = useRef<HTMLDivElement>(null);
     const input = useRef<HTMLInputElement>(null);
-    const search = onFilm && !findAddresses(text).length ? text.trim() : '';
-    const { data: films } = useFilms(search, hasSeries);
+    const search = onFilm && !findAddresses(text).length && isName(text) ? text.trim() : '';
+    const { data: films } = useQuery({ ...getFilmsQuery(search, api, user?.Id, hasSeries), enabled: !!api && !!user && search.length >= MIN_SEARCH });
 
     useEffect(() => {
         if (isWanted && hasKeyboard()) input.current?.focus();
@@ -126,9 +132,21 @@ const WatchLinkForm: FC<WatchLinkFormProps> = ({ onLink, onFilm, hasSeries, isWa
     const onSubmit = useCallback((e: FormEvent) => {
         e.preventDefault();
         if (isBusy || !text.trim() || !place.current) return;
+        if (search) {
+            // Whoever is quick presses Enter before the list is there
+            queryClient.fetchQuery(getFilmsQuery(search, api, user?.Id, hasSeries)).then(found => {
+                const film = findMeant(found, search);
+                if (film) return run(() => onFilm!(film.Id!, film.Name ?? ''));
+                if (found.length) setProblem('Several');
+            }).catch((err: unknown) => {
+                console.error('[WatchLinkForm] could not look for it', err);
+                setProblem('NotAdded');
+            });
+            return;
+        }
         const checked = checkLink(text, place.current);
         void run(async () => onLink(await checked));
-    }, [ isBusy, onLink, run, text ]);
+    }, [ api, hasSeries, isBusy, onFilm, onLink, run, search, text, user?.Id ]);
     const onAddFilm = useCallback((id: string, name: string) => {
         void run(() => onFilm!(id, name));
     }, [ onFilm, run ]);
@@ -150,7 +168,7 @@ const WatchLinkForm: FC<WatchLinkFormProps> = ({ onLink, onFilm, hasSeries, isWa
                 disabled={isBusy}
                 autoComplete='off'
                 helperText={globalize.translate('WatchLinkHelp')}
-                slotProps={{ htmlInput: { 'data-takes-letters': true, inputMode: 'url', autoCapitalize: 'none', autoCorrect: 'off', spellCheck: false } }}
+                slotProps={{ htmlInput: { 'data-takes-letters': true, inputMode: onFilm ? 'text' : 'url', autoCapitalize: 'none', autoCorrect: 'off', spellCheck: false } }}
             />
             <Stack direction='row' spacing={1}>
                 {canPaste && (
@@ -162,9 +180,10 @@ const WatchLinkForm: FC<WatchLinkFormProps> = ({ onLink, onFilm, hasSeries, isWa
                     {globalize.translate(isBusy ? 'WatchLinkTrying' : 'WatchLinkAdd')}
                 </Button>
             </Stack>
-            {problem && <Alert severity='error'>{globalize.translate(problem === 'NotAdded' ? 'WatchTogetherFailed' : `WatchLinkProblem${problem}`)}</Alert>}
+            {problem && <Alert severity={problem === 'Several' ? 'info' : 'error'}>{getProblemText(problem)}</Alert>}
             {/* Video sites want to be seen while they play */}
             <Box ref={place} sx={{ position: 'relative', overflow: 'hidden', width: '100%', height: isBusy ? 200 : 0, borderRadius: 2, bgcolor: '#000' }} />
+            {!isBusy && !!search && films?.length === 0 && <NotInLibrary name={search} />}
             {!isBusy && films?.map(item => <FilmHit key={item.Id} item={item} isBusy={isBusy} onAdd={onAddFilm} />)}
         </Stack>
     );

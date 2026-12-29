@@ -74,4 +74,16 @@ export const decide = async (api: Api, groupId: string, leadingIds: string[]) =>
     }
 };
 
-export const finish = (api: Api, groupId: string) => request<void>(api, 'POST', `Groups/${groupId}/Suggestions/Finish`);
+/** The others only see what plays, so with isNext the server tells them what comes after it. */
+export const finish = (api: Api, groupId: string, isNext: boolean) => request<void>(api, 'POST', `Groups/${groupId}/Suggestions/Finish?isNext=${isNext}`);
+
+/** Those of the titles that everybody in the group may watch. */
+export const useWatchable = (groupId: string, itemIds: string[]) => {
+    const { api } = useApi();
+    return useQuery({
+        queryKey: [ ...GROUPS_KEY, 'Watchable', groupId, itemIds ],
+        queryFn: () => request<string[]>(api!, 'POST', `Groups/${groupId}/Watchable`, itemIds),
+        staleTime: 60 * 1000,
+        enabled: !!api && itemIds.length > 0
+    });
+};

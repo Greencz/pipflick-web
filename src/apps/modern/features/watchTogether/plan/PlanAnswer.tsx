@@ -14,11 +14,13 @@ interface PlanAnswerProps {
     /** What was said before. */
     answer?: boolean
     isSmall?: boolean
+    /** Another button is the next step, and this is only for changing one's mind. */
+    isQuiet?: boolean
     onAnswered?: (isComing: boolean) => void
 }
 
 /** Whether somebody comes. Anybody can change their mind. */
-const PlanAnswer: FC<PlanAnswerProps> = ({ groupId, answer, isSmall, onAnswered }) => {
+const PlanAnswer: FC<PlanAnswerProps> = ({ groupId, answer, isSmall, isQuiet, onAnswered }) => {
     const { api } = useApi();
     const [ isBusy, setIsBusy ] = useState(false);
     const say = useCallback((isComing: boolean) => {
@@ -36,7 +38,7 @@ const PlanAnswer: FC<PlanAnswerProps> = ({ groupId, answer, isSmall, onAnswered 
     const minHeight = isSmall ? 44 : 48;
     return (
         <Stack direction='row' spacing={1} useFlexGap sx={{ flexGrow: 1, flexWrap: 'wrap' }}>
-            <Button variant={answer === false ? 'outlined' : 'contained'} size='large' aria-pressed={answer === true} startIcon={answer === true ? <Check /> : undefined} onClick={onYes} disabled={isBusy} sx={{ flexGrow: 1, minHeight }}>
+            <Button variant={answer === false || isQuiet ? 'outlined' : 'contained'} size='large' aria-pressed={answer === true} startIcon={answer === true ? <Check /> : undefined} onClick={onYes} disabled={isBusy} sx={{ flexGrow: 1, minHeight }}>
                 {globalize.translate('PlanYes')}
             </Button>
             <Button variant={answer === false ? 'contained' : 'outlined'} size='large' aria-pressed={answer === false} startIcon={answer === false ? <Check /> : undefined} onClick={onNo} disabled={isBusy} sx={{ flexGrow: 1, minHeight }}>

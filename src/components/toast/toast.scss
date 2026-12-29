@@ -66,3 +66,28 @@
     opacity: 0;
     transition: opacity 0.3s ease-out;
 }
+
+.toast-button {
+    display: flex;
+    gap: 1rem;
+    align-items: center;
+    max-width: 100%;
+    min-height: 48px;
+    border: 0;
+    font-family: inherit;
+    line-height: inherit;
+    text-align: start;
+    cursor: pointer;
+
+    &:focus-visible {
+        outline: 3px solid #fff;
+        outline-offset: 2px;
+    }
+}
+
+.toast-action {
+    flex-shrink: 0;
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+}

@@ -161,6 +161,7 @@ const WatchTogetherHost: FC = () => {
             if (update?.Status) presence.receive(update.Status);
             else if (update?.Message) receiveMessage(update.GroupId, update.Message);
             else if (update?.Reaction) receiveReaction(update.Reaction);
+            else if (update?.NextTitle) toast(globalize.translate('ChooseIsNext', update.NextTitle));
             else void refreshGroups();
         });
         // The browser keeps the list over a refresh, and a group in it may be gone by now

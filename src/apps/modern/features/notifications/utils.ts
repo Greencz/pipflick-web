@@ -30,7 +30,8 @@ const openGroup = async (api: Api, notice: Notice, userId?: string) => {
         return;
     }
     const isVote = notice.Event === 'ChoiceStarted';
-    if (!isVote && group.IsJoined && group.IsLive && getWatchingNames(group, userId).length) await watchTogether.open(group.Id);
+    const isHere = watchTogether.getState().connectedId === group.Id;
+    if (!isVote && !isHere && group.IsJoined && group.IsLive && getWatchingNames(group, userId).length) await watchTogether.open(group.Id);
     else watchTogether.openPanel(undefined, group.Id, isVote ? 'choose' : undefined);
 };
 

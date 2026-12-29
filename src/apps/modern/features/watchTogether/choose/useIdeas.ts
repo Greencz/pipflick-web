@@ -12,8 +12,14 @@ import type { SavedList } from 'apps/modern/features/social/types';
 import { useApi } from 'hooks/useApi';
 
 import type { WatchGroup } from '../types';
+import { useWatchable } from './api';
 
 const MAX_IDEAS = 12;
+/** Some of them are not for everybody. */
+const UNSEEN = 5 * MAX_IDEAS;
+
+/** The server writes ids with and without dashes. */
+const toKey = (id: string) => id.replace(/-/g, '').toLowerCase();
 
 /** What is on a list shared with somebody in the group. That is what they saved it for. */
 export const getSavedIds = (lists: SavedList[], group: WatchGroup, userId?: string) => {
@@ -33,28 +39,33 @@ const useUnseenFilms = () => {
             sortBy: [ ItemSortBy.DateCreated ],
             sortOrder: [ SortOrder.Descending ],
             recursive: true,
-            limit: 2 * MAX_IDEAS
+            limit: UNSEEN
         }, { signal })).data.Items ?? [],
         enabled: !!api && !!user
     });
 };
 
-/** Titles to suggest without typing: what the group saved together first, then something new. */
+/** Titles to suggest without typing: what the group saved together first, then something new. Only what everybody may watch. */
 export const useIdeas = (group: WatchGroup, suggestedIds: string[]) => {
     const { user } = useApi();
     const { data: lists } = useLists();
     const savedIds = useMemo(() => lists && getSavedIds(lists, group, user?.Id).slice(0, 2 * MAX_IDEAS), [ lists, group, user?.Id ]);
     const { data: saved } = useItems(savedIds);
     const { data: unseen } = useUnseenFilms();
+    const ids = useMemo(() => (unseen ? [ ...new Set([ ...(savedIds ?? []), ...unseen.map(i => i.Id!) ]) ] : []), [ savedIds, unseen ]);
+    const { data: watchable, isError } = useWatchable(group.Id, ids);
 
     return useMemo(() => {
+        // Nothing that disappears again a moment later
+        if (!watchable && !isError) return { saved: [], unseen: [] };
+        const allowed = watchable && new Set(watchable.map(toKey));
         const taken = new Set(suggestedIds);
         const pick = (items: BaseItemDto[] = []) => items.filter(item => {
-            if (!item.Id || taken.has(item.Id)) return false;
+            if (!item.Id || taken.has(item.Id) || allowed?.has(toKey(item.Id)) === false) return false;
             taken.add(item.Id);
             return true;
         });
         const fromLists = pick(saved).slice(0, MAX_IDEAS);
         return { saved: fromLists, unseen: pick(unseen).slice(0, Math.max(3, MAX_IDEAS - fromLists.length)) };
-    }, [ saved, suggestedIds, unseen ]);
+    }, [ isError, saved, suggestedIds, unseen, watchable ]);
 };
