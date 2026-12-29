@@ -140,7 +140,7 @@ interface PageOfGroupProps extends ComponentProps<typeof GroupDetails> {
 /** A group, or what it plans and votes about. */
 const PageOfGroup: FC<PageOfGroupProps> = ({ page, onClosePage, ...props }) => {
     const { group, item, isConnected } = props;
-    if (page === 'choose') return <ChoosePage group={group} item={item} isConnected={isConnected} />;
+    if (page === 'choose') return <ChoosePage group={group} item={item} isConnected={isConnected} onPlanned={onClosePage} />;
     if (page === 'plan') return <PlanPage group={group} item={item} onDone={onClosePage} />;
     return <GroupDetails {...props} />;
 };
@@ -155,7 +155,7 @@ const getTitle = (userId?: string, group?: WatchGroup, page?: PanelPage | 'link'
 /** Everything about watching together: pick people, start, and look after a group. */
 const WatchTogetherPanel: FC = () => {
     const { api, user } = useApi();
-    const { isPanelOpen, isLinkWanted, item, connectedId, panelGroupId, panelPage } = useWatchTogether();
+    const { isPanelOpen, panelRequest, isLinkWanted, item, connectedId, panelGroupId, panelPage } = useWatchTogether();
     const { data: groups = [] } = useWatchGroups();
     const { data: people = [] } = useWatchPeople(isPanelOpen);
     const { panel } = useSlots();
@@ -185,7 +185,7 @@ const WatchTogetherPanel: FC = () => {
         setHasFailed(false);
         // Only where to start, connecting later must not switch the page
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [ isPanelOpen ]);
+    }, [ isPanelOpen, panelRequest ]);
 
     // A group of one is only worth showing while it plays, or while somebody can still come
     const joined = groups.filter(group => group.IsJoined && (group.Members.length > 1 || group.HasInvitation || group.Id === connectedId || group.Id === detailsId));
@@ -195,9 +195,10 @@ const WatchTogetherPanel: FC = () => {
     const openPage = !isLinkOpen && details ? page : undefined;
 
     const isListed = isPanelOpen && !isLinkOpen && !details;
+    const shownId = isPanelOpen && !isLinkOpen ? details?.Id : undefined;
     useEffect(() => {
-        setSlots({ isListed });
-    }, [ isListed ]);
+        setSlots({ isListed, shownId });
+    }, [ isListed, shownId ]);
 
     const run = useCallback(async (action: () => Promise<void>) => {
         setIsBusy(true);
@@ -319,7 +320,13 @@ const WatchTogetherPanel: FC = () => {
                 {(details || isLinkOpen) && (
                     <IconButton onClick={onUp} aria-label={globalize.translate('ButtonBack')} sx={{ width: 44, height: 44 }}><ArrowBack /></IconButton>
                 )}
-                <Typography id='watch-together-title' variant='h2' sx={{ flexGrow: 1, fontSize: '1.35rem', fontWeight: 700, overflowWrap: 'anywhere' }}>{title}</Typography>
+                <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+                    <Typography id='watch-together-title' variant='h2' sx={{ fontSize: '1.35rem', fontWeight: 700, overflowWrap: 'anywhere' }}>{title}</Typography>
+                    {/* With more than one group, it matters for whom this is */}
+                    {openPage && details && (
+                        <Typography variant='body2' noWrap sx={{ color: 'text.secondary' }}>{globalize.translate('WatchTogetherWith', getGroupName(details, user?.Id))}</Typography>
+                    )}
+                </Box>
                 <IconButton onClick={watchTogether.closePanel} aria-label={globalize.translate('ButtonClose')} sx={{ width: 44, height: 44 }}><Close /></IconButton>
             </Stack>
             {/* Below the form is room for an invitation, close enough to be above the keyboard of a phone */}

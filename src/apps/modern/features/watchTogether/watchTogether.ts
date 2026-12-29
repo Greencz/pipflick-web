@@ -40,6 +40,8 @@ interface State {
     /** The browser wants a click before it plays anything, so ask for one. */
     needsClickId?: string
     isPanelOpen: boolean
+    /** Counts how often something asked for the panel. Whoever asks while it is open wants to go there too. */
+    panelRequest: number
     /** What to watch, when the panel was opened from its page. */
     item?: WatchItem
     /** The group the panel starts with. */
@@ -97,7 +99,7 @@ const canPlayWithoutClick = async () => {
 /** Connects this device to a group, and keeps it connected until the player is closed. */
 class WatchTogether {
     /** A refresh goes back to its group, so it is connecting from the first moment. */
-    private state: State = { isConnecting: !!sessionStorage.getItem(STORAGE_KEY), isPanelOpen: false };
+    private state: State = { isConnecting: !!sessionStorage.getItem(STORAGE_KEY), isPanelOpen: false, panelRequest: 0 };
     private readonly listeners = new Set<() => void>();
     private api?: Api;
     private apiClient?: ApiClient;
@@ -182,12 +184,19 @@ class WatchTogether {
 
     /** Without a film, it is about the one that plays here alone. */
     openPanel(item?: WatchItem, groupId?: string, page?: PanelPage) {
-        this.setState({ isPanelOpen: true, isLinkWanted: false, panelGroupId: groupId, panelPage: page, item: item ?? (this.state.connectedId ? undefined : getPlayingItem()) });
+        this.setState({
+            isPanelOpen: true,
+            panelRequest: this.state.panelRequest + 1,
+            isLinkWanted: false,
+            panelGroupId: groupId,
+            panelPage: page,
+            item: item ?? (this.state.connectedId ? undefined : getPlayingItem())
+        });
     }
 
     /** Asks for an address first, and then for the people. */
     openLinkPanel = () => {
-        this.setState({ isPanelOpen: true, isLinkWanted: true, panelGroupId: undefined, panelPage: undefined, item: undefined });
+        this.setState({ isPanelOpen: true, panelRequest: this.state.panelRequest + 1, isLinkWanted: true, panelGroupId: undefined, panelPage: undefined, item: undefined });
     };
 
     /** Goes on to the people, with an address that plays. */

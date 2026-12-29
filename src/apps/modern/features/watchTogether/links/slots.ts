@@ -8,6 +8,8 @@ interface Slots {
     panel?: HTMLElement
     /** The panel shows a list with the invitations, so they are not shown twice. */
     isListed?: boolean
+    /** The group the panel shows. What its page says needs no card over it. */
+    shownId?: string
 }
 
 let slots: Slots = {};

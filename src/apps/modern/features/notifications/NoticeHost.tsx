@@ -6,6 +6,7 @@ import { useApi } from 'hooks/useApi';
 
 import { loadGroups } from '../watchTogether/api';
 import { useWatchTogether } from '../watchTogether/useWatchTogether';
+import { isOthersLive } from '../watchTogether/utils';
 import { watchTogether } from '../watchTogether/watchTogether';
 
 import { getUnreadCount, markRead, markShown, refreshNotices, useNotices } from './api';
@@ -15,7 +16,7 @@ import type { Notice, NoticeUpdate } from './types';
 import { getNoticeText } from './utils';
 
 /** A card in the corner asks about these already, with buttons to join. */
-const hasCard = ({ Event }: Notice) => Event === 'GroupInvited' || Event === 'GroupStarted' || Event === 'PlanSoon';
+const hasCard = ({ Event }: Notice) => Event === 'GroupInvited' || Event === 'GroupStarted';
 
 /** Whether a page or a card says the same already, so that nobody reads it twice. */
 const isSaidElsewhere = async (notice: Notice, userId: string) => {
@@ -23,11 +24,13 @@ const isSaidElsewhere = async (notice: Notice, userId: string) => {
     if (hasCard(notice)) return true;
     // Somebody who writes a lot is announced once
     if (Kind === 'Chat') return Details.Count > 1;
-    const { isPanelOpen, panelPage, panelGroupId } = watchTogether.getState();
+    const { isPanelOpen, panelPage, panelGroupId, connectedId } = watchTogether.getState();
     if (Event === 'ChoiceStarted') return isPanelOpen && panelPage === 'choose' && panelGroupId === Details.TargetId;
-    if (Event !== 'PlanMade' && Event !== 'PlanChanged') return false;
-    // The card of an invitation asks whether they come
+    if (Event !== 'PlanMade' && Event !== 'PlanChanged' && Event !== 'PlanSoon') return false;
     const groups = await loadGroups(userId);
+    // The card with the button to begin is not there while the group watches something else
+    if (Event === 'PlanSoon') return groups.some(group => group.Id === Details.TargetId && group.Id !== connectedId && !isOthersLive(group, userId));
+    // The card of an invitation asks whether they come
     return groups.some(group => group.Id === Details.TargetId && !group.IsJoined);
 };
 

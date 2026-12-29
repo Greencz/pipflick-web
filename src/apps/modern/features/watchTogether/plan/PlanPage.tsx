@@ -14,6 +14,7 @@ import { useApi } from 'hooks/useApi';
 import globalize from 'lib/globalize';
 
 import PickIdeas from '../choose/PickIdeas';
+import { toNewPick } from '../choose/picks';
 import type { NewPick, WatchPick } from '../choose/types';
 import type { WatchGroup, WatchItem } from '../types';
 import { getPlanProblem, type PlanProblem, setPlan } from './api';
@@ -28,10 +29,7 @@ interface Title {
     name: string
 }
 
-const toTitle = ({ ItemId, Name, Link }: WatchPick): Title => ({
-    name: Name,
-    pick: ItemId ? { itemId: ItemId } : { link: { url: Link!.Url, kind: Link!.Kind, title: Link!.Title, runTimeTicks: Link!.RunTimeTicks ?? undefined, startMs: 0 } }
-});
+const toTitle = (pick: WatchPick): Title => ({ name: pick.Name, pick: toNewPick(pick) });
 
 interface DayChipProps {
     day: string

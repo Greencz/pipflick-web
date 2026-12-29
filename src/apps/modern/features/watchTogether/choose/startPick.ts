@@ -3,15 +3,11 @@ import { getLibraryApi } from '@jellyfin/sdk/lib/utils/api/library-api';
 import { getShowApi } from '@jellyfin/sdk/lib/utils/api/show-api';
 
 import { fetchGroups } from '../api';
-import type { CheckedLink } from '../links/types';
 import type { WatchItem } from '../types';
 import { isOthersLive } from '../utils';
 import { watchTogether } from '../watchTogether';
+import { toLink } from './picks';
 import type { WatchPick } from './types';
-
-const toLink = ({ Link }: WatchPick): CheckedLink => ({
-    url: Link!.Url, kind: Link!.Kind, title: Link!.Title, runTimeTicks: Link!.RunTimeTicks ?? undefined, startMs: 0
-});
 
 /** A series starts with the episode this user would see next. */
 const getPlayable = async (api: Api, userId: string, pick: WatchPick): Promise<WatchItem> => {

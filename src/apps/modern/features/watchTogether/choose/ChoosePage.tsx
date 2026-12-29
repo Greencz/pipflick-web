@@ -10,15 +10,19 @@ import { useApi } from 'hooks/useApi';
 import globalize from 'lib/globalize';
 
 import { getProblem, type LinkProblem } from '../links/types';
+import { setPlan } from '../plan/api';
+import { describeTime } from '../plan/time';
+import { useIsAhead } from '../plan/usePlanTime';
 import type { WatchGroup, WatchItem } from '../types';
 import { isOthersLive, listNames } from '../utils';
 import { watchTogether } from '../watchTogether';
 import { decide, finish, suggest, takeBack, useSuggestions, vote } from './api';
 import PickIdeas from './PickIdeas';
+import { toNewPick } from './picks';
 import { getLeaders, getSilent, MAX_SUGGESTIONS } from './rules';
 import { startPick } from './startPick';
 import SuggestionRow from './SuggestionRow';
-import type { NewPick, WatchSuggestion } from './types';
+import type { NewPick, WatchPick, WatchSuggestion } from './types';
 
 import './choose.scss';
 
@@ -32,15 +36,36 @@ const getStatus = (group: WatchGroup, suggestions: WatchSuggestion[], userId?: s
     return silent.length ? globalize.translate('ChooseSilent', listNames(silent)) : globalize.translate('ChooseAllVoted');
 };
 
+/** What the buttons below the votes say. With a plan, the winner is for then, and playing it now is a second button. */
+const getLabels = (leaders: WatchSuggestion[], isOverThere: boolean, startsAt?: string) => {
+    if (!leaders.length) return { play: globalize.translate('ChooseNothingYet') };
+    const when = startsAt && describeTime(startsAt);
+    if (leaders.length > 1) {
+        const now = when ? 'ChooseTieNow' : 'ChooseTie';
+        return {
+            play: globalize.translate(isOverThere ? 'ChooseTieNext' : now, leaders.length),
+            plan: when && globalize.translate('ChooseTiePlan', leaders.length, when)
+        };
+    }
+    const { Name: name } = leaders[0].Pick;
+    const now = when ? 'ChoosePlayNow' : 'ChoosePlay';
+    return {
+        play: globalize.translate(isOverThere ? 'ChoosePlayNext' : now, name),
+        plan: when && globalize.translate('ChoosePlan', name, when)
+    };
+};
+
 interface ChoosePageProps {
     group: WatchGroup
     /** What the panel was opened for. */
     item?: WatchItem
     isConnected: boolean
+    /** The winner is what the group planned. */
+    onPlanned: () => void
 }
 
 /** Everybody suggests something and ticks what they would watch. One press plays what most of them want. */
-const ChoosePage: FC<ChoosePageProps> = ({ group, item, isConnected }) => {
+const ChoosePage: FC<ChoosePageProps> = ({ group, item, isConnected, onPlanned }) => {
     const { api, user } = useApi();
     const userId = user?.Id ?? '';
     const { data: suggestions, isError } = useSuggestions(group.Id);
@@ -96,27 +121,36 @@ const ChoosePage: FC<ChoosePageProps> = ({ group, item, isConnected }) => {
         takeBack(api!, group.Id, id).catch(fail);
     }, [ api, fail, group.Id ]);
 
-    const onPlay = useCallback(() => {
+    /** Ends the vote and does something with the winner. */
+    const end = useCallback((action: (winner: WatchPick) => Promise<void>) => {
         setIsBusy(true);
         setProblem(undefined);
-        const play = async () => {
-            const winner = await decide(api!, group.Id, leaders.map(i => i.Id));
+        decide(api!, group.Id, leaders.map(i => i.Id)).then(async winner => {
             if (!winner) {
                 setProblem('Changed');
                 return;
             }
-            const isNext = await startPick(api!, userId, group.Id, winner);
-            // It plays already, so what is left of the vote does not matter any more
+            await action(winner);
+            // It plays or is planned already, so what is left of the vote does not matter any more
             finish(api!, group.Id).catch((err: unknown) => console.warn('[ChoosePage] could not clear the vote', err));
-            watchTogether.closePanel();
-            toast(globalize.translate(isNext ? 'ChooseIsNext' : 'ChooseWon', winner.Name));
-        };
-        play().catch(fail).finally(() => setIsBusy(false));
-    }, [ api, fail, group.Id, leaders, userId ]);
+        }).catch(fail).finally(() => setIsBusy(false));
+    }, [ api, fail, group.Id, leaders ]);
+    const onPlay = useCallback(() => end(async winner => {
+        const isNext = await startPick(api!, userId, group.Id, winner);
+        watchTogether.closePanel();
+        toast(globalize.translate(isNext ? 'ChooseIsNext' : 'ChooseWon', winner.Name));
+    }), [ api, end, group.Id, userId ]);
 
-    let playLabel = globalize.translate('ChooseNothingYet');
-    if (leaders.length > 1) playLabel = globalize.translate('ChooseTie', leaders.length);
-    else if (leaders.length) playLabel = globalize.translate(isOverThere ? 'ChoosePlayNext' : 'ChoosePlay', leaders[0].Pick.Name);
+    const { Plan: plan } = group;
+    const isAhead = useIsAhead(plan);
+    const onPlan = useCallback(() => end(async winner => {
+        const { StartsAt } = plan!;
+        await setPlan(api!, group.Id, new Date(StartsAt), toNewPick(winner));
+        toast(globalize.translate('ChoosePlanned', winner.Name, describeTime(StartsAt)));
+        onPlanned();
+    }), [ api, end, group.Id, onPlanned, plan ]);
+    const labels = getLabels(leaders, isOverThere, isAhead ? plan?.StartsAt : undefined);
+    const planned = isAhead ? plan?.Pick?.Name : undefined;
 
     const status = getStatus(group, suggestions ?? [], userId);
 
@@ -142,7 +176,11 @@ const ChoosePage: FC<ChoosePageProps> = ({ group, item, isConnected }) => {
                         ))}
                     </ul>
                     {status && <Typography role='status' sx={{ textAlign: 'center' }}>{status}</Typography>}
-                    <Button variant='contained' size='large' onClick={onPlay} disabled={isBusy || !leaders.length} sx={{ minHeight: 56, overflowWrap: 'anywhere' }}>{playLabel}</Button>
+                    {planned && <Typography variant='body2' sx={{ color: 'text.secondary', textAlign: 'center', overflowWrap: 'anywhere' }}>{globalize.translate('ChooseSoFar', planned)}</Typography>}
+                    {labels.plan && (
+                        <Button variant='contained' size='large' onClick={onPlan} disabled={isBusy} sx={{ minHeight: 56, overflowWrap: 'anywhere' }}>{labels.plan}</Button>
+                    )}
+                    <Button variant={labels.plan ? 'outlined' : 'contained'} size='large' onClick={onPlay} disabled={isBusy || !leaders.length} sx={{ minHeight: labels.plan ? 48 : 56, overflowWrap: 'anywhere' }}>{labels.play}</Button>
                 </Stack>
             )}
             {problem && (

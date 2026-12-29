@@ -146,7 +146,7 @@ const WatchTogetherHost: FC = () => {
     const { api, __legacyApiClient__: apiClient, user } = useApi();
     const { connectedId, isConnecting, needsClickId } = useWatchTogether();
     const { data: groups } = useWatchGroups();
-    const { notices, isListed } = useSlots();
+    const { notices, isListed, shownId } = useSlots();
     const { pathname } = useLocation();
     const [ dismissed, setDismissed ] = useState<string[]>([]);
     const starting = useStarting(groups, user?.Id);
@@ -235,7 +235,7 @@ const WatchTogetherHost: FC = () => {
         && (!group.IsJoined || (group.IsLive && getWatchingNames(group, user.Id).length > 0))
     ));
 
-    const starts = starting.filter(group => group.Id !== connectedId && !dismissed.includes(`${group.Id}${group.Plan?.StartsAt}`));
+    const starts = starting.filter(group => group.Id !== connectedId && group.Id !== shownId && !dismissed.includes(`${group.Id}${group.Plan?.StartsAt}`));
 
     const isShowingBanners = !waiting && !isConnecting && !isListed && banners.length + starts.length > 0;
     const isAtTop = BUTTONS_BELOW.includes(pathname);

@@ -36,7 +36,7 @@ const describeList = (who: string, { Title, Place, Count }: Notice['Details']) =
 const describePlan = (event: Notice['Event'], who: string, { Title, StartsAt }: Notice['Details']) => {
     const time = StartsAt ?? '';
     const title = Title ?? words('NoticePlanNoTitle');
-    if (event === 'PlanSoon') return words('NoticePlanSoon', title, { time, isClockOnly: true });
+    if (event === 'PlanSoon') return Title ? words('NoticePlanSoon', Title, { time, isClockOnly: true }) : words('NoticePlanSoonOpen', { time, isClockOnly: true });
     return words(`Notice${event}`, who, title, { time });
 };
 
@@ -85,7 +85,7 @@ export const TEXTS_URL = 'notice-texts.json';
 export const NOTICE_TEXTS = [
     ...NOTICE_KINDS.map(kind => `NoticeKind${kind}`),
     'WatchTogetherInvitesItem', 'WatchTogetherInvites', 'NoticeStarted', 'NoticeStartedNothing', 'NoticeJoined', 'NoticeJoinedMany', 'NoticeChoice', 'NoticeChoiceNothing',
-    'NoticePlanNoTitle', 'NoticePlanMade', 'NoticePlanChanged', 'NoticePlanCancelled', 'NoticePlanSoon', 'NoticePlanAccepted', 'NoticePlanDeclined', 'NoticeMessage', 'NoticeMessages',
+    'NoticePlanNoTitle', 'NoticePlanMade', 'NoticePlanChanged', 'NoticePlanCancelled', 'NoticePlanSoon', 'NoticePlanSoonOpen', 'NoticePlanAccepted', 'NoticePlanDeclined', 'NoticeMessage', 'NoticeMessages',
     'RequestApprovedToast', 'RequestDeclinedReasonToast', 'RequestDeclinedToast', 'RequestPartlyHereToast', 'RequestArrivedToast', 'NoticeStuck',
     'RequestProblemDownloaderNotAnswering', 'RequestProblemDownloadFailed', 'RequestProblemImportFailed', 'RequestProblemNoSpace', 'RequestProblemNotAnswering',
     'RequestProblemNothingFound', 'RequestProblemNotInLibrary', 'NoticeAppStopped', 'RequestProblemPaused', 'RequestProblemRemoved', 'RequestProblemStalled',
