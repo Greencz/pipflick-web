@@ -11,6 +11,8 @@ interface ChatState {
     place: ChatPlace
     /** How far the chat is scrolled in from the bottom while a finger or the wheel moves it, from 0 to 1. */
     pulled: number | null
+    /** Whether the place to type gets the focus. */
+    isWriting: boolean
     /** Lets the screen glow for a new message. */
     canGlow: boolean
     /** Changes with every message that should be noticed. */
@@ -24,6 +26,7 @@ const getSavedPlace = (): ChatPlace => (sessionStorage.getItem(PLACE_KEY) === 's
 let state: ChatState = {
     place: getSavedPlace(),
     pulled: null,
+    isWriting: false,
     canGlow: localStorage.getItem(GLOW_KEY) !== 'false',
     glow: 0,
     unread: 0
@@ -46,10 +49,11 @@ export const subscribeToChat = (listener: () => void) => {
     };
 };
 
-export const setChatPlace = (place: ChatPlace) => {
+/** Opened with the keyboard, the next key is for the message. */
+export const setChatPlace = (place: ChatPlace, isWriting = false) => {
     // The side window is a choice that should survive a refresh, scrolling down is not
     sessionStorage.setItem(PLACE_KEY, place);
-    setState({ place, pulled: null, unread: place === 'closed' ? state.unread : 0 });
+    setState({ place, isWriting, pulled: null, unread: place === 'closed' ? state.unread : 0 });
 };
 
 export const pullChat = (pulled: number) => setState({ pulled: Math.min(Math.max(pulled, 0), 1) });

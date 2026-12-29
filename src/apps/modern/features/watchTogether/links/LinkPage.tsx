@@ -49,6 +49,8 @@ const LinkPage: FC = () => {
     const { group, people } = useGroupPeople();
     const { place: chatPlace } = useSyncExternalStore(subscribeToChat, getChat);
     const [ isQueueOpen, setIsQueueOpen ] = useState(true);
+    /** Opened by hand, and not only there because there is room. */
+    const [ isQueueWanted, setIsQueueWanted ] = useState(false);
 
     useEffect(() => {
         const onVisible = () => linkStage.onVisible();
@@ -77,6 +79,7 @@ const LinkPage: FC = () => {
         if (isPanelOpen) watchTogether.closePanel();
         if (isCrowded) setChatPlace('closed');
         setIsQueueOpen(!isQueueShown);
+        setIsQueueWanted(!isQueueShown);
     }, [ isCrowded, isPanelOpen, isQueueShown ]);
 
     return (
@@ -105,7 +108,7 @@ const LinkPage: FC = () => {
                     {people.length > 1 && <PresenceRow people={people} onJump={jumpToGroup} />}
                     {noticePlace === 'below' && <NoticePlace />}
                 </div>
-                <div className='linkPage-aside' data-own-keys>
+                <div className='linkPage-aside' tabIndex={-1} data-own-keys data-own-letters={(isQueueShown && isQueueWanted) || undefined}>
                     {noticePlace === 'aside' && <NoticePlace />}
                     <div ref={setPanel} />
                     {isQueueShown && group && <UpNext group={group} />}

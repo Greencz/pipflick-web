@@ -52,6 +52,13 @@ describe('hasOwnKeys', () => {
         expect(hasOwnKeys(document.body)).toBe(true);
     });
 
+    it('takes them for an open window when the focus is outside of it', () => {
+        put('<div class="MuiDialog-root MuiModal-root"><p>Text</p></div>');
+        expect(hasOwnKeys(document.body)).toBe(true);
+        put('<div class="MuiDialog-root MuiModal-root MuiModal-hidden"></div>');
+        expect(hasOwnKeys(document.body)).toBe(false);
+    });
+
     it('does not lock a player out of its own dialog', () => {
         const target = put('<div class="dialogContainer"><div class="dialog opened"><button id="target"></button><div data-own-keys><i></i></div></div></div>');
         const own = document.querySelector('.dialog')!;

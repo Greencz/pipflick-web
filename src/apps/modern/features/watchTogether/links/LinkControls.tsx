@@ -17,6 +17,7 @@ import screenfull from 'screenfull';
 
 import globalize from 'lib/globalize';
 import datetime from 'scripts/datetime';
+import { hasOwnKeys } from 'scripts/keyboardNavigation';
 
 import { getMemberColor, type Person } from '../utils';
 import { getSyncPlayManager, useLinkStage, useSharedQueue, useStageTime } from './hooks';
@@ -57,6 +58,8 @@ const KEYS: Record<string, () => void> = {
     ' ': playPause, k: playPause, m: toggleMute, ArrowLeft: back, j: back, ArrowRight: forward, l: forward, f: toggleFullscreen
 };
 
+const isArrow = (key: string) => key.startsWith('Arrow');
+
 /** The keys of the film player, unless they belong to something else. */
 const useKeys = () => {
     useEffect(() => {
@@ -64,7 +67,8 @@ const useKeys = () => {
             const action = KEYS[e.key.length === 1 ? e.key.toLowerCase() : e.key];
             if (!action || e.ctrlKey || e.metaKey || e.altKey) return;
             if (e.target instanceof Element) {
-                if (e.target.closest('input, textarea, [role="slider"], [role="dialog"], [data-own-keys]')) return;
+                // The arrows move a slider
+                if (hasOwnKeys(e.target) || (isArrow(e.key) && e.target.closest('input'))) return;
                 // Only Space means something to a button, and only to one that people can see
                 if (e.key === ' ' && e.target.closest('button, a')?.closest('.linkPage')) return;
             }

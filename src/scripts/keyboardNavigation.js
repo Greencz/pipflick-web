@@ -186,7 +186,7 @@ export function hasOwnKeys(element, own) {
     if (area) return !own || !area.contains(own);
 
     // A click on plain text in a dialog leaves the focus nowhere, but the dialog is still on top
-    return [ ...document.querySelectorAll('.dialogContainer .dialog.opened') ].some(dialog => !own || !dialog.contains(own));
+    return [ ...document.querySelectorAll('.dialogContainer .dialog.opened, .MuiModal-root:not(.MuiModal-hidden)') ].some(dialog => !own || !dialog.contains(own));
 }
 
 /**

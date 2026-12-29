@@ -150,7 +150,7 @@ const WatchLinkForm: FC<WatchLinkFormProps> = ({ onLink, onFilm, hasSeries, isWa
                 disabled={isBusy}
                 autoComplete='off'
                 helperText={globalize.translate('WatchLinkHelp')}
-                slotProps={{ htmlInput: { inputMode: 'url', autoCapitalize: 'none', autoCorrect: 'off', spellCheck: false } }}
+                slotProps={{ htmlInput: { 'data-takes-letters': true, inputMode: 'url', autoCapitalize: 'none', autoCorrect: 'off', spellCheck: false } }}
             />
             <Stack direction='row' spacing={1}>
                 {canPaste && (

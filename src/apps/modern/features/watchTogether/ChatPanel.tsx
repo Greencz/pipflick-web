@@ -47,7 +47,7 @@ interface ChatPanelProps {
 
 const ChatPanel: FC<ChatPanelProps> = ({ group, canMove, notices }) => {
     const { api } = useApi();
-    const { place, canGlow } = useSyncExternalStore(subscribeToChat, getChat);
+    const { place, canGlow, isWriting } = useSyncExternalStore(subscribeToChat, getChat);
     const { data: messages = [] } = useWatchMessages(group.Id);
     const [ text, setText ] = useState('');
     const [ isSending, setIsSending ] = useState(false);
@@ -66,6 +66,10 @@ const ChatPanel: FC<ChatPanelProps> = ({ group, canMove, notices }) => {
         if (isAtEnd) scrollToEnd();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [ lastId, scrollToEnd ]);
+
+    useEffect(() => {
+        if (isWriting) input.current?.focus({ preventScroll: true });
+    }, [ isWriting ]);
 
     // The keyboard of a phone and moving the chat change its height
     useEffect(() => {
@@ -189,7 +193,7 @@ const ChatPanel: FC<ChatPanelProps> = ({ group, canMove, notices }) => {
                     onChange={onTextChange}
                     onKeyDown={onKeyDown}
                     placeholder={globalize.translate('WatchTogetherChatPlaceholder')}
-                    inputProps={{ 'aria-label': globalize.translate('WatchTogetherChatPlaceholder'), maxLength: 2000, enterKeyHint: 'send' }}
+                    inputProps={{ 'aria-label': globalize.translate('WatchTogetherChatPlaceholder'), maxLength: 2000, enterKeyHint: 'send', 'data-takes-letters': true }}
                     // Less than 16 pixels make iPhones zoom in
                     sx={{ flexGrow: 1, minHeight: 44, px: 1.75, py: 0.75, borderRadius: 3, bgcolor: 'rgba(255, 255, 255, 0.09)', fontSize: 16 }}
                 />

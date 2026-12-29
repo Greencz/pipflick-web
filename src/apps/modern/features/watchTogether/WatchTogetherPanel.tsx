@@ -115,7 +115,7 @@ const Frame: FC<PropsWithChildren<{ isOpen: boolean }>> = ({ isOpen, children })
     const isSmallScreen = useMediaQuery((t: Theme) => t.breakpoints.down('sm'));
     const { panel } = useSlots();
     if (panel) {
-        return isOpen ? createPortal(<section aria-labelledby='watch-together-title'>{children}</section>, panel) : null;
+        return isOpen ? createPortal(<section data-own-letters aria-labelledby='watch-together-title'>{children}</section>, panel) : null;
     }
     return (
         <Dialog

@@ -1,7 +1,7 @@
 import ChatBubbleOutline from '@mui/icons-material/ChatBubbleOutline';
 import Badge from '@mui/material/Badge';
 import IconButton from '@mui/material/IconButton';
-import React, { type FC, useCallback, useSyncExternalStore } from 'react';
+import React, { type FC, type MouseEvent, useCallback, useSyncExternalStore } from 'react';
 
 import globalize from 'lib/globalize';
 
@@ -13,9 +13,12 @@ import { useWatchTogether } from './useWatchTogether';
 const ChatButton: FC = () => {
     const { connectedId } = useWatchTogether();
     const { place, unread } = useSyncExternalStore(subscribeToChat, getChat);
-    const onClick = useCallback(() => {
+    const onClick = useCallback((e: MouseEvent<HTMLElement>) => {
+        // Otherwise Space would press it again instead of pausing the film
+        if (e.detail) e.currentTarget.blur();
         const openPlace = hasRoomForSide(window.innerWidth, window.innerHeight) ? 'side' : 'bottom';
-        setChatPlace(getChat().place === 'closed' ? openPlace : 'closed');
+        const isOpening = getChat().place === 'closed';
+        setChatPlace(isOpening ? openPlace : 'closed', isOpening && !e.detail);
     }, []);
 
     if (!connectedId) return null;

@@ -173,7 +173,7 @@ const OpenPanel: FC = () => {
     };
 
     return (
-        <section ref={panel} tabIndex={-1} data-own-keys className='subtitlesPanel' aria-label={globalize.translate('Subtitles')}>
+        <section ref={panel} tabIndex={-1} data-own-keys data-own-letters className='subtitlesPanel' aria-label={globalize.translate('Subtitles')}>
             <Stack direction='row' sx={{ alignItems: 'center', pl: isFinding ? 0.5 : 2, pr: 0.5, py: 0.5 }}>
                 {isFinding && <IconButton color='inherit' onClick={onBack} aria-label={globalize.translate('ButtonBack')} sx={{ width: 44, height: 44 }}><ArrowBack /></IconButton>}
                 <Typography component='h2' sx={{ flexGrow: 1, fontWeight: 700 }}>{globalize.translate(isFinding ? 'SubtitlesFind' : 'Subtitles')}</Typography>

@@ -38,7 +38,7 @@ const closeChat = () => setChatPlace('closed');
 
 const isTouchScreen = () => window.matchMedia('(pointer: coarse)').matches;
 
-/** Escape gives the keys back to the film, the chat stays. */
+/** Escape gives Space and the arrows back to the film, the chat stays. */
 const onKeyDown = (e: KeyboardEvent) => {
     if (e.key === 'Escape' && document.activeElement instanceof HTMLElement) document.activeElement.blur();
 };
@@ -170,6 +170,7 @@ const ChatDock: FC<ChatDockProps> = ({ reserved = 0, notices }) => {
             {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions -- only Escape, to give the keys back to the film */}
             <section
                 data-own-keys
+                data-own-letters={isShown || undefined}
                 tabIndex={-1}
                 onKeyDown={onKeyDown}
                 className={`chatDock ${isSide ? 'chatDock-side' : 'chatDock-bottom'}`}
