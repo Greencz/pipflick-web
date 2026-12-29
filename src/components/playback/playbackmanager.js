@@ -731,6 +731,8 @@ export class PlaybackManager {
 
         this._playNextAfterEnded = true;
         const playerStates = {};
+        // Every start gets a number. An older one, which can take longer, must not win over a newer one
+        let startRun = 0;
 
         this._playQueueManager = new PlayQueueManager();
 
@@ -1752,6 +1754,7 @@ export class PlaybackManager {
             }
 
             params = params || {};
+            const run = startRun;
 
             const liveStreamId = getPlayerData(player).streamInfo.liveStreamId;
             const lastMediaInfoQuery = getPlayerData(player).streamInfo.lastMediaInfoQuery;
@@ -1791,6 +1794,8 @@ export class PlaybackManager {
                 };
 
                 getPlaybackInfo(player, apiClient, currentItem, deviceProfile, currentMediaSource.Id, liveStreamId, options).then(function (result) {
+                    // Something else is on its way to the player
+                    if (run !== startRun) return;
                     if (validatePlaybackInfoResult(self, result)) {
                         // Changing streams requests only the active source; keep the version availability flag.
                         result.MediaSources[0].hasAlternateVersions = currentMediaSource.hasAlternateVersions;
@@ -1824,7 +1829,9 @@ export class PlaybackManager {
             playerData.isChangingStream = true;
 
             if (playerData.streamInfo && playSessionId) {
+                const run = startRun;
                 apiClient.stopActiveEncodings(playSessionId).then(function () {
+                    if (run !== startRun) return;
                     // Stop the first transcoding afterwards because the player may still send requests to the original url
                     const afterSetSrc = function () {
                         apiClient.stopActiveEncodings(playSessionId);
@@ -2150,6 +2157,7 @@ export class PlaybackManager {
         self.getItemsForPlayback = getItemsForPlayback;
 
         self.play = async function (options) {
+            const run = ++startRun;
             normalizePlayOptions(options);
 
             if (self._currentPlayer) {
@@ -2193,9 +2201,32 @@ export class PlaybackManager {
             }
             // getAdditionalParts returns an array of arrays of items, so flatten it
             items = items.flat();
+            if (run !== startRun) return;
 
-            return playWithIntros(items, options);
+            return playWithIntros(items, options, run);
         };
+
+        /** What is only on its way to the player does not come any more. What plays goes on. */
+        self.cancelStart = function () {
+            startRun++;
+            loading.hide();
+            const player = self._currentPlayer;
+            const data = player && getPlayerData(player);
+            // The one before it is gone already
+            if (player && enableLocalPlaylistManagement(player) && !isStarted(data)) {
+                data.streamInfo = null;
+                destroyPlayer(player);
+                removeCurrentPlayer(player);
+            }
+            players.filter(i => i.isLocalPlayer && i !== player).forEach(i => {
+                i.cancelPlay?.();
+            });
+        };
+
+        /** Whether there is something in the player that began to play. */
+        function isStarted({ streamInfo, isChangingStream }) {
+            return !!streamInfo && (!!streamInfo.started || !!isChangingStream);
+        }
 
         function getPlayerData(player) {
             if (!player) {
@@ -2361,7 +2392,7 @@ export class PlaybackManager {
             return Promise.all(items.map((item, index) => getItemAndParts(item, index === (startIndex || 0))));
         };
 
-        function playWithIntros(items, options) {
+        function playWithIntros(items, options, run) {
             let playStartIndex = options.startIndex || 0;
             let firstItem = items[playStartIndex];
 
@@ -2384,6 +2415,7 @@ export class PlaybackManager {
             const apiClient = ServerConnections.getApiClient(firstItem.ServerId);
 
             return getIntros(firstItem, apiClient, options).then(function (introsResult) {
+                if (run !== startRun) return;
                 const introItems = introsResult.Items;
                 let introPlayOptions;
 
@@ -2408,7 +2440,7 @@ export class PlaybackManager {
 
                     setPlaylistState(items[playStartIndex].PlaylistItemId, playStartIndex);
                     loading.hide();
-                });
+                }, undefined, run);
             });
         }
 
@@ -2419,7 +2451,8 @@ export class PlaybackManager {
             }
         }
 
-        function playInternal(item, playOptions, onPlaybackStartedFn, prevSource) {
+        function playInternal(item, playOptions, onPlaybackStartedFn, prevSource, run = ++startRun) {
+            const isOutdated = () => run !== startRun;
             if (item.IsPlaceHolder) {
                 loading.hide();
                 showPlaybackInfoErrorMessage(self, 'PlaybackErrorPlaceHolder');
@@ -2435,7 +2468,10 @@ export class PlaybackManager {
             const mediaType = item.MediaType;
 
             return runInterceptors(item, playOptions)
-                .catch(onInterceptorRejection)
+                .catch(() => {
+                    if (isOutdated()) return Promise.reject();
+                    return onInterceptorRejection();
+                })
                 .then(() => {
                     if (playOptions.fullscreen) {
                         loading.show();
@@ -2443,11 +2479,14 @@ export class PlaybackManager {
                 })
                 .then(() => detectBitrate(item, mediaType))
                 .then((bitrate) => {
-                    return playAfterBitrateDetect(bitrate, item, playOptions, onPlaybackStartedFn, prevSource)
-                        .catch(onPlaybackRejection);
+                    if (isOutdated()) return;
+                    return playAfterBitrateDetect(bitrate, item, playOptions, onPlaybackStartedFn, prevSource, isOutdated)
+                        .catch((e) => {
+                            if (!isOutdated()) return onPlaybackRejection(e);
+                        });
                 })
                 .catch(() => {
-                    if (playOptions.fullscreen) {
+                    if (playOptions.fullscreen && !isOutdated()) {
                         loading.hide();
                     }
                 });
@@ -2669,7 +2708,7 @@ export class PlaybackManager {
                 .catch(() => getSavedMaxStreamingBitrate(apiClient, mediaType));
         }
 
-        function playAfterBitrateDetect(maxBitrate, item, playOptions, onPlaybackStartedFn, prevSource) {
+        function playAfterBitrateDetect(maxBitrate, item, playOptions, onPlaybackStartedFn, prevSource, isOutdated) {
             const startPosition = playOptions.startPositionTicks;
 
             const player = getPlayer(item, playOptions);
@@ -2698,12 +2737,15 @@ export class PlaybackManager {
                 return promise.then(function () {
                     const streamInfo = createStreamInfoFromUrlItem(item);
                     streamInfo.fullscreen = playOptions.fullscreen;
+                    if (isOutdated()) return;
                     getPlayerData(player).isChangingStream = false;
                     return player.play(streamInfo).then(() => {
+                        if (isOutdated()) return;
                         loading.hide();
                         onPlaybackStartedFn();
                         onPlaybackStarted(player, playOptions, streamInfo);
                     }).catch((errorCode) => {
+                        if (isOutdated()) return;
                         self.stop(player);
                         loading.hide();
                         showPlaybackInfoErrorMessage(self, errorCode || 'ErrorDefault');
@@ -2718,6 +2760,7 @@ export class PlaybackManager {
             const getSourceItem = isLiveTv ? Promise.resolve(null) : apiClient.getItem(apiClient.getCurrentUserId(), mediaSourceId || item.Id);
 
             return Promise.all([promise, player.getDeviceProfile(item), apiClient.getCurrentUser(), getSourceItem]).then(function (responses) {
+                if (isOutdated()) return;
                 const deviceProfile = responses[1];
                 const user = responses[2];
                 const sourceItem = responses[3];
@@ -2801,6 +2844,7 @@ export class PlaybackManager {
                     streamInfo.aspectRatio = playOptions.aspectRatio;
                     streamInfo.fullscreen = playOptions.fullscreen;
 
+                    if (isOutdated()) return;
                     const playerData = getPlayerData(player);
 
                     playerData.isChangingStream = false;
@@ -2809,10 +2853,12 @@ export class PlaybackManager {
                     player.isPausedByPerson = false;
 
                     return player.play(streamInfo).then(function () {
+                        if (isOutdated()) return;
                         loading.hide();
                         onPlaybackStartedFn();
                         onPlaybackStarted(player, playOptions, streamInfo, mediaSource);
                     }, function (err) {
+                        if (isOutdated()) return;
                         // TODO: Improve this because it will report playback start on a failure
                         onPlaybackStartedFn();
                         onPlaybackStarted(player, playOptions, streamInfo, mediaSource);
@@ -3683,6 +3729,15 @@ export class PlaybackManager {
         }
 
         function onPlaybackChanging(activePlayer, newPlayer, newItem) {
+            if (enableLocalPlaylistManagement(activePlayer) && !isStarted(getPlayerData(activePlayer))) {
+                // Something else was on its way here, and what played before it is told already
+                unbindStopped(activePlayer);
+                return Promise.resolve(activePlayer.stop(activePlayer !== newPlayer)).then(() => {
+                    getPlayerData(activePlayer).streamInfo = null;
+                    bindStopped(activePlayer);
+                });
+            }
+
             const state = self.getPlayerState(activePlayer);
 
             const serverId = self.currentItem(activePlayer).ServerId;

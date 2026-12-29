@@ -256,6 +256,8 @@ class LinkStage {
 
     /** The film, if there is one, makes room. */
     private async closeFilm() {
+        // Also one that is only on its way
+        playbackManager.cancelStart();
         const film = playbackManager.getCurrentPlayer();
         if (film) {
             await Promise.resolve(playbackManager.stop(film)).catch(() => { /* it was over already */ });
@@ -279,10 +281,26 @@ class LinkStage {
         if (this.isIgnored) this.ignoreMe(false);
     }
 
+    private closing?: Promise<void>;
+
+    /** Whether its page is still going away. */
+    get isClosing() {
+        return !!this.closing;
+    }
+
     /** Ends it here, because the group goes on with a film or this device leaves the group. */
-    async close() {
-        if (!this.isOpen()) return;
-        this.run++;
+    close(): Promise<void> {
+        if (this.isOpen()) {
+            const closing = this.closeNow().finally(() => {
+                if (this.closing === closing) this.closing = undefined;
+            });
+            this.closing = closing;
+        }
+        return this.closing ?? Promise.resolve();
+    }
+
+    private async closeNow() {
+        const run = ++this.run;
         this.dropPlayer();
         this.listener?.onPlaybackStop({});
         this.setState({ phase: 'closed', link: undefined, problem: undefined, hold: undefined });
@@ -291,7 +309,8 @@ class LinkStage {
             this.isLeaving = true;
             // Opened by a refresh, there is no page to go back to
             await Promise.race([ appRouter.back(true), sleep(1500) ]);
-            if (isAt(STAGE_PATH)) await appRouter.goHome();
+            // Another address can have opened in the meantime
+            if (isAt(STAGE_PATH) && run === this.run) await appRouter.goHome();
             this.isLeaving = false;
         }
     }

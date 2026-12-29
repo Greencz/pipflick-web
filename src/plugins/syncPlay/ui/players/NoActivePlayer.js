@@ -341,6 +341,13 @@ class NoActivePlayer extends SyncPlay.Players.GenericPlayer {
     }
 
     /**
+     * What is only on its way to the player does not come any more.
+     */
+    localCancelStart() {
+        playbackManager.cancelStart();
+    }
+
+    /**
      * Calls original PlaybackManager's play method.
      */
     localPlay(options) {

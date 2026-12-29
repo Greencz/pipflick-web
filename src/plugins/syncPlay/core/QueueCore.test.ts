@@ -4,6 +4,8 @@ vi.mock('components/toast/toast', () => ({ default: vi.fn() }));
 vi.mock('lib/globalize', () => ({ default: { translate: (key: string) => key } }));
 vi.mock('utils/jellyfin-apiclient/getItems', () => ({ getItems: vi.fn() }));
 
+import Events from 'utils/events';
+
 import QueueCore from './QueueCore';
 
 const NOW = Date.UTC(2026, 11, 28, 20, 0, 0);
@@ -69,5 +71,57 @@ describe('startPlayback', () => {
         expect(await getStart({ StartMinutes: 0, ChosenMinutesAgo: 90, IsPlaying: false }, {
             Command: 'Pause', PlaylistItemId: 'entry', PositionTicks: 40 * MINUTE * TICKS, When, EmittedAt: When
         })).toBe(40);
+    });
+});
+
+describe('two starts one after the other', () => {
+    const makeCore = () => {
+        const core = new QueueCore();
+        const localPlay = vi.fn().mockResolvedValue(undefined);
+        const requestSyncPlayReady = vi.fn();
+        const apiClient = { serverInfo: () => ({ Id: 'server' }), requestSyncPlayReady };
+        const manager = {
+            isFollowingGroupPlayback: () => true,
+            isSyncPlayEnabled: () => true,
+            isRemote: () => false,
+            getApiClient: () => apiClient,
+            getLastPlaybackCommand: () => null,
+            haltGroupPlayback: vi.fn(),
+            timeSyncCore: { localDateToRemote: (date: Date) => date },
+            getPlayerWrapper: () => ({
+                isPlaybackActive: () => false, isPlaying: () => true, currentTime: () => 0, localPause: vi.fn(), localPlay
+            })
+        };
+        core.manager = manager as never;
+        const setQueue = (id: string, minute: number) => Object.assign(core, {
+            playlist: [ { Id: id, PlaylistItemId: `entry-${id}` } ],
+            lastPlayQueueUpdate: { Playlist: [ { ItemId: id, PlaylistItemId: `entry-${id}` } ], PlayingItemIndex: 0, LastUpdate: new Date(NOW + minute * MINUTE), StartPositionTicks: 0 }
+        });
+        return { core, manager, apiClient, localPlay, requestSyncPlayReady, setQueue };
+    };
+
+    it('answers the group once, for the newer one', async () => {
+        const { core, manager, apiClient, localPlay, requestSyncPlayReady, setQueue } = makeCore();
+        setQueue('old', 0);
+        void core.startPlayback(apiClient);
+        setQueue('new', 1);
+        void core.startPlayback(apiClient);
+        expect(localPlay).toHaveBeenCalledTimes(2);
+        Events.trigger(manager, 'playbackstart');
+        await vi.waitFor(() => expect(requestSyncPlayReady).toHaveBeenCalled());
+        expect(requestSyncPlayReady).toHaveBeenCalledOnce();
+        expect(requestSyncPlayReady.mock.calls[0][0].PlaylistItemId).toBe('entry-new');
+        expect(core.isStarting).toBe(false);
+    });
+
+    it('does not open the old film while somebody here picks a new one', () => {
+        const { core, apiClient, localPlay, setQueue } = makeCore();
+        const end = core.startReplacing();
+        setQueue('old', 0);
+        void core.startPlayback(apiClient);
+        expect(localPlay).not.toHaveBeenCalled();
+        // The group could not be asked, so this one comes along after all
+        end(false);
+        expect(localPlay).toHaveBeenCalledOnce();
     });
 });

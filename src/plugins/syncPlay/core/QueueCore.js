@@ -8,6 +8,9 @@ import globalize from '../../../lib/globalize';
 import toast from '../../../components/toast/toast';
 import * as Helper from './Helper';
 
+/** Milliseconds the group has to answer with what somebody here picked. */
+const REPLACE_TIMEOUT = 5000;
+
 /**
  * Class that manages the queue of SyncPlay.
  */
@@ -23,6 +26,10 @@ class QueueCore {
         // Whether what the group plays has to wait here, because somebody is writing. Set by features/watchTogether.
         this.holdBack = null;
         this.receivedAt = 0;
+        // Every start gets a number, so an older one can see that it is not needed any more.
+        this.startRun = 0;
+        // Somebody here picks something new for the group. Until it comes, nothing else opens.
+        this.replacing = null;
     }
 
     /**
@@ -55,6 +62,7 @@ class QueueCore {
         }
 
         console.debug('SyncPlay updatePlayQueue:', newPlayQueue);
+        if (newPlayQueue.Reason === 'NewPlaylist' && this.replacing?.isSent) this.replacing = null;
 
         const serverId = apiClient.serverInfo().Id;
 
@@ -314,12 +322,16 @@ class QueueCore {
      * @param {string} origin The origin of the wait call, used for debug.
      */
     scheduleReadyRequestOnPlaybackStart(apiClient, origin) {
+        const run = ++this.startRun;
         this.isStarting = true;
         Helper.waitForEventOnce(this.manager, 'playbackstart', Helper.WaitForEventDefaultTimeout, ['playbackerror']).then(() => {
+            // The newer one has its own answer for the group
+            if (run !== this.startRun) return;
             this.isStarting = false;
             console.debug('SyncPlay scheduleReadyRequestOnPlaybackStart: local pause and notify server.');
             return this.sendReady(apiClient);
         }).catch((error) => {
+            if (run !== this.startRun) return;
             this.isStarting = false;
             console.error('Error while waiting for `playbackstart` event!', origin, error);
             if (!this.manager.isSyncPlayEnabled()) {
@@ -328,6 +340,41 @@ class QueueCore {
 
             this.manager.haltGroupPlayback(apiClient);
         });
+    }
+
+    /**
+     * Somebody here is about to pick something new, so what the group played before does not open on the way.
+     * @returns {Function} Has to be called when the group was asked, or when that failed.
+     */
+    startReplacing() {
+        const replacing = { isSent: false, hasSkipped: false };
+        this.replacing = replacing;
+        const end = () => {
+            if (this.replacing !== replacing) return;
+            this.replacing = null;
+            if (replacing.hasSkipped && this.manager.isSyncPlayEnabled()) this.startPlayback(this.manager.getApiClient());
+        };
+        return (isAsked) => {
+            if (isAsked) setTimeout(end, REPLACE_TIMEOUT);
+            else end();
+        };
+    }
+
+    /**
+     * The group is asked for something new now. The next queue with a new list is the answer.
+     */
+    onReplaceSent() {
+        if (this.replacing) this.replacing.isSent = true;
+    }
+
+    /**
+     * Whether something new is on its way.
+     * @returns {boolean} _true_ if nothing else may open.
+     */
+    isReplacing() {
+        if (!this.replacing) return false;
+        this.replacing.hasSkipped = true;
+        return true;
     }
 
     /**
@@ -353,16 +400,20 @@ class QueueCore {
             return;
         }
 
-        if (this.isHeldBack()) return;
+        if (this.isReplacing() || this.isHeldBack()) return;
 
+        const run = ++this.startRun;
         if (this.getCurrentItem()?.IsLink) {
+            this.isStarting = false;
             this.startLink(apiClient);
             return;
         }
 
-        if (this.linkStage?.isOpen()) {
+        if (this.linkStage?.isOpen() || this.linkStage?.isClosing) {
             this.isStarting = true;
-            this.linkStage.close().then(() => this.startPlayback(apiClient));
+            this.linkStage.close().then(() => {
+                if (run === this.startRun) this.startPlayback(apiClient);
+            });
             return;
         }
 
@@ -372,6 +423,8 @@ class QueueCore {
         // After a lost connection the right film is still open
         const currentItem = this.playlist[this.getCurrentPlaylistIndex()];
         if (currentItem && playerWrapper.isPlaybackActive() && playerWrapper.getCurrentItemId() === currentItem.Id) {
+            this.isStarting = false;
+            playerWrapper.localCancelStart();
             this.sendReady(apiClient);
             return;
         }
@@ -403,9 +456,9 @@ class QueueCore {
             return;
         }
 
-        if (this.isHeldBack()) return;
+        if (this.isReplacing() || this.isHeldBack()) return;
 
-        if (this.getCurrentItem()?.IsLink || this.linkStage?.isOpen()) {
+        if (this.getCurrentItem()?.IsLink || this.linkStage?.isOpen() || this.linkStage?.isClosing) {
             this.startPlayback(apiClient);
             return;
         }

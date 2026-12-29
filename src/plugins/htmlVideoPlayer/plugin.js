@@ -353,6 +353,11 @@ export class HtmlVideoPlayer {
      */
     #currentSrc;
     /**
+     * What came last to this player.
+     * @type {any | null | undefined}
+     */
+    #opening;
+    /**
      * @type {boolean | undefined}
      */
     #started;
@@ -523,6 +528,7 @@ export class HtmlVideoPlayer {
     }
 
     async play(options) {
+        this.#opening = options;
         this.#started = false;
         this.#timeUpdated = false;
 
@@ -537,10 +543,22 @@ export class HtmlVideoPlayer {
         }
 
         const elem = await this.createMediaElement(options);
+        if (this.#opening !== options) {
+            // Something newer came, or it is over and nothing may stay on the page
+            if (!this.#opening) this.destroy();
+            return;
+        }
         this.#applyAspectRatio(options.aspectRatio || this.getAspectRatio());
 
         await this.updateVideoUrl(options);
+        if (this.#opening !== options) return;
         return this.setCurrentSrc(elem, options);
+    }
+
+    /** What is still opening does not come any more. */
+    cancelPlay() {
+        if (!this.#opening) return;
+        this.destroy();
     }
 
     /**
@@ -586,6 +604,10 @@ export class HtmlVideoPlayer {
                 }
 
                 const includeCorsCredentials = await getIncludeCorsCredentials();
+                if (this.#opening !== options) {
+                    resolve();
+                    return;
+                }
 
                 const hls = new Hls({
                     startPosition: options.playerStartPositionTicks / 10000000,
@@ -984,6 +1006,7 @@ export class HtmlVideoPlayer {
     }
 
     destroy() {
+        this.#opening = null;
         this.setSubtitleOffset.cancel();
 
         destroyHlsPlayer(this);
@@ -1928,6 +1951,8 @@ export class HtmlVideoPlayer {
 
         if (!dlg) {
             return import('./style.scss').then(() => {
+                // Two can start one right after the other
+                if (document.querySelector('.videoPlayerContainer')) return this.createMediaElement(options);
                 if (options.fullscreen) loading.show();
 
                 const playerDlg = document.createElement('div');

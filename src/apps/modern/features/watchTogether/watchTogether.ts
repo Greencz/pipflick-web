@@ -277,26 +277,38 @@ class WatchTogether {
         this.steppedAway.delete(groupId);
         this.setState({ needsClickId: undefined, movedId: undefined, isConnecting: true });
         sessionStorage.setItem(STORAGE_KEY, groupId);
+        // What they watch now would open on the way to the new one, and could stay
+        const endReplacing = item && manager.getQueueCore().startReplacing();
+        let isAsked = false;
         try {
             await this.waitForSocket();
             // The film that plays alone would otherwise keep playing below the shared one
             if (manager.isSyncPlayEnabled()) manager.disableSyncPlay(false);
 
-            for (let i = 0; i < CONNECT_ATTEMPTS && !manager.isSyncPlayEnabled(); i++) {
-                await connectToGroup(this.api, groupId, !item);
-                await waitUntil(() => manager.isSyncPlayEnabled(), CONNECT_TIMEOUT);
-                if (attempt !== this.attempt) return;
-            }
-            if (!manager.isSyncPlayEnabled()) throw new Error('No answer from the group');
+            await this.join(this.api, groupId, !item, attempt);
+            if (attempt !== this.attempt) return;
 
             if (item) await this.startItem(this.api, this.apiClient, groupId, item, startPositionTicks);
+            isAsked = true;
         } catch (err) {
             if (attempt === this.attempt && !this.isReconnecting) sessionStorage.removeItem(STORAGE_KEY);
             throw err;
         } finally {
+            endReplacing?.(isAsked);
             if (attempt === this.attempt) this.setState({ isConnecting: false });
             void refreshGroups();
         }
+    }
+
+    /** Asks a few times, unless something else is wanted in the meantime. */
+    private async join(api: Api, groupId: string, isResuming: boolean, attempt: number) {
+        const isIn = () => !!getSyncPlay()?.Manager.isSyncPlayEnabled();
+        for (let i = 0; i < CONNECT_ATTEMPTS && !isIn(); i++) {
+            await connectToGroup(api, groupId, isResuming);
+            await waitUntil(isIn, CONNECT_TIMEOUT);
+            if (attempt !== this.attempt) return;
+        }
+        if (!isIn()) throw new Error('No answer from the group');
     }
 
     /** Starts something new for the whole group. */
@@ -306,6 +318,7 @@ class WatchTogether {
             return;
         }
         const { Id } = await addLink(api, groupId, item.link);
+        getSyncPlay()?.Manager.getQueueCore().onReplaceSent();
         await apiClient.requestSyncPlaySetNewQueue({ PlayingQueue: [ Id ], PlayingItemPosition: 0, StartPositionTicks: startPositionTicks });
     }
 
