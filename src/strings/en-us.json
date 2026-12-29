@@ -408,7 +408,7 @@
     "NoticeChatText": "Show the words of chat messages on my devices too",
     "NoticeQuiet": "Quiet hours",
     "NoticeQuietOn": "No messages to my devices at night",
-    "NoticeQuietHelp": "In the time of wherever the device is. The bell goes on counting.",
+    "NoticeQuietHelp": "In the time of wherever the device is. The bell goes on counting. Only a plan you said yes to can still reach you, shortly before it starts.",
     "NoticeQuietFrom": "From",
     "NoticeQuietTo": "To",
     "NoticeGroupsDisturb": "Except when a group starts right now",

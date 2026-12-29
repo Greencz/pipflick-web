@@ -1041,7 +1041,7 @@
     "NoticeChatText": "Na zařízeních ukazovat i text zpráv z chatu",
     "NoticeQuiet": "Tiché hodiny",
     "NoticeQuietOn": "V noci na zařízení nic neposílat",
-    "NoticeQuietHelp": "Podle času tam, kde zařízení zrovna je. Zvoneček počítá dál.",
+    "NoticeQuietHelp": "Podle času tam, kde zařízení zrovna je. Zvoneček počítá dál. Projde jen zpráva o plánu, na který řekneš „Přijdu“, a to krátce před začátkem.",
     "NoticeQuietFrom": "Od",
     "NoticeQuietTo": "Do",
     "NoticeGroupsDisturb": "Kromě skupiny, která právě začíná",
