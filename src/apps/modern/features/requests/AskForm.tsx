@@ -12,15 +12,14 @@ import { useApi } from 'hooks/useApi';
 import globalize from 'lib/globalize';
 
 import { openSaveDialog } from '../social/saveStore';
-import { useSubtitleLanguages } from '../subtitles/api';
-import { toTag } from '../subtitles/languages';
 
 import { askFor } from './api';
 import { getExpectation, getQualityName } from './quality';
 import QualityCards from './QualityCards';
 import SeasonPicker from './SeasonPicker';
-import SubtitleChoice from './SubtitleChoice';
+import SubtitleChoice, { SubtitleList } from './SubtitleChoice';
 import type { AskOutcome, FoundMedia, MediaQuality, QualityOffer, SeriesSeasons } from './types';
+import { useSubtitlePicks } from './useSubtitlePicks';
 import { getErrorText, getFoundText, getOutcomeText } from './utils';
 
 /** What is in the library is saved from its own page. */
@@ -98,15 +97,6 @@ const HideSwitch: FC<{ isHidden: boolean, onHide: (event: ChangeEvent, isOn: boo
     );
 };
 
-/** Their own language and English, as far as the server can find subtitles in them. Nothing when it can't. */
-const useUsualSubtitles = () => {
-    const { user } = useApi();
-    const { languages, state } = useSubtitleLanguages();
-    if (state !== 'Done') return undefined;
-    const own = toTag(user?.Configuration?.SubtitleLanguagePreference) ?? toTag(globalize.getCurrentLocale());
-    return [ ...new Set([ own, 'en' ]) ].filter((tag): tag is string => languages.some(i => i.tag === tag));
-};
-
 interface AnswerProps {
     outcome: AskOutcome
     media: FoundMedia
@@ -149,9 +139,8 @@ const AskForm: FC<PropsWithChildren<AskFormProps>> = ({ media, series, offer, mi
     const [ picked, setPicked ] = useState<number[]>();
     const [ wantsNew, setWantsNew ] = useState(false);
     const [ isHidden, setIsHidden ] = useState(false);
-    const [ picks, setPicks ] = useState<string[]>();
-    const usual = useUsualSubtitles();
-    const subtitles = usual && (picks ?? usual);
+    const picks = useSubtitlePicks();
+    const subtitles = picks?.chosen;
     const [ isBusy, setIsBusy ] = useState(false);
     const [ error, setError ] = useState<string>();
     const isSeries = media.Kind === 'Series';
@@ -181,6 +170,8 @@ const AskForm: FC<PropsWithChildren<AskFormProps>> = ({ media, series, offer, mi
         return <Answer outcome={outcome} media={media} isSaid={isWaiting} onClose={onClose}>{children}</Answer>;
     }
 
+    if (picks?.isPicking) return <SubtitleList picks={picks} />;
+
     const canAsk = isSeries ? !!series && canAskForMore(series) : canAskForFilm(media);
     const canSave = !isWaiting && isMissing(media, series);
     const choice = canAsk && wanted ? offer : undefined;
@@ -193,7 +184,7 @@ const AskForm: FC<PropsWithChildren<AskFormProps>> = ({ media, series, offer, mi
                 {isSeries && !isWaiting && <AskedBy media={media} />}
                 {!isSeries && <FilmStanding media={media} canAsk={canAsk} />}
                 {choice && <QualityCards offer={choice} qualities={choice.Qualities.map(i => i.Quality)} chosen={wanted} minutes={minutes} title={globalize.translate('QualityWhich')} onChoose={setQuality} />}
-                {canAsk && subtitles && <SubtitleChoice chosen={subtitles} onChoose={setPicks} />}
+                {canAsk && picks && <SubtitleChoice picks={picks} />}
                 {canAsk && <HideSwitch isHidden={isHidden} onHide={onHide} />}
             </DialogContent>
             <AskButtons
