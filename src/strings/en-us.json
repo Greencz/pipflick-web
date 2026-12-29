@@ -2660,6 +2660,7 @@
     "WatchTogetherFailed": "That didn't work. Please try again.",
     "WatchTogetherHaveGroup": "You already have a group with them: {0}",
     "WatchTogetherHere": "Here now",
+    "PlayerNoConnection": "No connection. The film goes on by itself when it is back.",
     "UserAdded": "{0} was added.",
     "WatchTogetherWatchHere": "Watch here",
     "WatchTogetherInvitationSent": "Invitation sent to {0}.",

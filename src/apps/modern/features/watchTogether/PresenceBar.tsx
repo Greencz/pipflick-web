@@ -4,6 +4,7 @@ import Stack from '@mui/material/Stack';
 import React, { type FC, useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 
+import PlayerNote from 'apps/modern/features/player/PlayerNote';
 import { pluginManager } from 'components/pluginManager';
 import { PluginType } from 'constants/pluginType';
 import { useApi } from 'hooks/useApi';
@@ -156,14 +157,6 @@ const PresenceBar: FC = () => {
     const newWriters = useNewWriters(people);
     const isPauseNews = isPaused && isNewPause && people.length > 1;
     const hasLine = isWaiting || isPauseNews || newWriters.length > 0;
-    // An invitation goes below what is said about the film
-    useEffect(() => {
-        const { style } = document.documentElement;
-        if (hasLine) style.setProperty('--pf-waiting', '52px');
-        return () => {
-            style.removeProperty('--pf-waiting');
-        };
-    }, [ hasLine ]);
 
     if (!group || people.length < 2) return null;
 
@@ -177,26 +170,7 @@ const PresenceBar: FC = () => {
                 />
             )), markers)}
             {hasLine && (
-                <Box
-                    role='status'
-                    sx={{
-                        position: 'fixed',
-                        top: 'calc(64px + env(safe-area-inset-top))',
-                        left: '50%',
-                        transform: 'translateX(-50%)',
-                        zIndex: 1100,
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 1.25,
-                        width: 'max-content',
-                        maxWidth: 'calc(100vw - 24px)',
-                        px: 2,
-                        py: 1,
-                        borderRadius: 6,
-                        bgcolor: 'rgba(20, 22, 28, 0.9)',
-                        color: '#fff'
-                    }}
-                >
+                <PlayerNote>
                     {isWaiting && (
                         <>
                             {holdingUp.slice(0, 3).map(person => <PersonDot key={person.key} name={person.name} color={person.color} size={26} />)}
@@ -215,7 +189,7 @@ const PresenceBar: FC = () => {
                             <span>{describePause(pausedBy)}</span>
                         </>
                     )}
-                </Box>
+                </PlayerNote>
             )}
         </>
     );

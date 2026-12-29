@@ -4,6 +4,7 @@ import React, { useRef, type FC, useEffect, useState } from 'react';
 
 import BrandMark from 'branding/BrandMark';
 import RemotePlayButton from 'apps/modern/components/AppToolbar/RemotePlayButton';
+import ConnectionNote from 'apps/modern/features/player/ConnectionNote';
 import SubtitlesPanel from 'apps/modern/features/subtitles/SubtitlesPanel';
 import ChatButton from 'apps/modern/features/watchTogether/ChatButton';
 import ChatDock from 'apps/modern/features/watchTogether/ChatDock';
@@ -91,6 +92,7 @@ const VideoPage: FC = () => {
             </Fade>
 
             <PresenceBar />
+            <ConnectionNote />
             <FilmReactions />
             <ChatDock />
             <SubtitlesPanel />
