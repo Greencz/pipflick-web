@@ -8,6 +8,7 @@ import { askPhone, isInApp } from '../phone/phone';
 
 import { fetchDevices, refreshDevices, registerDevice, removeDevice } from './api';
 import { LOCALE_KEY, NOTICE_TEXTS, TEXTS_CACHE, TEXTS_URL } from './describe';
+import { getStorageKey } from './here';
 import type { Notice } from './types';
 
 /* eslint-disable compat/compat, @eslint-community/eslint-comments/disable-enable-pair -- getObstacle asks for everything that is used here */
@@ -26,9 +27,6 @@ export const getObstacle = (): Obstacle | null => {
     if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return 'Unsupported';
     return Notification.permission === 'denied' ? 'Refused' : null;
 };
-
-/** Remembers who turned it on in this browser, and with which address. */
-const getStorageKey = (userId: string) => `pipflick-push-${userId}`;
 
 /** Where a server sends messages for this device, and the keys to encrypt them with. */
 interface Address {

@@ -49,6 +49,7 @@ import browser from 'scripts/browser';
 import datetime from 'scripts/datetime';
 import dom from 'utils/dom';
 import { renderComponent } from 'utils/reactUtils';
+import { openIfTaken, watchDownload } from 'apps/modern/features/phone/downloadButton';
 import { download } from 'scripts/fileDownloader';
 import libraryMenu from 'scripts/libraryMenu';
 import * as userSettings from 'scripts/settings/userSettings';
@@ -820,6 +821,8 @@ function reloadFromItem(instance, page, params, item, user) {
     if (item.Type === 'Book' && item.CanDownload && appHost.supports(AppFeature.FileDownload)) {
         hideAll(page, 'btnDownload', true);
     }
+    instance._forgetDownload?.();
+    instance._forgetDownload = watchDownload(page.querySelector('.btnDownload'), item);
 
     autoFocus(page);
 }
@@ -2268,6 +2271,8 @@ export default function (view, params) {
     }
 
     function onDownloadClick() {
+        if (openIfTaken(this)) return;
+
         const api = ServerConnections.getApi(currentItem.ServerId);
         if (!api) {
             console.error('[ItemDetails] no Api instance available for server', currentItem.ServerId);
@@ -2386,6 +2391,7 @@ export default function (view, params) {
                     renderTrackSelections(page, self, currentItem);
                     renderBackdrop(page, currentItem);
                     refreshSelectedVersion();
+                    self._forgetDownload = watchDownload(page.querySelector('.btnDownload'), currentItem);
                 }
             } else {
                 reload(self, page, params);
@@ -2403,6 +2409,8 @@ export default function (view, params) {
         });
         view.addEventListener('viewbeforehide', function () {
             forgetUpgrade();
+            self._forgetDownload?.();
+            self._forgetDownload = null;
             clearTimeout(prepareTimer);
             isShown = false;
             self._unsubscribeLibrary?.();

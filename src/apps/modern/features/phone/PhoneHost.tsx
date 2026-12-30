@@ -28,7 +28,7 @@ const Offer: FC<{ onDone: () => void }> = ({ onDone }) => {
     const [ isBusy, setIsBusy ] = useState(false);
     const onYes = useCallback(() => {
         setIsBusy(true);
-        turnOnPush(api!, user!.Id!).then(isOn => toast(globalize.translate(isOn ? 'PhoneOfferDone' : 'NoticeNotAllowedInApp'))).catch((err: unknown) => {
+        turnOnPush(api!, user!.Id!).then(isOn => toast(globalize.translate(isOn ? 'PhoneOfferDone' : 'PhoneOfferNo'))).catch((err: unknown) => {
             console.warn('[Phone] notifications were not turned on', err);
             toast(globalize.translate('NoticeTurnOnFailed'));
         }).finally(onDone);

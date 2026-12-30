@@ -6,6 +6,7 @@ import { queryClient } from 'utils/query/queryClient';
 
 import { request } from '../social/api';
 
+import { isOnHere } from './here';
 import type { Notice, Notices, NoticeSettings, PushDevices } from './types';
 
 const NOTICES_KEY = [ 'Notifications', 'List' ];
@@ -75,7 +76,10 @@ export const useDevices = () => {
     const { api, user } = useApi();
     return useQuery({
         queryKey: [ ...DEVICES_KEY, user?.Id ],
-        queryFn: () => fetchDevices(api!),
+        queryFn: async () => {
+            const [ devices, isOn ] = await Promise.all([ fetchDevices(api!), isOnHere(user!.Id!) ]);
+            return { ...devices, Devices: devices.Devices.map(i => ({ ...i, IsThis: i.IsThis && isOn })) };
+        },
         staleTime: 0,
         enabled: !!api && !!user
     });

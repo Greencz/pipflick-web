@@ -30,6 +30,9 @@ export interface AppState {
     canAddWidget?: boolean
 }
 
+/** Whether a film is on this phone. */
+export type DownloadState = 'none' | 'queued' | 'downloading' | 'downloaded' | 'failed';
+
 interface PhoneQuestions {
     appState: { details: undefined, answer: AppState }
     /** Not allowed when somebody does not let the app install its own updates. */
@@ -37,6 +40,7 @@ interface PhoneQuestions {
     /** Android asks where it goes. */
     addWidget: { details: undefined, answer: null }
     appLock: { details: { isOn: boolean }, answer: { isOn: boolean } }
+    downloadState: { details: { itemId: string }, answer: { state: DownloadState } }
     /** How a picture is shaped that goes on in a small window, zero without one. The screen stays on while it plays. */
     picture: { details: { width: number, height: number, isPlaying: boolean }, answer: null }
     /** Somebody wrote while the small window hides the chat. */
