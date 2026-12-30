@@ -493,6 +493,7 @@
     "DisplayModeHelp": "How PipFlick is laid out on this screen.",
     "DlnaMovedMessage": "The DLNA functionality has moved to a plugin.",
     "DoNotRecord": "Do not record",
+    "SignedOutElsewhere": "You were signed out. Please sign in again.",
     "Statistics": "Statistics",
     "StatisticsByDay": "How long you watched each day",
     "StatisticsByMonth": "How long you watched each month",

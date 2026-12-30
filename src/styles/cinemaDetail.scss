@@ -38,6 +38,7 @@
     }
 
     .nameContainer,
+    .parentName,
     .itemName {
         text-align: start !important;
     }
@@ -315,5 +316,16 @@ body:has(.cinemaDetailPage:not(.hide)) .backgroundContainer.withBackdrop {
     .detailRibbon,
     .detailPagePrimaryContent {
         padding-inline: 3.3% !important;
+    }
+}
+
+/* Nothing to show up there, so the title starts right below the bar */
+.layout-mobile .cinemaDetailPage.noHeaderPicture {
+    .itemBackdrop {
+        height: 2rem;
+    }
+
+    .detailRibbon {
+        margin-top: 0;
     }
 }

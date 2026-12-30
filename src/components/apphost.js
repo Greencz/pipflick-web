@@ -127,6 +127,8 @@ function generateDeviceId() {
 
     keys.push(navigator.userAgent);
     keys.push(new Date().getTime());
+    // Two devices that open the page in the same moment would be one, and signing in on one would sign the other out
+    keys.push(Math.random().toString(36).slice(2, 10));
     if (window.btoa) {
         return btoa(keys.join('|')).replaceAll('=', '1');
     }

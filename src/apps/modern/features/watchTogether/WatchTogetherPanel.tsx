@@ -56,8 +56,9 @@ const GroupRow: FC<GroupRowProps> = ({ group, item, isBusy, onStart, onDetails }
     const action = getStartLabel(group, item, user?.Id);
 
     return (
-        <Stack direction='row' spacing={1.5} sx={{ alignItems: 'center', py: 1.25 }}>
-            <ButtonBase onClick={onDetailsClick} sx={{ flexGrow: 1, gap: 1.5, justifyContent: 'flex-start', minWidth: 0, minHeight: 48, borderRadius: 2, textAlign: 'start' }}>
+        /* On a phone the button to start stands below, so a long title keeps the width */
+        <Stack direction='row' useFlexGap spacing={{ xs: 0.75, sm: 1.5 }} sx={{ alignItems: 'center', flexWrap: { xs: 'wrap', sm: 'nowrap' }, py: 1.25 }}>
+            <ButtonBase onClick={onDetailsClick} sx={{ flex: '1 1 0', gap: 1.5, justifyContent: 'flex-start', minWidth: 0, minHeight: 48, borderRadius: 2, textAlign: 'start' }}>
                 <Stack component='span' aria-hidden direction='row' sx={{ '& > * + *': { ml: '-10px' } }}>
                     {group.Members.filter(member => member.UserId !== user?.Id).slice(0, 3).map(member => (
                         <PersonDot key={member.UserId} name={member.Name} color={member.Color} />
@@ -69,7 +70,7 @@ const GroupRow: FC<GroupRowProps> = ({ group, item, isBusy, onStart, onDetails }
                 </Box>
             </ButtonBase>
             {action && (
-                <Button variant='contained' onClick={onStartClick} disabled={isBusy} sx={{ flexShrink: 0, minHeight: 44 }}>
+                <Button variant='contained' onClick={onStartClick} disabled={isBusy} sx={{ order: { xs: 1, sm: 0 }, flex: { xs: '1 0 100%', sm: '0 0 auto' }, minHeight: 44 }}>
                     {globalize.translate(action)}
                 </Button>
             )}

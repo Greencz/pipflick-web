@@ -1,4 +1,5 @@
 import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Paper from '@mui/material/Paper';
 import Typography from '@mui/material/Typography';
@@ -29,6 +30,8 @@ const UpdateNow: FC<UpdateNowProps> = ({ state: { update, step, percent }, onSta
         });
     }, [ onStarted ]);
 
+    // One thing on each line
+    const news = update?.news?.split('\n').map(line => line.trim()).filter(Boolean) ?? [];
     const isBusy = step === 'loading' || step === 'installing';
     const shown = problem ?? (step === 'failed' ? 'PhoneUpdateFailed' : undefined);
     let label = 'PhoneUpdateGet';
@@ -36,7 +39,12 @@ const UpdateNow: FC<UpdateNowProps> = ({ state: { update, step, percent }, onSta
     return (
         <Paper elevation={4} sx={{ p: 2, borderRadius: 3, pointerEvents: 'auto' }}>
             <Typography sx={{ fontWeight: 700 }}>{globalize.translate('PhoneUpdate', update?.version ?? '')}</Typography>
-            {update?.news && <Typography sx={{ mt: 0.5, color: 'text.secondary', whiteSpace: 'pre-line' }}>{update.news}</Typography>}
+            {news.length === 1 && <Typography sx={{ mt: 0.5, color: 'text.secondary' }}>{news[0]}</Typography>}
+            {news.length > 1 && (
+                <Box component='ul' sx={{ mt: 1, mb: 0, pl: 2.5, color: 'text.secondary', '& > li + li': { mt: 0.75 } }}>
+                    {news.map(line => <li key={line}>{line}</li>)}
+                </Box>
+            )}
             {shown && <Alert severity={shown === 'PhoneUpdateFailed' ? 'error' : 'info'} sx={{ mt: 1.5 }}>{globalize.translate(shown)}</Alert>}
             {isBusy && <Typography variant='body2' sx={{ mt: 1.5, color: 'text.secondary' }}>{globalize.translate('PhoneAppGoogle')}</Typography>}
             <Button variant='contained' onClick={onUpdate} disabled={isBusy} sx={{ mt: 1.5, mr: 1, minHeight: 48 }}>{globalize.translate(label, percent)}</Button>

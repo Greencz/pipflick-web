@@ -651,12 +651,12 @@ function setTrailerButtonVisibility(page, item) {
     }
 }
 
-/** Item types that get the wide picture layout, as long as they have a wide picture. */
+/** Item types that get the wide picture layout. On a computer only with a wide picture, a phone uses it for all of them. */
 const CINEMA_TYPES = [ 'Movie', 'Series', 'Season', 'Episode', 'Video', 'MusicVideo', 'Trailer', 'BoxSet' ];
 
 function setCinemaLayout(page, item) {
     const hasPicture = item.BackdropImageTags?.length || item.ParentBackdropImageTags?.length;
-    page.classList.toggle('cinemaDetailPage', !!hasPicture && CINEMA_TYPES.includes(item.Type));
+    page.classList.toggle('cinemaDetailPage', !!(hasPicture || layoutManager.mobile) && CINEMA_TYPES.includes(item.Type));
 }
 
 function renderBackdrop(page, item) {
@@ -714,7 +714,8 @@ function reloadFromItem(instance, page, params, item, user) {
 
     // Render the mobile header backdrop
     if (layoutManager.mobile) {
-        renderHeaderBackdrop(page, item, apiClient);
+        const hasHeaderPicture = renderHeaderBackdrop(page, item, apiClient);
+        page.classList.toggle('noHeaderPicture', !hasHeaderPicture);
     }
 
     renderBackdrop(page, item);
