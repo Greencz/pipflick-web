@@ -109,6 +109,10 @@ function notifyRefreshNeeded(childElement, itemsContainer) {
 }
 
 function showContextMenu(card, options = {}) {
+    // The card itself may be gone by the time somebody wants something back
+    const itemsContainer = options.itemsContainer || dom.parentWithAttribute(card, 'is', 'emby-itemscontainer');
+    const refresh = () => notifyRefreshNeeded(card, itemsContainer);
+
     getItem(card).then(item => {
         const playlistId = card.getAttribute('data-playlistid');
         const collectionId = card.getAttribute('data-collectionid');
@@ -117,7 +121,6 @@ function showContextMenu(card, options = {}) {
             const elem = dom.parentWithAttribute(card, 'data-playlistitemid');
             item.PlaylistItemId = elem ? elem.getAttribute('data-playlistitemid') : null;
 
-            const itemsContainer = dom.parentWithAttribute(card, 'is', 'emby-itemscontainer');
             if (itemsContainer) {
                 let index = 0;
                 for (const listItem of itemsContainer.querySelectorAll('.listItem')) {
@@ -170,6 +173,7 @@ function showContextMenu(card, options = {}) {
                     canEditPlaylist: !!playlistPerms.CanEdit,
                     collectionId,
                     user,
+                    refresh,
                     ...options
                 });
             })
@@ -177,7 +181,7 @@ function showContextMenu(card, options = {}) {
                 if (result.command === 'playallfromhere' || result.command === 'queueallfromhere') {
                     executeAction(card, options.positionTo, result.command);
                 } else if (result.updated || result.deleted) {
-                    notifyRefreshNeeded(card, options.itemsContainer);
+                    refresh();
                 }
             })
             .catch(() => { /* no-op */ });

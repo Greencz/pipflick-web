@@ -12,6 +12,9 @@ const getBackStack = () => {
     return backStack;
 };
 
+/** The same for what is not a component. Returns what to call when it closes, for whatever reason. */
+export const addBackStep = (onClose: () => void) => getBackStack().add(onClose);
+
 /**
  * Back closes the panel instead of leaving the page behind it. For everything that lies over a page,
  * and for a step inside of it that has its own way back.

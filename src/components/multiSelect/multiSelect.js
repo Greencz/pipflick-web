@@ -3,9 +3,11 @@ import { BaseItemKind } from '@jellyfin/sdk/lib/generated-client/models/base-ite
 import { AppFeature } from 'constants/appFeature';
 import { EventType } from 'constants/eventType';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
+import { addBackStep } from 'hooks/useBackToClose';
 import Events from 'utils/events';
 
 import browser from '../../scripts/browser';
+import inputManager from '../../scripts/inputManager';
 import { appHost } from '../apphost';
 import loading from '../loading/loading';
 import globalize from '../../lib/globalize';
@@ -16,15 +18,20 @@ import confirm from '../confirm/confirm';
 import itemHelper from '../itemHelper';
 import datetime from '../../scripts/datetime';
 
+const RELEASES = ['touchend', 'touchcancel', 'mouseup'];
+
 let selectedItems = [];
 let selectedElements = [];
 let currentSelectionCommandsPanel;
+let forgetBackStep;
 
 function hideSelections() {
     const selectionCommandsPanel = currentSelectionCommandsPanel;
     if (selectionCommandsPanel) {
         selectionCommandsPanel.parentNode.removeChild(selectionCommandsPanel);
         currentSelectionCommandsPanel = null;
+        forgetBackStep?.();
+        forgetBackStep = null;
 
         selectedItems = [];
         selectedElements = [];
@@ -89,7 +96,7 @@ function updateItemSelection(chkItemSelect, selected) {
     if (selectedItems.length) {
         const itemSelectionCount = document.querySelector('.itemSelectionCount');
         if (itemSelectionCount) {
-            itemSelectionCount.innerHTML = datetime.toLocaleString(selectedItems.length);
+            itemSelectionCount.textContent = globalize.translate('SelectedCount', datetime.toLocaleString(selectedItems.length));
         }
     } else {
         hideSelections();
@@ -136,14 +143,15 @@ function showSelectionCommands() {
 
         document.body.appendChild(selectionCommandsPanel);
         currentSelectionCommandsPanel = selectionCommandsPanel;
+        forgetBackStep = addBackStep(hideSelections);
 
         let html = '';
 
-        html += '<button is="paper-icon-button-light" class="btnCloseSelectionPanel autoSize"><span class="material-icons close" aria-hidden="true"></span></button>';
+        html += `<button is="paper-icon-button-light" class="btnCloseSelectionPanel autoSize" title="${globalize.translate('ButtonClose')}"><span class="material-icons close" aria-hidden="true"></span></button>`;
         html += '<h1 class="itemSelectionCount"></h1>';
 
         const moreIcon = 'more_vert';
-        html += `<button is="paper-icon-button-light" class="btnSelectionPanelOptions autoSize"><span class="material-icons ${moreIcon}" aria-hidden="true"></span></button>`;
+        html += `<button is="paper-icon-button-light" class="btnSelectionPanelOptions autoSize" title="${globalize.translate('ButtonMore')}"><span class="material-icons ${moreIcon}" aria-hidden="true"></span></button>`;
 
         selectionCommandsPanel.innerHTML = html;
 
@@ -401,6 +409,33 @@ function showSelections(initialCard, addInitialCheck) {
     });
 }
 
+/** A long press asks what to do with this one. Choosing several starts from there. */
+function onHold(card) {
+    if (currentSelectionCommandsPanel) return;
+    // Servers on their own page have none
+    if (card.getAttribute('data-id') && card.getAttribute('data-serverid')) {
+        inputManager.handleCommand('menu', { sourceElement: card });
+    } else {
+        showSelections(card, true);
+    }
+}
+
+/** Letting go after a long press counts as a press as well, on whatever is under the finger by then: the card, or the menu that has just opened. */
+function ignoreRelease() {
+    const onClick = e => {
+        e.preventDefault();
+        e.stopPropagation();
+    };
+    const onRelease = () => {
+        for (const type of RELEASES) window.removeEventListener(type, onRelease, true);
+        // The press comes right after letting go
+        setTimeout(() => window.removeEventListener('click', onClick, true), 300);
+    };
+
+    window.addEventListener('click', onClick, true);
+    for (const type of RELEASES) window.addEventListener(type, onRelease, true);
+}
+
 function onContainerClick(e) {
     const target = e.target;
 
@@ -430,7 +465,7 @@ export default function (options) {
         const card = dom.parentWithClass(e.target, 'card');
 
         if (card) {
-            showSelections(card, true);
+            onHold(card);
         }
 
         e.preventDefault();
@@ -550,7 +585,8 @@ export default function (options) {
         touchTarget = null;
 
         if (card) {
-            showSelections(card, true);
+            ignoreRelease();
+            onHold(card);
         }
     }
 

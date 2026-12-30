@@ -15,10 +15,11 @@ const QueryClientEventHandler: FC = () => {
         queryClient.clear()
     ), [queryClient]);
 
+    // What somebody watches next is an answer about the same items
     const invalidateItemQueries = useCallback(() => (
-        queryClient.invalidateQueries({
-            queryKey: ['User', user?.Id, 'Items']
-        })
+        Promise.all([ 'Items', 'ResumeItems', 'NextUp' ].map(kind => queryClient.invalidateQueries({
+            queryKey: ['User', user?.Id, kind]
+        })))
     ), [queryClient, user?.Id]);
 
     useEffect(() => {

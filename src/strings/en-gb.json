@@ -1925,7 +1925,7 @@
     "HeaderSplitMedia": "Split Media Apart",
     "Creators": "Creators",
     "IndexNumber": "Index Number",
-    "NoCastTargets": "No cast targets available",
+    "NoCastTargets": "No TV found nearby",
     "BitmapSubtitleAspectModeContain": "Contain",
     "BitmapSubtitleAspectModeCover": "Cover",
     "BitmapSubtitleAspectModeHelp": "Controls how client-rendered PGS and VobSub subtitles are scaled to the visible video area.",

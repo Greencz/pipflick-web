@@ -16,6 +16,7 @@ import { appHost } from './apphost';
 import { appRouter } from './router/appRouter';
 import itemHelper, { canEditPlaylist } from './itemHelper';
 import { playbackManager } from './playback/playbackmanager';
+import { queryClient } from 'utils/query/queryClient';
 import toast from './toast/toast';
 import * as userSettings from '../scripts/settings/userSettings';
 
@@ -42,6 +43,60 @@ function getDeleteLabel(type) {
         default:
             return globalize.translate('DeleteMedia');
     }
+}
+
+/** What has a button of its own on the page of the item. */
+function addUserDataCommands(commands, item) {
+    if (item.UserData && itemHelper.canMarkPlayed(item)) {
+        commands.push({
+            name: globalize.translate(item.UserData.Played ? 'MenuNotWatched' : 'MenuWatched'),
+            id: item.UserData.Played ? 'unwatched' : 'watched',
+            icon: item.UserData.Played ? 'remove_done' : 'done'
+        });
+    }
+    if (item.UserData?.PlaybackPositionTicks && !item.IsFolder) {
+        commands.push({
+            name: globalize.translate('MenuForgetPlace'),
+            id: 'forgetplace',
+            icon: 'playlist_remove'
+        });
+    }
+    if (itemHelper.canRate(item)) {
+        commands.push({
+            name: globalize.translate(item.UserData.IsFavorite ? 'MenuNotFavorite' : 'AddToFavorites'),
+            id: item.UserData.IsFavorite ? 'notfavorite' : 'favorite',
+            icon: item.UserData.IsFavorite ? 'heart_broken' : 'favorite'
+        });
+    }
+}
+
+/** The rows on the home page ask again instead of showing what they knew a minute ago. */
+function forgetAnswers(apiClient) {
+    void queryClient.invalidateQueries({ queryKey: [ 'User', apiClient.getCurrentUserId() ] });
+}
+
+/** The place in a film that somebody will not finish. A wrong tap can be taken back. */
+async function forgetPlace(apiClient, item, onUndone) {
+    const keepPlace = PlaybackPositionTicks => apiClient.ajax({
+        type: 'POST',
+        url: apiClient.getUrl(`UserItems/${item.Id}/UserData`, { userId: apiClient.getCurrentUserId() }),
+        data: JSON.stringify({ PlaybackPositionTicks }),
+        contentType: 'application/json'
+    });
+    await keepPlace(0);
+    toast({
+        text: globalize.translate('MenuForgotPlace', item.Name),
+        action: globalize.translate('MenuUndo'),
+        onAction: () => {
+            keepPlace(item.UserData.PlaybackPositionTicks).then(() => {
+                forgetAnswers(apiClient);
+                onUndone?.();
+            }).catch(err => {
+                console.error('[itemContextMenu] could not bring it back', err);
+                toast(globalize.translate('SocialFailed'));
+            });
+        }
+    });
 }
 
 export async function getCommands(options) {
@@ -136,6 +191,7 @@ export async function getCommands(options) {
         // Multiselect is currrently only ran on long clicks of card components
         // This disables Select on any context menu not originating from a card i.e songs
         if (options.positionTo && (dom.parentWithClass(options.positionTo, 'card') !== null)) {
+            addUserDataCommands(commands, item);
             commands.push({
                 name:  globalize.translate('Select'),
                 id: 'multiSelect',
@@ -412,6 +468,17 @@ function executeCommand(item, id, options) {
     const apiClient = ServerConnections.getApiClient(serverId);
     const api = ServerConnections.getApi(serverId);
 
+    /** Also when it fails, because what the card shows may be old. */
+    const change = (work, resolve) => {
+        work.catch(err => {
+            console.error('[itemContextMenu] could not do it', id, err);
+            toast(globalize.translate('SocialFailed'));
+        }).finally(() => {
+            forgetAnswers(apiClient);
+            getResolveFunction(resolve, id, true)();
+        });
+    };
+
     return new Promise(function (resolve, reject) {
         // eslint-disable-next-line sonarjs/max-switch-cases
         switch (id) {
@@ -432,6 +499,19 @@ function executeCommand(item, id, options) {
                     console.error('[itemContextMenu] could not hide it', err);
                     toast(globalize.translate('SocialFailed'));
                 }).finally(getResolveFunction(resolve, id));
+                break;
+            case 'watched':
+                change(apiClient.markPlayed(apiClient.getCurrentUserId(), itemId, new Date()), resolve);
+                break;
+            case 'unwatched':
+                change(apiClient.markUnplayed(apiClient.getCurrentUserId(), itemId, new Date()), resolve);
+                break;
+            case 'favorite':
+            case 'notfavorite':
+                change(apiClient.updateFavoriteStatus(apiClient.getCurrentUserId(), itemId, id === 'favorite'), resolve);
+                break;
+            case 'forgetplace':
+                change(forgetPlace(apiClient, item, options.refresh), resolve);
                 break;
             case 'savetolist':
                 openSaveDialog(getSaveableItem(item));

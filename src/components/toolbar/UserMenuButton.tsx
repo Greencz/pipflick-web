@@ -3,6 +3,7 @@ import Tooltip from '@mui/material/Tooltip';
 import React, { useCallback, useState } from 'react';
 
 import UserAvatar from 'components/UserAvatar';
+import { useUser } from 'hooks/api/useUser';
 import { useApi } from 'hooks/useApi';
 import globalize from 'lib/globalize';
 
@@ -10,6 +11,8 @@ import AppUserMenu, { ID } from './AppUserMenu';
 
 const UserMenuButton = () => {
     const { user } = useApi();
+    // Knows of a new picture; the one above is from when the page started
+    const { data: currentUser } = useUser({});
 
     const [ userMenuAnchorEl, setUserMenuAnchorEl ] = useState<null | HTMLElement>(null);
     const isUserMenuOpen = Boolean(userMenuAnchorEl);
@@ -34,7 +37,7 @@ const UserMenuButton = () => {
                     color='inherit'
                     sx={{ padding: 0, minWidth: 44, minHeight: 44 }}
                 >
-                    <UserAvatar user={user} />
+                    <UserAvatar user={currentUser ?? user} />
                 </IconButton>
             </Tooltip>
 

@@ -18,8 +18,9 @@ import Button from 'elements/emby-button/Button';
 
 const UserProfile: FunctionComponent = () => {
     const [ searchParams ] = useSearchParams();
-    const userId = searchParams.get('userId') || undefined;
-    const { data: user, isPending: isUserPending } = useUser({ userId });
+    const { data: user, isPending: isUserPending } = useUser({ userId: searchParams.get('userId') || undefined });
+    // Without an id in the address this is the profile of whoever is signed in
+    const userId = user?.Id;
     const libraryMenu = useMemo(async () => ((await import('../../../../scripts/libraryMenu')).default), []);
 
     const element = useRef<HTMLDivElement>(null);
@@ -99,8 +100,13 @@ const UserProfile: FunctionComponent = () => {
             const target = evt.target as HTMLInputElement;
             const file = (target.files as FileList)[0];
 
-            if (!file || !/image.*/.exec(file.type)) {
-                return false;
+            if (!file) {
+                return;
+            }
+
+            if (!file.type.startsWith('image/')) {
+                toast(globalize.translate('ProfilePictureNotAnImage'));
+                return;
             }
 
             const reader: FileReader = new FileReader();
@@ -112,7 +118,9 @@ const UserProfile: FunctionComponent = () => {
                     return;
                 }
 
+                const before = userImage.style.backgroundImage;
                 userImage.style.backgroundImage = 'url(' + reader.result + ')';
+                loading.show();
                 window.ApiClient.uploadUserImage(userId, ImageType.Primary, file).then(function () {
                     loading.hide();
                     void queryClient.invalidateQueries({
@@ -120,6 +128,9 @@ const UserProfile: FunctionComponent = () => {
                     });
                 }).catch(err => {
                     console.error('[userprofile] failed to upload image', err);
+                    loading.hide();
+                    userImage.style.backgroundImage = before;
+                    toast(globalize.translate('ProfilePictureNotSaved'));
                 });
             };
 
@@ -144,6 +155,8 @@ const UserProfile: FunctionComponent = () => {
                     });
                 }).catch(err => {
                     console.error('[userprofile] failed to delete image', err);
+                    loading.hide();
+                    toast(globalize.translate('ProfilePictureNotDeleted'));
                 });
             }).catch(() => {
                 // confirm dialog closed

@@ -20,7 +20,9 @@ import globalize from '../../lib/globalize';
 import loading from '../loading/loading';
 import { appHost } from '../apphost';
 import alert from '../alert';
+import confirm from '../confirm/confirm';
 import toast from '../toast/toast';
+import shell from '../../scripts/shell';
 import { includesAny } from '../../utils/container.ts';
 import { getItems } from '../../utils/jellyfin-apiclient/getItems.ts';
 import { getItemBackdropImageUrl } from '../../utils/jellyfin-apiclient/backdropImage';
@@ -671,6 +673,16 @@ async function showPlaybackInfoErrorMessage(instance, errorCode) {
     const starting = wanted;
     const isThere = await checkConnection();
     if (!isThere && starting && await playDownload(starting)) return;
+    const video = starting?.items?.[starting.startIndex || 0]?.Url;
+    if (isThere && errorCode === 'YoutubeDenied' && video) {
+        // Whoever made the video wants it to be seen there
+        confirm({
+            title: globalize.translate('OnlyOnYouTube'),
+            text: globalize.translate('OnlyOnYouTubeHelp'),
+            confirmText: globalize.translate('OnlyOnYouTubeOpen')
+        }).then(() => shell.openUrl(video), () => { /* not now */ });
+        return;
+    }
     alert({
         text: globalize.translate(isThere ? errorCode : 'ConnectionLostPlay'),
         title: globalize.translate('HeaderPlaybackError')
