@@ -16,6 +16,7 @@ import CardStack from '../watchTogether/CardStack';
 import { useAppState } from './api';
 import { keepLookInformed } from './lookInApp';
 import { isInApp } from './phone';
+import { lendPickers } from './pickers';
 import { keepWindowInformed } from './smallWindow';
 import UpdateNow from './UpdateNow';
 
@@ -60,6 +61,7 @@ const PhoneHost: FC = () => {
     const offerKey = user?.Id && getOfferKey(user.Id);
 
     useEffect(() => (isInApp() ? keepWindowInformed() : undefined), []);
+    useEffect(() => (state?.canPick ? lendPickers() : undefined), [ state?.canPick ]);
     // Everybody has a look of their own
     useEffect(() => (isInApp() && user?.Id ? keepLookInformed() : undefined), [ user?.Id ]);
 

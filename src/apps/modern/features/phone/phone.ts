@@ -30,6 +30,8 @@ export interface AppState {
     canAddWidget?: boolean
     /** Whether it knows how to open the calendar. An older app does not say. */
     canAddToCalendar?: boolean
+    /** Whether it has windows of its own for a day and a time. An older app does not say. */
+    canPick?: boolean
 }
 
 /** Whether a film is on this phone. */
@@ -43,6 +45,8 @@ interface PhoneQuestions {
     addWidget: { details: undefined, answer: null }
     /** Opens the calendar of the phone with a new event, which somebody still has to save. Times in milliseconds. */
     addToCalendar: { details: { title: string, start: number, end: number, text: string }, answer: null }
+    /** A day like 2027-01-02 or a time like 20:00. Null when somebody closed the window. */
+    pick: { details: { kind: 'date' | 'time', value: string, min?: string }, answer: { value: string | null } }
     appLock: { details: { isOn: boolean }, answer: { isOn: boolean } }
     downloadState: { details: { itemId: string }, answer: { state: DownloadState, percent?: number } }
     /**
@@ -75,7 +79,7 @@ type Question = keyof PhoneQuestions;
 
 const TIMEOUT = 40000;
 /** Somebody may think about these for a while. */
-const ASKS_SOMEBODY: Question[] = [ 'pushAllow', 'appLock', 'appUpdate' ];
+const ASKS_SOMEBODY: Question[] = [ 'pushAllow', 'appLock', 'appUpdate', 'pick' ];
 
 const waiting = new Map<number, { resolve: (answer: unknown) => void, reject: (error: Error) => void }>();
 let lastId = 0;
