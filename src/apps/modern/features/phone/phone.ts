@@ -28,6 +28,8 @@ export interface AppState {
     lock: { isPossible: boolean, isOn: boolean }
     /** Whether the home screen takes the widget from a button. An older app does not say. */
     canAddWidget?: boolean
+    /** Whether it knows how to open the calendar. An older app does not say. */
+    canAddToCalendar?: boolean
 }
 
 /** Whether a film is on this phone. */
@@ -39,6 +41,8 @@ interface PhoneQuestions {
     appUpdate: { details: undefined, answer: { isAllowed: boolean } }
     /** Android asks where it goes. */
     addWidget: { details: undefined, answer: null }
+    /** Opens the calendar of the phone with a new event, which somebody still has to save. Times in milliseconds. */
+    addToCalendar: { details: { title: string, start: number, end: number, text: string }, answer: null }
     appLock: { details: { isOn: boolean }, answer: { isOn: boolean } }
     downloadState: { details: { itemId: string }, answer: { state: DownloadState, percent?: number } }
     /**

@@ -1,4 +1,5 @@
 import Event from '@mui/icons-material/Event';
+import EventAvailable from '@mui/icons-material/EventAvailable';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -7,6 +8,8 @@ import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import React, { type FC, useCallback, useState } from 'react';
 
+import { useAppState } from 'apps/modern/features/phone/api';
+import { isInApp } from 'apps/modern/features/phone/phone';
 import toast from 'components/toast/toast';
 import { useApi } from 'hooks/useApi';
 import globalize from 'lib/globalize';
@@ -14,6 +17,7 @@ import globalize from 'lib/globalize';
 import type { WatchGroup } from '../types';
 import { listNames } from '../utils';
 import { cancelPlan } from './api';
+import { addToCalendar, getCalendarEvent } from './calendar';
 import { getMyAnswer, getPlanTitle } from './describePlan';
 import PlanAnswer from './PlanAnswer';
 import { startPlan } from './startPlan';
@@ -34,7 +38,9 @@ const PlanCard: FC<PlanCardProps> = ({ group, plan, onChange }) => {
     const [ isBusy, setIsBusy ] = useState(false);
     const [ hasFailed, setHasFailed ] = useState(false);
     const isNow = usePlanTime(plan);
+    const { data: app } = useAppState();
     const answer = getMyAnswer(plan, user?.Id);
+    const canAddToCalendar = !isNow && answer !== false && (!isInApp() || !!app?.canAddToCalendar);
     // Without a title, choosing one is what comes next. Whoever did not answer yet does that first
     const hasStep = isNow || plan.IsOpen;
     const isStep = isNow || answer === true;
@@ -59,6 +65,13 @@ const PlanCard: FC<PlanCardProps> = ({ group, plan, onChange }) => {
             toast(globalize.translate('PlanCancelledIt'));
         });
     }, [ api, group.Id, isCancelling, run ]);
+
+    const onCalendar = useCallback(() => {
+        addToCalendar(getCalendarEvent(group, plan, user?.Id)).catch((err: unknown) => {
+            console.error('[PlanCard] no calendar', err);
+            toast(globalize.translate('PlanCalendarFailed'));
+        });
+    }, [ group, plan, user?.Id ]);
 
     const getNames = (ids: string[]) => listNames(group.Members.filter(i => ids.includes(i.UserId)).map(i => (i.UserId === user?.Id ? globalize.translate('PlanMe') : i.Name)));
     const silent = group.Members.filter(i => !plan.Coming.includes(i.UserId) && !plan.NotComing.includes(i.UserId)).map(i => i.UserId);
@@ -86,6 +99,7 @@ const PlanCard: FC<PlanCardProps> = ({ group, plan, onChange }) => {
                     </Button>
                 )}
                 <PlanAnswer groupId={group.Id} answer={answer} isQuiet={hasStep && isStep} />
+                {canAddToCalendar && <Button color='inherit' startIcon={<EventAvailable />} onClick={onCalendar} sx={{ minHeight: 44 }}>{globalize.translate('PlanCalendar')}</Button>}
                 <Stack direction='row' spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
                     <Button color='inherit' onClick={onChange} disabled={isBusy} sx={{ flexGrow: 1, minHeight: 44 }}>{globalize.translate('PlanChange')}</Button>
                     <Button color='error' variant={isCancelling ? 'contained' : 'text'} onClick={onCancel} disabled={isBusy} sx={{ flexGrow: 1, minHeight: 44, ...(isCancelling ? {} : { color: '#ff9a92' }) }}>

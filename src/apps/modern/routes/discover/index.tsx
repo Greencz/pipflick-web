@@ -46,7 +46,7 @@ const useChoice = () => {
         if (last && !searchParams.size) setSearchParams(last, { replace: true });
     }, [ searchParams, setSearchParams, user?.Id ]);
 
-    const change = useCallback((values: Record<string, string | undefined>) => {
+    const change = useCallback((values: Record<string, string | undefined>, replace = true) => {
         setSearchParams(before => {
             const next = new URLSearchParams(before);
             for (const [ name, value ] of Object.entries(values)) {
@@ -55,7 +55,7 @@ const useChoice = () => {
             }
             if (user?.Id) keepChoice(user.Id, next);
             return next;
-        }, { replace: true });
+        }, { replace });
     }, [ setSearchParams, user?.Id ]);
 
     return { searchParams, change };
@@ -94,7 +94,8 @@ const Discover: FC = () => {
     const onGenre = useCallback((id?: string) => change({ genre: id }), [ change ]);
     const onFilter = useCallback((name: FilterName, value?: string) => change({ [name]: value }), [ change ]);
     const onClear = useCallback(() => change(Object.fromEntries([ 'genre', ...FILTERS ].map(i => [ i, undefined ]))), [ change ]);
-    const onText = useCallback((value: string) => change({ [SEARCH]: value }), [ change ]);
+    // The first letter is a step of its own, so Back leads from what was found to the posters
+    const onText = useCallback((value: string) => change({ [SEARCH]: value }, !!text || !value), [ change, text ]);
     const onMore = useCallback(() => {
         void fetchNextPage();
     }, [ fetchNextPage ]);
