@@ -3,6 +3,7 @@ import type { UserDto } from '@jellyfin/sdk/lib/generated-client/models/user-dto
 import Avatar, { type AvatarProps } from '@mui/material/Avatar';
 import type {} from '@mui/material/themeCssVarsAugmentation';
 
+import { getDefaultPicture } from 'branding/defaultPicture';
 import { useApi } from 'hooks/useApi';
 
 interface UserAvatarProps extends AvatarProps {
@@ -22,13 +23,11 @@ const UserAvatar: FC<UserAvatarProps> = ({
             src={
                 api && user.Id && user.PrimaryImageTag ?
                     `${api.basePath}/Users/${user.Id}/Images/Primary?tag=${user.PrimaryImageTag}` :
-                    undefined
+                    getDefaultPicture(user.Id)
             }
             // eslint-disable-next-line react/jsx-no-bind
             sx={(theme) => ({
-                bgcolor: api && user.Id && user.PrimaryImageTag ?
-                    theme.vars.palette.background.paper :
-                    theme.vars.palette.primary.dark,
+                bgcolor: theme.vars.palette.background.paper,
                 color: 'inherit',
                 width: size,
                 height: size

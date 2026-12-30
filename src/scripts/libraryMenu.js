@@ -1,4 +1,5 @@
 import { BRAND_NAME } from 'branding/brand';
+import { getDefaultPicture } from 'branding/defaultPicture';
 import escapeHtml from 'escape-html';
 import Headroom from 'headroom.js';
 
@@ -48,7 +49,7 @@ function renderHeader() {
     html += '<button is="paper-icon-button-light" class="headerAudioPlayerButton audioPlayerButton headerButton headerButtonRight hide"><span class="material-icons music_note" aria-hidden="true"></span></button>';
     html += '<button is="paper-icon-button-light" class="headerCastButton castButton headerButton headerButtonRight hide"><span class="material-icons cast" aria-hidden="true"></span></button>';
     html += '<button type="button" is="paper-icon-button-light" class="headerButton headerButtonRight headerSearchButton hide"><span class="material-icons search" aria-hidden="true"></span></button>';
-    html += '<button is="paper-icon-button-light" class="headerButton headerButtonRight headerUserButton hide"><span class="material-icons person" aria-hidden="true"></span></button>';
+    html += '<button is="paper-icon-button-light" class="headerButton headerButtonRight headerUserButton headerUserButtonRound hide"></button>';
     html += '<div class="currentTimeText hide"></div>';
     html += '</div>';
     html += '</div>';
@@ -133,22 +134,12 @@ function retranslateUi() {
 function updateUserInHeader(user) {
     retranslateUi();
 
-    let hasImage;
-
     if (user?.name) {
-        if (user.imageUrl) {
-            const url = user.imageUrl;
-            updateHeaderUserButton(url);
-            hasImage = true;
-        }
+        updateHeaderUserButton(user.imageUrl || getDefaultPicture(user.localUser?.Id));
         headerUserButton.title = user.name;
         headerUserButton.classList.remove('hide');
     } else {
         headerUserButton.classList.add('hide');
-    }
-
-    if (!hasImage) {
-        updateHeaderUserButton(null);
     }
 
     if (user?.localUser) {
@@ -190,13 +181,7 @@ function updateUserInHeader(user) {
 }
 
 function updateHeaderUserButton(src) {
-    if (src) {
-        headerUserButton.classList.add('headerUserButtonRound');
-        headerUserButton.innerHTML = '<div class="headerButton headerButtonRight paper-icon-button-light headerUserButtonRound" style="background-image:url(\'' + src + "');\"></div>";
-    } else {
-        headerUserButton.classList.remove('headerUserButtonRound');
-        headerUserButton.innerHTML = '<span class="material-icons person" aria-hidden="true"></span>';
-    }
+    headerUserButton.innerHTML = '<div class="headerButton headerButtonRight paper-icon-button-light headerUserButtonRound" style="background-image:url(\'' + src + "');\"></div>";
 }
 
 function updateClock() {

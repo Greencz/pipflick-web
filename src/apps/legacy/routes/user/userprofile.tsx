@@ -3,6 +3,7 @@ import { ImageType } from '@jellyfin/sdk/lib/generated-client/models/image-type'
 import React, { FunctionComponent, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
+import { getDefaultPicture } from 'branding/defaultPicture';
 import Dashboard from '../../../../utils/dashboard';
 import globalize from '../../../../lib/globalize';
 import { appHost } from '../../../../components/apphost';
@@ -39,7 +40,7 @@ const UserProfile: FunctionComponent = () => {
 
         void libraryMenu.then(menu => menu.setTitle(user.Name));
 
-        let imageUrl = 'assets/img/avatar.png';
+        let imageUrl = getDefaultPicture(user.Id);
         if (user.PrimaryImageTag) {
             imageUrl = window.ApiClient.getUserImageUrl(user.Id, {
                 tag: user.PrimaryImageTag,

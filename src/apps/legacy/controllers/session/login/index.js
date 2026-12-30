@@ -19,7 +19,7 @@ import toast from 'components/toast/toast';
 import { isInvitationPath } from 'apps/modern/features/watchTogether/invitations/address';
 import dialogHelper from 'components/dialogHelper/dialogHelper';
 import baseAlert from 'components/alert';
-import { getDefaultBackgroundClass } from 'components/cardbuilder/utils/builder';
+import { getDefaultPicture } from 'branding/defaultPicture';
 
 import './login.scss';
 
@@ -164,7 +164,7 @@ function loadUserList(context, apiClient, users) {
         html += '<div class="cardScalable">';
         html += '<div class="cardPadder cardPadder-square"></div>';
         html += `<div class="cardContent" data-haspw="${user.HasPassword}" data-username="${user.Name}" data-userid="${user.Id}">`;
-        let imgUrl;
+        let imgUrl = getDefaultPicture(user.Id);
 
         if (user.PrimaryImageTag) {
             imgUrl = apiClient.getUserImageUrl(user.Id, {
@@ -172,13 +172,9 @@ function loadUserList(context, apiClient, users) {
                 tag: user.PrimaryImageTag,
                 type: 'Primary'
             });
-
-            html += '<div class="cardImageContainer coveredImage" style="background-image:url(\'' + imgUrl + "');\"></div>";
-        } else {
-            html += `<div class="cardImage flex align-items-center justify-content-center ${getDefaultBackgroundClass()}">`;
-            html += '<span class="material-icons cardImageIcon person" aria-hidden="true"></span>';
-            html += '</div>';
         }
+
+        html += '<div class="cardImageContainer coveredImage" style="background-image:url(\'' + imgUrl + "');\"></div>";
 
         html += '</div>';
         html += '</div>';

@@ -1,11 +1,11 @@
 import type { UserDto } from '@jellyfin/sdk/lib/generated-client';
 import React, { FunctionComponent } from 'react';
 import { formatDistanceToNow } from 'date-fns';
+import { getDefaultPicture } from 'branding/defaultPicture';
 import { getLocaleWithSuffix } from '../../../utils/dateFnsLocale';
 import globalize from '../../../lib/globalize';
 import IconButtonElement from '../../../elements/IconButtonElement';
 import LinkButton from '../../../elements/emby-button/LinkButton';
-import { getDefaultBackgroundClass } from '../../cardbuilder/utils/builder';
 
 type IProps = {
     user?: UserDto;
@@ -26,7 +26,7 @@ const UserCardBox: FunctionComponent<IProps> = ({ user = {} }: IProps) => {
         cssClass += ' grayscale';
     }
 
-    let imgUrl;
+    let imgUrl = getDefaultPicture(user.Id);
 
     if (user.PrimaryImageTag && user.Id) {
         imgUrl = window.ApiClient.getUserImageUrl(user.Id, {
@@ -44,12 +44,6 @@ const UserCardBox: FunctionComponent<IProps> = ({ user = {} }: IProps) => {
 
     const lastSeen = getLastSeenText(user.LastActivityDate);
 
-    const renderImgUrl = imgUrl ?
-        <div className={imageClass} style={{ backgroundImage: `url(${imgUrl})` }} /> :
-        <div className={`${imageClass} ${getDefaultBackgroundClass(user.Name)} flex align-items-center justify-content-center`}>
-            <span className='material-icons cardImageIcon person' aria-hidden='true'></span>
-        </div>;
-
     return (
         <div data-userid={user.Id} data-username={user.Name} className={cssClass}>
             <div className='cardBox visualCardBox'>
@@ -58,7 +52,7 @@ const UserCardBox: FunctionComponent<IProps> = ({ user = {} }: IProps) => {
                     <LinkButton
                         className='cardContent'
                         href={`#/dashboard/users/${user.Id}/profile`}>
-                        {renderImgUrl}
+                        <div className={imageClass} style={{ backgroundImage: `url(${imgUrl})` }} />
                     </LinkButton>
                 </div>
                 <div className='cardFooter visualCardBox-cardFooter'>
