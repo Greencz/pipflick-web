@@ -12,7 +12,7 @@ import MediaPoster from './MediaPoster';
 import PlayButton from './PlayButton';
 import Progress from './Progress';
 import type { FoundMedia, MediaRequest } from './types';
-import { describeWish, getDownloadDetails, getNextTryText, getProgressText, isLive } from './utils';
+import { describeWish, getDownloadDetails, getEpisodesText, getNextTryText, getProgressText, isLive } from './utils';
 
 import './requests.scss';
 
@@ -30,6 +30,7 @@ const Coming: FC<{ request: MediaRequest, onOpen: (request: MediaRequest) => voi
     const isMoving = request.State === 'OnItsWay' && request.Step === 'Downloading' && typeof request.Progress === 'number';
     const text = [ isMoving && globalize.translate('RequestPercent', request.Progress), isMoving && !isTroubled ? getDownloadDetails(request) : getProgressText(request) ].filter(Boolean).join(' · ');
     const more = getMore(request);
+    const episodes = getEpisodesText(request);
     return (
         <Paper component='li' sx={{ display: 'flex', alignItems: 'center', borderRadius: 4, overflow: 'hidden' }}>
             <ButtonBase onClick={onClick} sx={{ flexGrow: 1, minWidth: 0, justifyContent: 'flex-start', gap: 1.5, p: 1.5, textAlign: 'left', font: 'inherit' }}>
@@ -37,11 +38,12 @@ const Coming: FC<{ request: MediaRequest, onOpen: (request: MediaRequest) => voi
                 <Stack component='span' sx={{ flexGrow: 1, minWidth: 0 }}>
                     <Typography component='span' sx={{ fontWeight: 650, overflowWrap: 'anywhere' }}>{request.Title}</Typography>
                     <Typography component='span' variant='body2' className={isTroubled ? 'isTroubled' : undefined} sx={{ color: isHere ? 'success.light' : 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>{text}</Typography>
+                    {episodes && <Typography component='span' variant='body2' sx={{ color: 'success.light' }}>{episodes}</Typography>}
                     {more && <Typography component='span' variant='body2' sx={{ color: 'text.secondary' }}>{more}</Typography>}
                     {isMoving && <span style={{ marginTop: 6 }}><Progress value={request.Progress ?? 0} title={request.Title} /></span>}
                 </Stack>
             </ButtonBase>
-            {isHere && request.ItemId && <Stack sx={{ pr: 1.5, flexShrink: 0 }}><PlayButton request={request} /></Stack>}
+            {(isHere || episodes) && request.ItemId && <Stack sx={{ pr: 1.5, flexShrink: 0 }}><PlayButton request={request} /></Stack>}
         </Paper>
     );
 };

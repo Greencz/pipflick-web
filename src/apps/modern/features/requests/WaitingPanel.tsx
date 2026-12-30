@@ -19,7 +19,7 @@ import Progress from './Progress';
 import { formatSize, getQualityName } from './quality';
 import StopDialog, { type StopAnswer } from './StopDialog';
 import type { MediaRequest, QualityOffer } from './types';
-import { canRetry, getDownloadDetails, getErrorText, getNextTryText, getProblemText, getProgressText, getSeasonsText, isLive, isLookedForAgain } from './utils';
+import { canRetry, getDownloadDetails, getEpisodesText, getErrorText, getNextTryText, getProblemText, getProgressText, getSeasonsText, isLive, isLookedForAgain } from './utils';
 
 import './requests.scss';
 
@@ -126,7 +126,7 @@ const Buttons: FC<ButtonsProps> = ({ request, offer, canDecide, isBusy, onRetry,
     const mayChange = offer?.CanChange && offer.Qualities.length > 1 && (request.Kind === 'Movie' || isLive(request));
     return (
         <Stack direction='row' sx={{ mt: 2, gap: 1, flexWrap: 'wrap' }}>
-            {isHere && request.ItemId && <PlayButton request={request} onPlay={onClose} />}
+            {(isHere || !!getEpisodesText(request)) && request.ItemId && <PlayButton request={request} onPlay={onClose} />}
             {mayRetry && <Button variant='outlined' color='inherit' disabled={isBusy} onClick={onRetry} sx={{ minHeight: 44 }}>{globalize.translate(isSlow ? 'RequestTryOther' : 'RequestRetry')}</Button>}
             {mayChange && <Button variant='outlined' color='inherit' disabled={isBusy} onClick={onChange} sx={{ minHeight: 44 }}>{globalize.translate(isHere ? 'QualityGetBetter' : 'QualityChange')}</Button>}
             {canDecide && isLive(request) && <Button variant='text' color='inherit' disabled={isBusy} onClick={onAskStop} sx={{ minHeight: 44 }}>{globalize.translate('RequestStop')}</Button>}
@@ -194,9 +194,11 @@ const WaitingPanel: FC<WaitingPanelProps> = ({ request, others, offer, minutes, 
     }
 
     const isComing = request.State === 'OnItsWay';
+    const episodes = getEpisodesText(request);
     return (
         <>
             {request.Kind === 'Series' && <Typography sx={{ mb: 0.5, fontWeight: 600 }}>{getSeasonsText(request)}</Typography>}
+            {episodes && <Typography sx={{ mb: 1, color: 'success.light' }}>{episodes}</Typography>}
             <Standing request={request} />
             <WayOut request={request} canDecide={canDecide} isBusy={isBusy} onOther={onOther} />
             {error && <Alert severity='error' sx={{ mt: 2 }}>{error}</Alert>}

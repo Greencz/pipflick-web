@@ -14,7 +14,7 @@ import MediaPoster from './MediaPoster';
 import Progress from './Progress';
 import StopDialog, { type StopAnswer } from './StopDialog';
 import type { MediaRequest } from './types';
-import { canRetry, getErrorText, getOthersText, getProgressText, getSeasonsText, getSizeText } from './utils';
+import { canRetry, getEpisodesText, getErrorText, getOthersText, getProgressText, getSeasonsText, getSizeText } from './utils';
 
 interface RequestRowProps {
     /** The same thing, asked for by one or more people. */
@@ -67,10 +67,10 @@ const RequestRow: FC<RequestRowProps> = ({ group, onError }) => {
         request.IsHidden && globalize.translate('RequestIsHidden'),
         getOthersText(request, others, !!mine)
     ].filter(Boolean).join(', ');
-    const isPartlyHere = request.Kind === 'Series' && request.State === 'OnItsWay' && !!request.EpisodesHere && !!request.EpisodesWanted;
+    const episodes = getEpisodesText(request);
     const isDownloading = request.State === 'OnItsWay' && request.Step === 'Downloading' && typeof request.Progress === 'number';
     // Its file is not whole yet
-    const isComingIn = request.State === 'OnItsWay' && request.Step === 'Importing' && !isPartlyHere;
+    const isComingIn = request.State === 'OnItsWay' && request.Step === 'Importing' && !episodes;
     const isStuck = isLive && request.Problem !== 'None';
     let color = 'text.secondary';
     if (isStuck) color = 'warning.light';
@@ -85,7 +85,7 @@ const RequestRow: FC<RequestRowProps> = ({ group, onError }) => {
                 {!canAnswer && <Typography variant='body2' className='request-state' sx={{ color }}>{[ getProgressText(request), isDownloading && !isStuck && getSizeText(request) ].filter(Boolean).join(' · ')}</Typography>}
                 {isStuck && request.ProblemDetail && <Typography variant='body2' sx={{ color: 'text.secondary', overflowWrap: 'anywhere' }}>{request.ProblemDetail}</Typography>}
                 {request.State === 'Declined' && request.DeclineReason && <Typography variant='body2' sx={{ color: 'text.secondary', overflowWrap: 'anywhere' }}>{request.DeclineReason}</Typography>}
-                {isPartlyHere && <Typography variant='body2' sx={{ color: 'text.secondary' }}>{globalize.translate('RequestEpisodesHere', request.EpisodesHere, request.EpisodesWanted)}</Typography>}
+                {episodes && <Typography variant='body2' sx={{ color: 'text.secondary' }}>{episodes}</Typography>}
                 {isDownloading && <div style={{ marginTop: 8, maxWidth: '20em' }}><Progress value={request.Progress ?? 0} title={request.Title} /></div>}
                 <Stack direction='row' sx={{ mt: 1, gap: 1, flexWrap: 'wrap' }}>
                     {canAnswer && <Button variant='contained' disabled={isBusy} onClick={onApprove} sx={{ minHeight: 44 }}>{globalize.translate('RequestApprove')}</Button>}

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { formatSize, getExpectation, isBetter } from './quality';
 import type { FoundMedia, MediaRequest, QualityOffer } from './types';
-import { canRetry, countNews, describeWish, formatNumbers, formatSpace, getDownloadDetails, getErrorText, getFoundText, getGenreName, getNextTryText, getOthersText, getOutcomeText, getProgressText, getSeasonFans, getSeasonsText, getShortText, getStateText, groupRequests, isMeToo, withRequests } from './utils';
+import { canRetry, countNews, describeWish, formatNumbers, formatSpace, getDownloadDetails, getEpisodesText, getErrorText, getFoundText, getGenreName, getNextTryText, getOthersText, getOutcomeText, getProgressText, getSeasonFans, getSeasonsText, getShortText, getStateText, groupRequests, isMeToo, withRequests } from './utils';
 
 vi.mock('lib/globalize', () => ({ default: { translate: (key: string, ...params: unknown[]) => [ key, ...params ].join('|'), getCurrentLocale: () => 'en-us' } }));
 vi.mock('scripts/datetime', () => ({ toLocaleDateString: (date: Date) => date.toISOString().slice(0, 10) }));
@@ -11,6 +11,14 @@ vi.mock('../statistics/utils', () => ({ formatMinutes: (minutes: number) => `${m
 const request = (UserId: string, State: MediaRequest['State'], IsNews = false) => ({ UserId, State, IsNews }) as MediaRequest;
 
 describe('requests', () => {
+    it('says what can be watched while the rest of a series comes', () => {
+        const show = { Kind: 'Series', State: 'OnItsWay', EpisodesHere: 14, EpisodesWanted: 22 } as MediaRequest;
+        expect(getEpisodesText(show)).toBe('RequestEpisodesHere|14|22');
+        expect(getEpisodesText({ ...show, EpisodesHere: 0 })).toBe('');
+        expect(getEpisodesText({ ...show, State: 'Arrived' })).toBe('');
+        expect(getEpisodesText({ ...show, Kind: 'Movie' })).toBe('');
+    });
+
     it('counts what somebody should look at', () => {
         const all = [ request('anna', 'Waiting'), request('anna', 'Arrived', true), request('ben', 'Declined', true) ];
         expect(countNews(all, 'anna')).toBe(1);

@@ -231,3 +231,8 @@ export const formatSpace = (bytes: number) => {
     const value = new Intl.NumberFormat(globalize.getCurrentLocale(), { maximumFractionDigits: isBig ? 1 : 0 }).format(bytes / GIGABYTE / (isBig ? 1000 : 1));
     return `${value} ${isBig ? 'TB' : 'GB'}`;
 };
+
+/** How many episodes can be watched while the rest is on its way. */
+export const getEpisodesText = ({ Kind, State, EpisodesHere, EpisodesWanted }: MediaRequest) => (
+    Kind === 'Series' && State === 'OnItsWay' && EpisodesHere && EpisodesWanted ? globalize.translate('RequestEpisodesHere', EpisodesHere, EpisodesWanted) : ''
+);
