@@ -18,6 +18,8 @@ export interface OfferedApp {
 const APP_KEY = [ 'Phone', 'App' ];
 const STATE_KEY = [ 'Phone', 'State' ];
 const LOOK_AGAIN = 800;
+/** Only true while the app runs: a kept answer would offer an update again that has just been installed. */
+export const FROM_THE_PHONE = { staleTime: 0, meta: { isNotKept: true } };
 
 /** The server of this page, also before anybody signs in. */
 export const useServerApi = () => {
@@ -48,6 +50,7 @@ export const useOfferedApp = (isWanted = true) => {
 export const useAppState = () => useQuery({
     queryKey: STATE_KEY,
     queryFn: () => askPhone('appState'),
+    ...FROM_THE_PHONE,
     refetchInterval: ({ state }) => (state.data?.step === 'loading' || state.data?.step === 'installing' ? LOOK_AGAIN : false),
     refetchOnWindowFocus: 'always',
     enabled: isInApp()

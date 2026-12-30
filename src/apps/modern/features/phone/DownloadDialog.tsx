@@ -23,6 +23,7 @@ import { download } from 'scripts/fileDownloader';
 
 import { formatSize } from '../requests/quality';
 
+import { FROM_THE_PHONE } from './api';
 import { closeDownloadDialog, getDownloadTarget, subscribeToDownloadDialog } from './downloadDialogStore';
 import { type EpisodeChoice, getEpisodeChoices } from './episodeChoices';
 import { askPhone } from './phone';
@@ -44,6 +45,7 @@ const useEpisodes = (target: BaseItemDto) => {
             const answer = await askPhone('downloads', { itemIds: episodes.map(i => i.Id!) }).catch(() => ({ taken: [], free: undefined }));
             return { episodes, taken: answer.taken, free: answer.free };
         },
+        ...FROM_THE_PHONE,
         gcTime: 0,
         enabled: !!apiClient && !!user?.Id
     });
