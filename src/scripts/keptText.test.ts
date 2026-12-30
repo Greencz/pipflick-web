@@ -40,6 +40,14 @@ describe('text of a page that a film took away', () => {
         expect(filled.value).toBe('new');
     });
 
+    it('does not keep what only finds something in a list', () => {
+        const field = page('<input aria-label="Search" data-keep-text="off">');
+        bringText(field);
+        field.value = 'spa';
+        keepText(field);
+        expect(bringText(page('<input aria-label="Search" data-keep-text="off">'))).toBe(false);
+    });
+
     it('never keeps a password', () => {
         const field = page('<input type="password" aria-label="Password">');
         bringText(field);

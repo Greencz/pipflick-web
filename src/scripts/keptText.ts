@@ -38,6 +38,8 @@ export const keepText = (field: HTMLElement) => {
     const { type, value } = field as HTMLInputElement;
     // Nobody wants a password to come back by itself
     if (type === 'password' || !value?.trim()) return;
+    // What somebody types to find something in a list is not missed, and would hide the rest of the list
+    if (field.dataset.keepText === 'off') return;
     kept = { path: fieldPath, name: getName(field), text: value, at: Date.now() };
 };
 

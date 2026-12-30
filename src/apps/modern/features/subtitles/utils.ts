@@ -48,6 +48,54 @@ export const getTrackLanguages = (tracks: MediaStream[]) => [
     ...new Set(tracks.filter(i => !i.IsForced).map(i => toTag(i.Language)).filter((i): i is string => !!i))
 ];
 
+/** Stands for all tracks that don't say their language. */
+export const NO_LANGUAGE = 'none';
+
+export const getTrackLanguage = (track: MediaStream) => toTag(track.Language) ?? NO_LANGUAGE;
+
+/** The tracks of each language, in the order of the film. */
+export const groupTracks = (tracks: MediaStream[]) => {
+    const groups = new Map<string, MediaStream[]>();
+    for (const track of tracks) {
+        const tag = getTrackLanguage(track);
+        groups.set(tag, [ ...(groups.get(tag) ?? []), track ]);
+    }
+    return groups;
+};
+
+/** The one most people want: it fits, it is for the whole film, it doesn't describe sounds, and it needs no name of its own. */
+export const pickTrack = (tracks: MediaStream[], fits: SubtitleFits) => {
+    const rank = (track: MediaStream) => {
+        const state = fits.get(track.Index ?? -1)?.State;
+        let order = 1;
+        if (state === 'DoesNotFit') order = 2;
+        else if (state === 'Fits' || state === 'Corrected') order = 0;
+        // A few lines are not what somebody means who picks a language, whether they fit or not
+        return Number(!!track.IsForced) * 100 + order * 10 + Number(!!track.IsHearingImpaired) * 2 + Number(!!track.Title?.trim());
+    };
+    return [ ...tracks ].sort((a, b) => rank(a) - rank(b)).at(0);
+};
+
+/** What the technical word says is said in plain words anyway. */
+const isShortForSounds = (text: string) => /^(sdh|cc|hi)$/i.test(text);
+
+/** Tells the tracks of one language apart, for example "Normal", "Also describe sounds" and "Normal 2". */
+export const nameVersions = (tracks: MediaStream[], locale: string, translate: (key: string) => string) => {
+    const counts = new Map<string, number>();
+    return tracks.map(track => {
+        const { name, details } = describeTrack(track, locale, translate);
+        const words = [
+            getTrackLanguage(track) === NO_LANGUAGE && name,
+            ...details.filter(i => !track.IsHearingImpaired || !isShortForSounds(i))
+        ].filter((i): i is string => !!i);
+        const text = words.join(' \u00b7 ') || translate('Normal');
+        const title = text.charAt(0).toLocaleUpperCase(locale) + text.slice(1);
+        const count = (counts.get(title) ?? 0) + 1;
+        counts.set(title, count);
+        return count > 1 ? `${title} ${count}` : title;
+    });
+};
+
 const STYLED_CODECS = [ 'ass', 'ssa' ];
 const PICTURE_CODECS = [ 'pgssub', 'dvdsub', 'vobsub', 'dvbsub' ];
 

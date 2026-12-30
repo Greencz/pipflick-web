@@ -1,32 +1,34 @@
 import ArrowBack from '@mui/icons-material/ArrowBack';
+import ArrowDropDown from '@mui/icons-material/ArrowDropDown';
 import Check from '@mui/icons-material/Check';
 import Close from '@mui/icons-material/Close';
 import FormatSize from '@mui/icons-material/FormatSize';
 import Search from '@mui/icons-material/Search';
-import Translate from '@mui/icons-material/Translate';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
+import ButtonBase from '@mui/material/ButtonBase';
 import Divider from '@mui/material/Divider';
 import IconButton from '@mui/material/IconButton';
 import ListItemButton from '@mui/material/ListItemButton';
 import ListItemIcon from '@mui/material/ListItemIcon';
 import ListItemText from '@mui/material/ListItemText';
-import MenuItem from '@mui/material/MenuItem';
 import MenuList from '@mui/material/MenuList';
 import Stack from '@mui/material/Stack';
-import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import type { MediaStream } from '@jellyfin/sdk/lib/generated-client/models/media-stream';
-import React, { type ChangeEvent, type FC, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import React, { type FC, type ReactNode, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 
 import { getSubtitleFits, subscribeToSubtitleFits, type SubtitleFitState } from 'components/playback/subtitleFits';
 import LookEditor from 'components/subtitleLook/LookEditor';
+import { useApi } from 'hooks/useApi';
 import { useBackToClose } from 'hooks/useBackToClose';
 import globalize from 'lib/globalize';
 
+import FilmLanguages, { LANGUAGE_OFF } from './FilmLanguages';
 import FindSubtitles from './FindSubtitles';
-import GetLanguage from './GetLanguage';
-import { forgetLanguageJob, getJobText, getLanguageJob, isLanguageJobRunning, subscribeToLanguageJob } from './languageJob';
+import { getTitle, hasMouse, JobStatus } from './GetLanguage';
+import { keepLanguage } from './keptLanguage';
+import { forgetLanguageJob, getJobText, getLanguageJob, isLanguageJobRunning, startLanguageJob, subscribeToLanguageJob } from './languageJob';
 import LookSample from './LookSample';
 import { isSubtitlesPanelOpen, setSubtitlesPanelOpen, subscribeToSubtitlesPanel } from './panel';
 import { turnOnSubtitles } from './turnOnSubtitles';
@@ -34,7 +36,7 @@ import { useFitWatcher } from './useFitWatcher';
 import { useKeyboardSpace } from './useKeyboardSpace';
 import { useLookRoom } from './useLookRoom';
 import { TRACK_OFF, usePlayerSubtitles } from './usePlayerSubtitles';
-import { describeTrack, formatTiming, getTrackLanguages, getSubtitleKind, splitTracks } from './utils';
+import { describeTrack, formatTiming, getSubtitleKind, getTrackLanguage, getTrackLanguages, groupTracks, nameVersions, NO_LANGUAGE, pickTrack, splitTracks } from './utils';
 
 import './subtitlesPanel.scss';
 
@@ -49,32 +51,50 @@ const FIT_TEXTS: Record<SubtitleFitState, string> = {
     NotSure: 'SubtitlesFitNotSure'
 };
 
-interface TrackProps {
+const Fit: FC<{ fit: SubtitleFitState }> = ({ fit }) => <span className={`subtitlesPanel-fit subtitlesPanel-fit-${fit}`}>{globalize.translate(FIT_TEXTS[fit])}</span>;
+
+interface VersionProps {
     index: number
     title: string
-    details?: string[]
     fit?: SubtitleFitState
     isOn: boolean
     onSelect: (index: number) => void
 }
 
-const Track: FC<TrackProps> = ({ index, title, details, fit, isOn, onSelect }) => {
+const Version: FC<VersionProps> = ({ index, title, fit, isOn, onSelect }) => {
     const onClick = useCallback(() => onSelect(index), [ index, onSelect ]);
     return (
         <ListItemButton role='menuitemradio' aria-checked={isOn} selected={isOn} onClick={onClick} sx={{ minHeight: 48, borderRadius: 1 }}>
             <ListItemIcon sx={{ minWidth: 36 }}>{isOn && <Check />}</ListItemIcon>
             <ListItemText
                 primary={title}
-                secondary={(details?.length || fit) && (
-                    <>
-                        {details?.join(' · ')}
-                        {!!details?.length && fit && ' · '}
-                        {fit && <span className={`subtitlesPanel-fit subtitlesPanel-fit-${fit}`}>{globalize.translate(FIT_TEXTS[fit])}</span>}
-                    </>
-                )}
+                secondary={fit && <Fit fit={fit} />}
                 slotProps={{ primary: { sx: { overflowWrap: 'anywhere' } }, secondary: { sx: { overflowWrap: 'anywhere' } } }}
             />
         </ListItemButton>
+    );
+};
+
+interface FieldProps {
+    name: View
+    label: string
+    value: string
+    note?: ReactNode
+    onOpen: (view: View) => void
+}
+
+/** Shows what is chosen, and opens what else there is. */
+const Field: FC<FieldProps> = ({ name, label, value, note, onOpen }) => {
+    const onClick = useCallback(() => onOpen(name), [ name, onOpen ]);
+    return (
+        <ButtonBase type='button' data-field={name} onClick={onClick} className='subtitlesPanel-field'>
+            <span>
+                <small>{label}</small>
+                <b>{value}</b>
+                {note && <small className='subtitlesPanel-field-note'>{note}</small>}
+            </span>
+            <ArrowDropDown />
+        </ButtonBase>
     );
 };
 
@@ -115,16 +135,20 @@ const Timing: FC<TimingProps> = ({ timing, onMove }) => {
     );
 };
 
-/** The tracks, how they look, others in the same languages, another language, or others in the language that was just added. */
-type View = 'tracks' | 'look' | 'find' | 'language' | 'others';
+/** The settings, a list for one of them, how they look, others in all languages, or others in the language that was just added. */
+type View = 'tracks' | 'language' | 'version' | 'second' | 'look' | 'find' | 'others';
 
 const TITLES: Record<View, string> = {
     tracks: 'Subtitles',
+    language: 'LabelLanguage',
+    version: 'SubtitlesVersion',
+    second: 'SubtitlesSecond',
     look: 'SubtitleLook',
     find: 'SubtitlesFind',
-    language: 'SubtitlesGetLanguage',
     others: 'SubtitlesFind'
 };
+
+const translate = (key: string) => globalize.translate(key);
 
 const OpenPanel: FC = () => {
     const { state, select, selectSecond, move } = usePlayerSubtitles();
@@ -136,6 +160,9 @@ const OpenPanel: FC = () => {
     const [ view, setView ] = useState<View>(isLooking ? 'language' : 'tracks');
     const [ language, setLanguage ] = useState<string>();
     const [ isShowingWrong, setIsShowingWrong ] = useState(false);
+    const { api } = useApi();
+    /** Where the keys go back to. */
+    const lastField = useRef<View | null>(null);
     const panel = useRef<HTMLElement>(null);
     const hasState = !!state;
 
@@ -143,6 +170,10 @@ const OpenPanel: FC = () => {
     const onFind = useCallback(() => setView('find'), []);
     const onLook = useCallback(() => setView('look'), []);
     const onLanguage = useCallback(() => setView('language'), []);
+    const onOpen = useCallback((field: View) => {
+        lastField.current = field;
+        setView(field);
+    }, []);
     const onChooseOthers = useCallback((tag: string) => {
         setLanguage(tag);
         setView('others');
@@ -157,14 +188,71 @@ const OpenPanel: FC = () => {
     useBackToClose(true, onClose);
     useBackToClose(view !== 'tracks', onTracks);
     useBackToClose(view === 'others', onLanguage);
-    useKeyboardSpace(panel, view === 'language');
+    useKeyboardSpace(panel, view === 'language' || view === 'second');
     useLookRoom(panel, view === 'look' && hasState);
-    const onSecondChange = useCallback((e: ChangeEvent<HTMLInputElement>) => selectSecond(Number(e.target.value)), [ selectSecond ]);
     const onAdded = useCallback(async (index: number) => {
         if (sourceId) await turnOnSubtitles(sourceId, index);
         onTracks();
     }, [ onTracks, sourceId ]);
-    const here = useMemo(() => getTrackLanguages(splitTracks(state?.tracks ?? [], fits, TRACK_OFF).good), [ fits, state?.tracks ]);
+
+    const locale = globalize.getCurrentLocale() || 'en';
+    const { groups, wrong, complete, current, currentTag } = useMemo(() => {
+        const tracks = state?.tracks ?? [];
+        const split = splitTracks(tracks, fits, state?.index ?? TRACK_OFF);
+        const playing = tracks.find(i => i.Index === state?.index);
+        return {
+            groups: groupTracks(isShowingWrong ? tracks : split.good),
+            wrong: split.wrong,
+            complete: getTrackLanguages(split.good),
+            current: playing,
+            currentTag: playing ? getTrackLanguage(playing) : LANGUAGE_OFF
+        };
+    }, [ fits, isShowingWrong, state?.index, state?.tracks ]);
+    const { secondGroups, secondTag } = useMemo(() => {
+        const tracks = state?.secondTracks ?? [];
+        const playing = tracks.find(i => i.Index === state?.secondIndex);
+        const all = groupTracks(splitTracks(tracks, fits, state?.secondIndex ?? TRACK_OFF).good);
+        // The same language twice helps nobody
+        if (!playing || getTrackLanguage(playing) !== currentTag) all.delete(currentTag);
+        return { secondGroups: all, secondTag: playing ? getTrackLanguage(playing) : LANGUAGE_OFF };
+    }, [ currentTag, fits, state?.secondIndex, state?.secondTracks ]);
+
+    const nameGroup = useCallback((tag: string, tracks: MediaStream[] = []) => {
+        if (tag !== NO_LANGUAGE) return getTitle(tag);
+        // Many without a language have nothing in common, so their names are for the versions
+        return tracks.length === 1 ? describeTrack(tracks[0], locale, translate).name : translate('SubtitlesNoName');
+    }, [ locale ]);
+    const toHere = useCallback((all: Map<string, MediaStream[]>) => [ ...all ].map(([ tag, tracks ]) => {
+        let note: ReactNode;
+        if (tracks.every(i => fits.get(i.Index ?? TRACK_OFF)?.State === 'DoesNotFit')) note = <Fit fit='DoesNotFit' />;
+        else if (tracks.every(i => i.IsForced)) note = translate('SubtitlesForced');
+        return { tag, name: tag === NO_LANGUAGE ? nameGroup(tag, tracks) : undefined, note };
+    }), [ fits, nameGroup ]);
+    const here = useMemo(() => toHere(groups), [ groups, toHere ]);
+    const secondHere = useMemo(() => toHere(secondGroups), [ secondGroups, toHere ]);
+
+    const onPickLanguage = useCallback((tag: string) => {
+        if (tag === LANGUAGE_OFF) select(TRACK_OFF);
+        else if (tag !== currentTag) select(pickTrack(groups.get(tag) ?? [], fits)?.Index ?? TRACK_OFF);
+        if (tag !== NO_LANGUAGE) void keepLanguage(tag === LANGUAGE_OFF ? null : tag);
+        onTracks();
+    }, [ currentTag, fits, groups, onTracks, select ]);
+    const onPickSecond = useCallback((tag: string) => {
+        if (tag !== secondTag) selectSecond(pickTrack(secondGroups.get(tag) ?? [], fits)?.Index ?? TRACK_OFF);
+        onTracks();
+    }, [ fits, onTracks, secondGroups, secondTag, selectSecond ]);
+    const onPickVersion = useCallback((index: number) => {
+        select(index);
+        onTracks();
+    }, [ onTracks, select ]);
+    const onGet = useCallback((tag: string) => {
+        if (!api || !sourceId) return;
+        void keepLanguage(tag);
+        void startLanguageJob(api, sourceId, tag);
+    }, [ api, sourceId ]);
+    const onAgain = useCallback(() => {
+        if (api && job) void startLanguageJob(api, job.sourceId, job.tag, true);
+    }, [ api, job ]);
 
     useEffect(() => {
         const onKeyDown = (e: KeyboardEvent) => {
@@ -197,22 +285,34 @@ const OpenPanel: FC = () => {
     useEffect(() => {
         // The field for a language takes the keys itself
         if (!panel.current || panel.current.contains(document.activeElement)) return;
-        const target = panel.current.querySelector<HTMLElement>('[role=menuitemradio][aria-checked=true]') ?? panel.current;
+        const field = view === 'tracks' && lastField.current && panel.current.querySelector<HTMLElement>(`[data-field=${lastField.current}]`);
+        const target = field || (panel.current.querySelector<HTMLElement>('[role=menuitemradio][aria-checked=true], [data-language][aria-pressed=true]') ?? panel.current);
         target.focus({ preventScroll: true });
     }, [ hasState, view ]);
 
     if (!state) return null;
 
-    const locale = globalize.getCurrentLocale() || 'en';
-    const translate = (key: string) => globalize.translate(key);
-    const { good, wrong } = splitTracks(state.tracks, fits, state.index);
-    const kind = getSubtitleKind(state.tracks.find(i => i.Index === state.index));
-    const secondTracks = splitTracks(state.secondTracks, fits, state.secondIndex).good;
-    const renderTrack = (track: MediaStream) => {
-        const { name, details } = describeTrack(track, locale, translate);
-        const index = track.Index ?? TRACK_OFF;
-        return <Track key={index} index={index} title={name} details={details} fit={fits.get(index)?.State} isOn={state.index === index} onSelect={select} />;
+    const kind = getSubtitleKind(current);
+    const versions = current ? groups.get(currentTag) ?? [] : [];
+    const versionNames = nameVersions(versions, locale, translate);
+    const currentVersion = versionNames[versions.findIndex(i => i.Index === state.index)];
+    const currentFit = fits.get(state.index)?.State;
+    const fitNote = currentFit && <Fit fit={currentFit} />;
+    const hasVersions = versions.length > 1;
+    const isShowingJob = view === 'language' && !!job && job.sourceId === state.sourceId;
+
+    const getLanguageNote = () => {
+        if (isLooking) return getJobText(job!);
+        if (!current || hasVersions) return undefined;
+        const { details } = describeTrack(current, locale, translate);
+        return (details.length || currentFit) && <>{details.join(' · ')}{!!details.length && currentFit && ' · '}{fitNote}</>;
     };
+
+    const wrongButton = (wrong.length > 0) && (
+        <Button size='small' variant='text' color='inherit' onClick={onShowWrong} aria-expanded={isShowingWrong} sx={{ mx: 1, mb: 1, px: 1, minHeight: 44, fontSize: '0.9rem', textTransform: 'none', opacity: 0.75 }}>
+            {isShowingWrong ? globalize.translate('SubtitlesHideWrong') : globalize.translate('SubtitlesShowWrong', `${wrong.length}`)}
+        </Button>
+    );
 
     const content = (
         <section ref={panel} tabIndex={-1} data-own-keys data-own-letters className={`subtitlesPanel subtitlesPanel-${view}`} aria-label={globalize.translate('Subtitles')}>
@@ -224,32 +324,42 @@ const OpenPanel: FC = () => {
 
             <Box className='subtitlesPanel-content'>
                 {view === 'look' && <LookEditor kind={kind} />}
-                {view === 'language' && <GetLanguage sourceId={state.sourceId} here={here} isInPlayer onChooseOthers={onChooseOthers} />}
+                {isShowingJob && <JobStatus job={job} isInPlayer onAgain={onAgain} onChooseOthers={onChooseOthers} />}
+                {view === 'language' && !isShowingJob && (
+                    <>
+                        <FilmLanguages
+                            here={here}
+                            current={currentTag}
+                            hasOff
+                            onPickHere={onPickLanguage}
+                            complete={complete}
+                            onGet={onGet}
+                            hasFocus={hasMouse()}
+                            hint={globalize.translate(here.length > 8 ? 'SubtitlesLanguageKeptType' : 'SubtitlesLanguageKept')}
+                        />
+                        {wrongButton}
+                    </>
+                )}
+                {view === 'second' && <FilmLanguages here={secondHere} current={secondTag} hasOff onPickHere={onPickSecond} hasFocus={hasMouse()} />}
+                {view === 'version' && (
+                    <>
+                        <MenuList dense sx={{ px: 0.5, pt: 0 }}>
+                            {versions.map((track, i) => (
+                                <Version key={track.Index} index={track.Index ?? TRACK_OFF} title={versionNames[i]} fit={fits.get(track.Index ?? TRACK_OFF)?.State} isOn={track.Index === state.index} onSelect={onPickVersion} />
+                            ))}
+                        </MenuList>
+                        {wrongButton}
+                    </>
+                )}
                 {view === 'find' && <FindSubtitles sourceId={state.sourceId} onAdded={onAdded} />}
                 {view === 'others' && <FindSubtitles sourceId={state.sourceId} language={language} onAdded={onAdded} />}
                 {view === 'tracks' && (
                     <>
-                        <MenuList dense sx={{ px: 0.5, pt: 0 }}>
-                            <Track index={TRACK_OFF} title={globalize.translate('Off')} isOn={state.index === TRACK_OFF} onSelect={select} />
-                            {good.map(renderTrack)}
-                            {isShowingWrong && wrong.map(renderTrack)}
-                        </MenuList>
-                        {wrong.length > 0 && (
-                            <Button size='small' variant='text' color='inherit' onClick={onShowWrong} aria-expanded={isShowingWrong} sx={{ mx: 1, mb: 1, px: 1, minHeight: 44, fontSize: '0.9rem', textTransform: 'none', opacity: 0.75 }}>
-                                {isShowingWrong ? globalize.translate('SubtitlesHideWrong') : globalize.translate('SubtitlesShowWrong', `${wrong.length}`)}
-                            </Button>
-                        )}
-                        {secondTracks.length > 0 && (
-                            <Box sx={{ px: 2, pb: 1.5 }}>
-                                <TextField select fullWidth size='small' label={globalize.translate('SecondarySubtitles')} value={state.secondIndex} onChange={onSecondChange}>
-                                    <MenuItem value={TRACK_OFF}>{globalize.translate('Off')}</MenuItem>
-                                    {secondTracks.map(track => {
-                                        const { name, details } = describeTrack(track, locale, translate);
-                                        return <MenuItem key={track.Index} value={track.Index}>{[ name, ...details ].join(' · ')}</MenuItem>;
-                                    })}
-                                </TextField>
-                            </Box>
-                        )}
+                        <Box sx={{ display: 'grid', gap: 0.75, px: 1, pt: 0.5, pb: 1 }}>
+                            <Field name='language' label={translate('LabelLanguage')} value={current ? nameGroup(currentTag, versions) : translate('Off')} note={getLanguageNote()} onOpen={onOpen} />
+                            {hasVersions && <Field name='version' label={translate('SubtitlesVersion')} value={currentVersion} note={fitNote} onOpen={onOpen} />}
+                            {secondGroups.size > 0 && <Field name='second' label={translate('SubtitlesSecond')} value={secondTag === LANGUAGE_OFF ? translate('Off') : nameGroup(secondTag, secondGroups.get(secondTag))} onOpen={onOpen} />}
+                        </Box>
                         {state.canMove && (
                             <>
                                 <Divider />
@@ -260,9 +370,6 @@ const OpenPanel: FC = () => {
                         <Box sx={{ p: 1 }}>
                             <Button fullWidth variant='text' color='inherit' startIcon={<FormatSize />} onClick={onLook} sx={{ minHeight: 48, justifyContent: 'flex-start', px: 1.5, textTransform: 'none', textAlign: 'start' }}>
                                 {globalize.translate('SubtitleLook')}
-                            </Button>
-                            <Button fullWidth variant='text' color='inherit' startIcon={<Translate />} onClick={onLanguage} sx={{ minHeight: 48, justifyContent: 'flex-start', px: 1.5, textTransform: 'none', textAlign: 'start' }}>
-                                {isLooking ? getJobText(job!) : globalize.translate('SubtitlesGetLanguage')}
                             </Button>
                             <Button fullWidth variant='text' color='inherit' startIcon={<Search />} onClick={onFind} sx={{ minHeight: 48, justifyContent: 'flex-start', px: 1.5, textTransform: 'none' }}>
                                 {globalize.translate('SubtitlesFind')}
@@ -282,7 +389,7 @@ const OpenPanel: FC = () => {
     );
 };
 
-/** Subtitles while watching: which ones, their timing, and finding others. */
+/** Subtitles while watching: the language, their timing, how they look, and finding others. */
 const SubtitlesPanel: FC = () => {
     const isOpen = useSyncExternalStore(subscribeToSubtitlesPanel, isSubtitlesPanelOpen);
     useFitWatcher();

@@ -6,7 +6,8 @@ import { useApi } from 'hooks/useApi';
 import globalize from 'lib/globalize';
 import { queryClient } from 'utils/query/queryClient';
 
-import { getLanguageOptions, sortLanguages } from './languages';
+import { getKeptLanguage } from './keptLanguage';
+import { getLanguageOptions, sortLanguages, type SubtitleLanguage } from './languages';
 import type { SubtitleDownload, SubtitleLanguages, SubtitleSearch } from './types';
 
 const request = async <T>(api: Api, method: 'GET' | 'POST', path: string) => {
@@ -50,6 +51,8 @@ export const canFindSubtitles = async (api: Api, userId: string) => (
 // eslint-disable-next-line compat/compat
 const getBrowserLanguages = () => navigator.languages ?? [ navigator.language ];
 
+const NOTHING: SubtitleLanguage[] = [];
+
 /**
  * Every language subtitles can be found in, named for the reader. First those this person probably wants:
  * their subtitles, their sound, the app and the browser.
@@ -62,9 +65,12 @@ export const useSubtitleLanguages = () => {
     });
     const locale = globalize.getCurrentLocale() || 'en';
     const { SubtitleLanguagePreference: subtitles, AudioLanguagePreference: sound } = user?.Configuration ?? {};
-    const languages = useMemo(() => (
-        sortLanguages(getLanguageOptions(data?.Languages ?? [], locale), [ ...(subtitles ?? '').split(','), ...(sound ?? '').split(','), locale, ...getBrowserLanguages() ])
-    ), [ data, locale, sound, subtitles ]);
+    const kept = getKeptLanguage();
+    const preferred = useMemo(() => (
+        [ kept, ...(subtitles ?? '').split(','), ...(sound ?? '').split(','), locale, ...getBrowserLanguages() ]
+    ), [ kept, locale, sound, subtitles ]);
+    const known = data?.Languages ?? NOTHING;
+    const languages = useMemo(() => sortLanguages(getLanguageOptions(known, locale), preferred), [ known, locale, preferred ]);
 
-    return { languages, state: isError ? 'Failed' as const : data?.State, isLoading: isPending, refetch };
+    return { languages, known, preferred, state: isError ? 'Failed' as const : data?.State, isLoading: isPending, refetch };
 };

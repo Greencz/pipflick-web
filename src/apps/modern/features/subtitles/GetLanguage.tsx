@@ -3,25 +3,23 @@ import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
-import List from '@mui/material/List';
-import ListItem from '@mui/material/ListItem';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import React, { type FC, useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
+import React, { type FC, useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 
 import { useApi } from 'hooks/useApi';
 import globalize from 'lib/globalize';
 
 import { useSubtitleLanguages } from './api';
+import FilmLanguages from './FilmLanguages';
 import {
     forgetLanguageJob, getJobText, getLanguageJob, isLanguageJobRunning, type LanguageJob, startLanguageJob, subscribeToLanguageJob, watchLanguageJob
 } from './languageJob';
-import LanguagePicker from './LanguagePicker';
 import { getLanguageName } from './languages';
 import { describeProblem } from './problems';
 
 /** Whether there is a mouse, so probably also a real keyboard. */
-const hasMouse = () => window.matchMedia('(pointer: fine)').matches;
+export const hasMouse = () => window.matchMedia('(pointer: fine)').matches;
 
 interface JobStatusProps {
     job: LanguageJob
@@ -31,7 +29,7 @@ interface JobStatusProps {
 }
 
 /** How far it is, and what can be done next. */
-const JobStatus: FC<JobStatusProps> = ({ job, isInPlayer, onAgain, onChooseOthers }) => {
+export const JobStatus: FC<JobStatusProps> = ({ job, isInPlayer, onAgain, onChooseOthers }) => {
     const { step, tag, problem: reason, isMachineTranslated } = job;
     const { user } = useApi();
     const problem = reason && describeProblem(reason, user?.Policy?.IsAdministrator);
@@ -78,31 +76,11 @@ const JobStatus: FC<JobStatusProps> = ({ job, isInPlayer, onAgain, onChooseOther
     );
 };
 
-interface LanguageHereProps {
-    tag: string
-    onChooseOthers: (tag: string) => void
-}
-
-const getTitle = (tag: string) => {
+/** The name of a language when it stands alone. */
+export const getTitle = (tag: string) => {
     const locale = globalize.getCurrentLocale() || 'en';
     const name = getLanguageName(tag, locale);
     return name.charAt(0).toLocaleUpperCase(locale) + name.slice(1);
-};
-
-const LanguageHere: FC<LanguageHereProps> = ({ tag, onChooseOthers }) => {
-    const onClick = useCallback(() => onChooseOthers(tag), [ onChooseOthers, tag ]);
-    const title = getTitle(tag);
-    return (
-        <ListItem disableGutters sx={{ minHeight: 48, py: 0, px: 2, gap: 1 }}>
-            <Box sx={{ flexGrow: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
-                {title}
-                <Box component='span' sx={{ ml: 1, color: 'success.light', fontSize: '0.9em' }}>{globalize.translate('SubtitlesLanguageReady')}</Box>
-            </Box>
-            <Button variant='text' color='inherit' onClick={onClick} aria-label={`${title}: ${globalize.translate('SubtitlesChoose')}`} sx={{ flexShrink: 0, minHeight: 44, textTransform: 'none', opacity: 0.8 }}>
-                {globalize.translate('SubtitlesChoose')}
-            </Button>
-        </ListItem>
-    );
 };
 
 interface GetLanguageProps {
@@ -111,12 +89,11 @@ interface GetLanguageProps {
     here: string[]
     /** What somebody asked for together with the film. */
     asked?: string[]
-    isInPlayer?: boolean
     onChooseOthers: (tag: string) => void
 }
 
 /** Subtitles in any language: which ones there are, and a list to get another from. */
-const GetLanguage: FC<GetLanguageProps> = ({ sourceId, here, asked, isInPlayer = false, onChooseOthers }) => {
+const GetLanguage: FC<GetLanguageProps> = ({ sourceId, here, asked, onChooseOthers }) => {
     const { api } = useApi();
     const job = useSyncExternalStore(subscribeToLanguageJob, getLanguageJob);
     // Some names are only known once the list of the server is here
@@ -129,9 +106,13 @@ const GetLanguage: FC<GetLanguageProps> = ({ sourceId, here, asked, isInPlayer =
         if (api && job) void startLanguageJob(api, sourceId, job.tag, true);
     }, [ api, job, sourceId ]);
 
-    if (job?.sourceId === sourceId) return <JobStatus job={job} isInPlayer={isInPlayer} onAgain={onAgain} onChooseOthers={onChooseOthers} />;
+    const rows = useMemo(() => here.map(tag => ({
+        tag,
+        note: <Box component='span' sx={{ color: 'success.light' }}>{globalize.translate('SubtitlesLanguageReady')}</Box>
+    })), [ here ]);
 
-    const heading = { px: 2, pt: 1, pb: 0.5, fontSize: '0.95rem', fontWeight: 600, color: 'text.secondary' } as const;
+    if (job?.sourceId === sourceId) return <JobStatus job={job} isInPlayer={false} onAgain={onAgain} onChooseOthers={onChooseOthers} />;
+
     const missing = asked?.filter(tag => !here.includes(tag)) ?? [];
     return (
         <Box>
@@ -141,16 +122,15 @@ const GetLanguage: FC<GetLanguageProps> = ({ sourceId, here, asked, isInPlayer =
                     <Typography variant='body2' sx={{ mt: 0.5, color: 'text.secondary' }}>{globalize.translate('SubtitlesStillLookingHelp')}</Typography>
                 </Box>
             )}
-            {here.length > 0 && (
-                <>
-                    <Typography component='h3' sx={heading}>{globalize.translate('SubtitlesHereAlready')}</Typography>
-                    <List dense sx={{ p: 0 }}>
-                        {here.map(tag => <LanguageHere key={tag} tag={tag} onChooseOthers={onChooseOthers} />)}
-                    </List>
-                    <Typography component='h3' sx={heading}>{globalize.translate('SubtitlesGetLanguage')}</Typography>
-                </>
-            )}
-            <LanguagePicker hidden={here} onPick={onPick} hasFocus={hasMouse()} />
+            <FilmLanguages
+                here={rows}
+                hereAction={globalize.translate('SubtitlesChoose')}
+                onPickHere={onChooseOthers}
+                complete={here}
+                onGet={onPick}
+                hasFocus={hasMouse()}
+                hint={here.length > 8 ? globalize.translate('SubtitlesLanguageTypeOther') : undefined}
+            />
         </Box>
     );
 };
