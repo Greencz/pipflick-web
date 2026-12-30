@@ -47,6 +47,8 @@ interface PhoneQuestions {
      */
     downloads: { details: { itemIds: string[] }, answer: { taken: string[], free: number, next?: number } }
     nextEpisodes: { details: { count: number }, answer: null }
+    /** Plays what is on the phone, with the episodes after it. Not playing when it is not there. */
+    playDownload: { details: { itemId: string }, answer: { isPlaying: boolean } }
     /** How a picture is shaped that goes on in a small window, zero without one. The screen stays on while it plays. */
     picture: { details: { width: number, height: number, isPlaying: boolean }, answer: null }
     /** Somebody wrote while the small window hides the chat. */

@@ -3,6 +3,7 @@ import React, { FC, useCallback, useEffect, useState } from 'react';
 
 import { appHost } from 'components/apphost';
 import Page from 'components/Page';
+import PageNotLoaded from 'components/router/PageNotLoaded';
 import toast from 'components/toast/toast';
 import { AppFeature } from 'constants/appFeature';
 import LinkButton from 'elements/emby-button/LinkButton';
@@ -49,13 +50,30 @@ const ConnectionErrorPage: FC<ConnectionErrorPageProps> = ({
                     '<a href="https://jellyfin.org/downloads/server/">jellyfin.org/downloads/server</a>'
                 ));
                 setMessage(undefined);
-                return;
-            case ConnectionState.Unavailable:
-                setTitle(globalize.translate('HeaderServerUnavailable'));
-                setHtmlMessage(undefined);
-                setMessage(globalize.translate('MessageUnableToConnectToServer'));
         }
     }, [ state ]);
+
+    const otherServer = appHost.supports(AppFeature.MultiServer) && (
+        <LinkButton
+            className='raised'
+            href='/selectserver'
+        >
+            {globalize.translate('ButtonChangeServer')}
+        </LinkButton>
+    );
+
+    // It may only be starting, so nobody has to do anything about it
+    if (state === ConnectionState.Unavailable) {
+        return (
+            <Page
+                id='connectionErrorPage'
+                className='mainAnimatedPage standalonePage'
+                isBackButtonEnabled={false}
+            >
+                <PageNotLoaded>{otherServer}</PageNotLoaded>
+            </Page>
+        );
+    }
 
     if (!title) return;
 
@@ -80,14 +98,7 @@ const ConnectionErrorPage: FC<ConnectionErrorPageProps> = ({
                     </p>
                 )}
 
-                {appHost.supports(AppFeature.MultiServer) && (
-                    <LinkButton
-                        className='raised'
-                        href='/selectserver'
-                    >
-                        {globalize.translate('ButtonChangeServer')}
-                    </LinkButton>
-                )}
+                {otherServer}
 
                 {state === ConnectionState.ServerMismatch && (
                     <LinkButton

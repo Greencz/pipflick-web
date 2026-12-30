@@ -2,6 +2,8 @@ import { QueryCache, QueryClient } from '@tanstack/react-query';
 import type { PersistedClient, Persister } from '@tanstack/react-query-persist-client';
 import { get, set, del } from 'idb-keyval';
 
+import { checkConnection } from 'apps/modern/features/connection/connection';
+
 // TODO: Move this file to lib/query
 
 /** HTTP status code for unauthorized requests. */
@@ -54,6 +56,8 @@ queryClient = new QueryClient({
                 const status = requestError?.response?.status || requestError?.status || requestError?.statusCode;
                 // Don't retry if unauthorized
                 if (status === HTTP_UNAUTHORIZED) return false;
+                // No answer at all
+                if (requestError?.code === 'ERR_NETWORK' || error instanceof TypeError) void checkConnection();
                 return failureCount < MAX_RETRIES;
             }
         }

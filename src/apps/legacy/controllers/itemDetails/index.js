@@ -1,3 +1,4 @@
+import { checkConnection, onConnectionBack } from 'apps/modern/features/connection/connection';
 import { canAskHere, canGetBetter, watchRequests } from 'apps/modern/features/requests/api';
 import { getAskableFilm, getAskableSeries, openAskDialog } from 'apps/modern/features/requests/askStore';
 import { openSaveDialog } from 'apps/modern/features/social/saveStore';
@@ -2111,7 +2112,10 @@ export default function (view, params) {
             reloadFromItem(instance, page, pageParams, item, user);
         }).catch((error) => {
             console.error('failed to get item or current user: ', error);
-            followReplacement(apiClient, pageParams);
+            checkConnection().then(isThere => {
+                if (isThere) followReplacement(apiClient, pageParams);
+                else loading.hide();
+            });
         });
     }
 
@@ -2410,6 +2414,10 @@ export default function (view, params) {
             self._unsubscribeLibrary = apiClient.subscribe([OutboundWebSocketMessageType.LibraryChanged], onLibraryChanged);
             Events.on(playbackManager, 'playerchange', onPlayerChange);
             self._unsubscribeSubtitles = subscribeToNewSubtitles(onNewSubtitles);
+            // Opened without a connection, so there is nothing on it yet
+            self._forgetConnection = onConnectionBack(() => {
+                if (!currentItem) reload(self, page, params);
+            });
 
             itemShortcuts.on(view.querySelector('.nameContainer'));
         });
@@ -2426,6 +2434,8 @@ export default function (view, params) {
             self._unsubscribeUserData = null;
             self._unsubscribeSubtitles?.();
             self._unsubscribeSubtitles = null;
+            self._forgetConnection?.();
+            self._forgetConnection = null;
             Events.off(playbackManager, 'playerchange', onPlayerChange);
             libraryMenu.setTransparentMenu(false);
         });

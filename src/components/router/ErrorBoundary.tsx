@@ -7,8 +7,11 @@ import classNames from 'classnames';
 import React, { type FC, useEffect } from 'react';
 import { useRouteError } from 'react-router-dom';
 
+import { isLoadError } from 'apps/modern/features/connection/pageLoad';
 import loading from 'components/loading/loading';
 import Page from 'components/Page';
+
+import PageNotLoaded from './PageNotLoaded';
 
 interface ErrorBoundaryParams {
     pageClasses?: string[]
@@ -29,7 +32,7 @@ const ErrorBoundary: FC<ErrorBoundaryParams> = ({
             className={classNames('mainAnimatedPage', pageClasses)}
         >
             <Box className='content-primary'>
-                <Alert severity='error'>
+                {isLoadError(error) ? <PageNotLoaded /> : <Alert severity='error'>
                     <AlertTitle>
                         {error.name}
                     </AlertTitle>
@@ -58,7 +61,7 @@ const ErrorBoundary: FC<ErrorBoundaryParams> = ({
                             </Box>
                         </Paper>
                     )}
-                </Alert>
+                </Alert>}
             </Box>
         </Page>
     );

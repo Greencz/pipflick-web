@@ -1,7 +1,10 @@
 import { Action } from 'history';
-import { FunctionComponent, useEffect } from 'react';
+import React, { FunctionComponent, useEffect, useState } from 'react';
 import { useLocation, useNavigationType } from 'react-router-dom';
 
+import { isLoadError } from 'apps/modern/features/connection/pageLoad';
+import Page from 'components/Page';
+import PageNotLoaded from 'components/router/PageNotLoaded';
 import globalize from 'lib/globalize';
 import type { RestoreViewFailResponse } from 'types/viewManager';
 
@@ -91,6 +94,7 @@ const ViewManagerPage: FunctionComponent<ViewManagerPageProps> = ({
 }) => {
     const location = useLocation();
     const navigationType = useNavigationType();
+    const [ isMissing, setIsMissing ] = useState(false);
 
     useEffect(() => {
         const loadPage = () => {
@@ -122,7 +126,15 @@ const ViewManagerPage: FunctionComponent<ViewManagerPageProps> = ({
                 });
         };
 
-        loadPage();
+        let isHere = true;
+        setIsMissing(false);
+        loadPage().catch((err: unknown) => {
+            console.error('[ViewManagerPage] failed to load view [%s]', view, err);
+            if (isHere && isLoadError(err)) setIsMissing(true);
+        });
+        return () => {
+            isHere = false;
+        };
     },
     // location.state and navigationType are NOT included as dependencies here since dialogs will update state while the current view stays the same
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -137,6 +149,14 @@ const ViewManagerPage: FunctionComponent<ViewManagerPageProps> = ({
         location.pathname,
         location.search
     ]);
+
+    if (isMissing) {
+        return (
+            <Page id='pageNotLoaded' className='mainAnimatedPage libraryPage'>
+                <PageNotLoaded />
+            </Page>
+        );
+    }
 
     return null;
 };

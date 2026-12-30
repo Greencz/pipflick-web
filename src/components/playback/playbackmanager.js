@@ -28,6 +28,8 @@ import { getItemBackdropImageUrl } from '../../utils/jellyfin-apiclient/backdrop
 import { PlayerEvent } from 'apps/legacy/features/playback/constants/playerEvent';
 import { bindMediaSegmentManager } from 'apps/legacy/features/playback/utils/mediaSegmentManager';
 import { bindMediaSessionSubscriber } from 'apps/legacy/features/playback/utils/mediaSessionSubscriber';
+import { checkConnection, isConnectionLost } from 'apps/modern/features/connection/connection';
+import { playDownload } from 'apps/modern/features/phone/playDownload';
 import { AppFeature } from 'constants/appFeature';
 import { PluginType } from 'constants/pluginType';
 import { TICKS_PER_SECOND } from 'constants/time';
@@ -654,9 +656,23 @@ function validatePlaybackInfoResult(instance, result) {
     return true;
 }
 
-function showPlaybackInfoErrorMessage(instance, errorCode) {
+/** What is on the phone plays all the same, for anything else there is only the reason. */
+async function playWithoutConnection(instance, options) {
+    loading.hide();
+    wanted = options;
+    await showPlaybackInfoErrorMessage(instance, 'ConnectionLostPlay');
+    wanted = undefined;
+}
+
+/** What somebody just asked for, until it plays. */
+let wanted;
+
+async function showPlaybackInfoErrorMessage(instance, errorCode) {
+    const starting = wanted;
+    const isThere = await checkConnection();
+    if (!isThere && starting && await playDownload(starting)) return;
     alert({
-        text: globalize.translate(errorCode),
+        text: globalize.translate(isThere ? errorCode : 'ConnectionLostPlay'),
         title: globalize.translate('HeaderPlaybackError')
     });
 }
@@ -2207,26 +2223,35 @@ export class PlaybackManager {
                 }
             }
 
+            if ((isConnectionLost() || !navigator.onLine) && !await checkConnection()) {
+                await playWithoutConnection(self, options);
+                return;
+            }
+
             if (options.fullscreen) {
                 loading.show();
             }
 
             let { items } = options;
-            // If items were not passed directly, fetch them by ID
-            if (!items) {
-                if (!options.serverId) {
-                    throw new Error('serverId required!');
-                }
-
-                items = (await getItemsForPlayback(options.serverId, {
-                    Ids: options.ids.join(',')
-                })).Items;
+            if (!items && !options.serverId) {
+                throw new Error('serverId required!');
             }
 
-            // Prepare the list of items
-            items = await translateItemsForPlayback(items, options);
-            // Add any additional parts for movies or episodes
-            items = await getAdditionalParts(items, options.mediaSourceId, options.startIndex || 0);
+            try {
+                // If items were not passed directly, fetch them by ID
+                items ??= (await getItemsForPlayback(options.serverId, {
+                    Ids: options.ids.join(',')
+                })).Items;
+
+                // Prepare the list of items
+                items = await translateItemsForPlayback(items, options);
+                // Add any additional parts for movies or episodes
+                items = await getAdditionalParts(items, options.mediaSourceId, options.startIndex || 0);
+            } catch (err) {
+                if (await checkConnection()) throw err;
+                if (run === startRun) await playWithoutConnection(self, options);
+                return;
+            }
             // Adjust the start index for additional parts added to the queue
             if (options.startIndex) {
                 let adjustedStartIndex = 0;
@@ -2240,7 +2265,12 @@ export class PlaybackManager {
             items = items.flat();
             if (run !== startRun) return;
 
-            return playWithIntros(items, options, run);
+            wanted = options;
+            try {
+                return await playWithIntros(items, options, run);
+            } finally {
+                if (wanted === options) wanted = undefined;
+            }
         };
 
         /** What is only on its way to the player does not come any more. What plays goes on. */

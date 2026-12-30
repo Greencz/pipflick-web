@@ -14,6 +14,7 @@ import { useBackToClose } from 'hooks/useBackToClose';
 import AppToolbar from './components/AppToolbar';
 import BottomBar from './components/bottomBar/BottomBar';
 import AppDrawer, { isDrawerPath } from './components/drawers/AppDrawer';
+import ConnectionHost from './features/connection/ConnectionHost';
 import LibraryToolbar from './features/libraries/components/LibraryToolbar';
 import { LibraryProvider } from './features/libraries/hooks/useLibrary';
 import { isLibraryPath } from './features/libraries/utils/path';
@@ -97,6 +98,7 @@ export const Component = () => {
             <SocialHost />
             <NoticeHost />
             <PhoneHost />
+            <ConnectionHost />
             <DownloadDialog />
             <SignedOutHost />
             <ThemeCss />

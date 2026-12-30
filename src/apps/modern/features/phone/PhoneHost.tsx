@@ -8,6 +8,7 @@ import toast from 'components/toast/toast';
 import { useApi } from 'hooks/useApi';
 import globalize from 'lib/globalize';
 
+import { useIsConnectionLost } from '../connection/useConnection';
 import { useDevices } from '../notifications/api';
 import { turnOnPush } from '../notifications/push';
 import CardStack from '../watchTogether/CardStack';
@@ -51,6 +52,7 @@ const PhoneHost: FC = () => {
     const { user } = useApi();
     const { pathname } = useLocation();
     const { data: state, refetch } = useAppState();
+    const isLost = useIsConnectionLost();
     const [ later, setLater ] = useState(() => localStorage.getItem(LATER_KEY) ?? undefined);
     const [ isAsked, setIsAsked ] = useState(false);
     const update = state?.update?.version;
@@ -71,7 +73,7 @@ const PhoneHost: FC = () => {
         setIsAsked(true);
     }, [ offerKey ]);
 
-    if (!isInApp() || !offerKey || pathname !== '/home') return null;
+    if (!isInApp() || !offerKey || pathname !== '/home' || isLost) return null;
     if (state?.update && !isPutOff) {
         return (
             <CardStack isPatient>
