@@ -2,8 +2,9 @@ import React, { useMemo } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 
 import Page from 'components/Page';
-import globalize from 'lib/globalize';
+import EmptyState from 'components/EmptyState';
 import LinkButton from 'elements/emby-button/LinkButton';
+import globalize from 'lib/globalize';
 
 const FallbackRoute = () => {
     const location = useLocation();
@@ -44,16 +45,15 @@ const FallbackRoute = () => {
             className='mainAnimatedPage libraryPage'
             shouldAutoFocus
         >
-            <div className='padded-left padded-right'>
-                <h1>{globalize.translate('HeaderPageNotFound')}</h1>
+            <EmptyState title={globalize.translate('HeaderPageNotFound')}>
                 <p>{globalize.translate('PageNotFound')}</p>
                 <LinkButton
-                    className='button-link'
+                    className='raised button-submit'
                     href='#/home'
                 >
                     {globalize.translate('GoHome')}
                 </LinkButton>
-            </div>
+            </EmptyState>
         </Page>
     );
 };

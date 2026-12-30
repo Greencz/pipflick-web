@@ -23,9 +23,46 @@
 
 .searchfields-txtSearch {
     min-height: 52px;
-    padding-inline: 2.9rem 1rem !important;
+    padding-inline: 2.9rem 3.4rem !important;
     border-radius: 999px !important;
     font-size: 1.15rem;
+}
+
+/* Double, because the button brings its own position along */
+.searchfields-clear.searchfields-clear {
+    position: absolute;
+    bottom: 4px;
+    inset-inline-end: 4px;
+    width: 44px;
+    height: 44px;
+}
+
+.recentSearches {
+    margin-bottom: 1.5rem;
+
+    ul {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    li {
+        max-width: 100%;
+    }
+}
+
+.recentSearches-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.25rem;
+
+    h2 {
+        margin: 0;
+    }
 }
 
 /* Small, because what can be asked for comes right below */

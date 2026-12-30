@@ -16,13 +16,20 @@ const createScroller = ({ title = '' }) => ({
 </div>`
 });
 
+const createGrid = ({ title = '' }) => ({
+    __html: `<h2 class="sectionTitle sectionTitle-cards padded-left padded-right">${title}</h2>
+    <div is="emby-itemscontainer" class="itemsContainer vertical-wrap padded-left padded-right"></div>`
+});
+
 interface SearchResultsRowProps {
+    /** All of them below each other, instead of one row to move sideways. */
+    isGrid?: boolean;
     title?: string;
     items?: BaseItemDto[];
     cardOptions?: CardOptions;
 }
 
-const SearchResultsRow: FC<SearchResultsRowProps> = ({ title, items = [], cardOptions = {} }) => {
+const SearchResultsRow: FC<SearchResultsRowProps> = ({ isGrid = false, title, items = [], cardOptions = {} }) => {
     const element = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
@@ -39,7 +46,7 @@ const SearchResultsRow: FC<SearchResultsRowProps> = ({ title, items = [], cardOp
         <div
             ref={element}
             className='verticalSection'
-            dangerouslySetInnerHTML={createScroller({ title })}
+            dangerouslySetInnerHTML={isGrid ? createGrid({ title }) : createScroller({ title })}
         />
     );
 };

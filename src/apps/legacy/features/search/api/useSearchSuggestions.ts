@@ -1,6 +1,8 @@
 import type { AxiosRequestConfig } from 'axios';
 import type { Api } from '@jellyfin/sdk';
 import { BaseItemKind } from '@jellyfin/sdk/lib/generated-client/models/base-item-kind';
+import { ImageType } from '@jellyfin/sdk/lib/generated-client/models/image-type';
+import { ItemFields } from '@jellyfin/sdk/lib/generated-client/models/item-fields';
 import { ItemSortBy } from '@jellyfin/sdk/lib/generated-client/models/item-sort-by';
 import { getLibraryApi } from '@jellyfin/sdk/lib/utils/api/library-api';
 import { useQuery } from '@tanstack/react-query';
@@ -22,10 +24,12 @@ const fetchGetItems = async (
                 BaseItemKind.Series,
                 BaseItemKind.MusicArtist
             ],
-            limit: 20,
+            // Whole rows of three on a phone
+            limit: 18,
             recursive: true,
-            imageTypeLimit: 0,
-            enableImages: false,
+            fields: [ItemFields.PrimaryImageAspectRatio],
+            imageTypeLimit: 1,
+            enableImageTypes: [ImageType.Primary],
             parentId,
             enableTotalRecordCount: false
         },
@@ -39,10 +43,12 @@ export const useSearchSuggestions = (parentId?: string) => {
     const userId = user?.Id;
 
     return useQuery({
-        queryKey: ['SearchSuggestions', { parentId }],
+        queryKey: ['SearchSuggestions', 'posters', { parentId }],
         queryFn: ({ signal }) =>
             fetchGetItems(api!, userId!, parentId, { signal }),
         refetchOnWindowFocus: false,
+        // They are drawn by lot. Whoever comes back from one of them finds the same ones.
+        staleTime: 10 * 60 * 1000,
         enabled: !!api && !!userId
     });
 };
