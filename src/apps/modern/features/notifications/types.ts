@@ -22,6 +22,8 @@ export interface NoticeDetails {
     TargetId?: string | null
     /** The series of an episode. */
     ParentId?: string | null
+    /** Whose picture belongs to it, when what it opens has none. */
+    PictureId?: string | null
     /** How many of the same kind are in it. */
     Count: number
     Season?: number | null

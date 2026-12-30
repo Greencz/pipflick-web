@@ -1,5 +1,5 @@
 /* eslint-disable no-restricted-globals, @eslint-community/eslint-comments/disable-enable-pair -- self is valid in a serviceworker environment */
-import { getHeadline, TEXTS_CACHE, TEXTS_URL } from 'apps/modern/features/notifications/describe';
+import { getHeadline, getPictureId, TEXTS_CACHE, TEXTS_URL } from 'apps/modern/features/notifications/describe';
 
 /** Good news about these may come in quietly after the first one. */
 const QUIET_KINDS = [ 'Chat', 'List' ];
@@ -31,11 +31,12 @@ const onPush = async ({ Tag: tag, Notification: notice, IsInBell: isInBell }) =>
 
     const texts = await loadTexts();
     const { title, body } = getHeadline(notice, key => texts[key] ?? texts.NoticeSomething ?? 'Something new in PipFlick');
+    const pictureId = getPictureId(notice);
     await self.registration.showNotification(title, {
         body,
         tag,
         renotify: !QUIET_KINDS.includes(notice.Kind),
-        icon: 'favicons/touchicon144.png',
+        icon: pictureId ? `../Items/${pictureId}/Images/Primary?fillWidth=192&quality=85` : 'favicons/touchicon144.png',
         badge: 'assets/img/notice-badge.png',
         timestamp: Date.parse(notice.Date),
         data: { id: notice.Id, isInBell }

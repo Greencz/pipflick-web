@@ -1,9 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import cs from 'strings/cs.json';
 import en from 'strings/en-us.json';
 
-import { describeNotice, fillWords, getHeadline, getNoticePath, isAbout, LOCALE_KEY, NOTICE_TEXTS } from './describe';
+import { describeNotice, fillWords, getHeadline, getNoticePath, getPictureId, isAbout, LOCALE_KEY, NOTICE_TEXTS } from './describe';
 import type { Notice, NoticeDetails, NoticeEvent, NoticeKind } from './types';
 
 const notice = (Kind: NoticeKind, Event: NoticeEvent, details: Partial<NoticeDetails> = {}, Who = 'Anna'): Notice => ({
@@ -39,20 +39,58 @@ describe('what a notification says', () => {
 
     it('shows the words of a message only if they were sent', () => {
         const translate = (key: string) => (en as Record<string, string>)[key];
-        expect(getHeadline(notice('Chat', 'ChatMessage'), translate)).toEqual({ title: 'Chat messages', body: 'Anna wrote to your group' });
-        expect(getHeadline(notice('Chat', 'ChatMessage', { Text: 'Hi {0}' }), translate)).toEqual({ title: 'Anna wrote to your group', body: 'Hi {0}' });
+        expect(getHeadline(notice('Chat', 'ChatMessage'), translate)).toEqual({ title: 'Anna', body: 'Wrote to your group' });
+        expect(getHeadline(notice('Chat', 'ChatMessage', { Text: 'Hi {0}' }), translate)).toEqual({ title: 'Anna', body: 'Hi {0}' });
     });
 
-    it('says when, in the language of whoever reads it', () => {
-        const details = { Title: 'Charade', StartsAt: new Date('2027-01-02T20:00:00').toISOString() };
+    describe('about a moment', () => {
+        beforeEach(() => {
+            vi.useFakeTimers({ now: new Date('2026-12-30T21:00:00') });
+        });
+        afterEach(() => {
+            vi.useRealTimers();
+        });
+
         const translate = (strings: Record<string, string>, locale: string) => (key: string) => (key === LOCALE_KEY ? locale : strings[key]);
-        const speak = (event: NoticeEvent, more = {}) => fillWords(describeNotice(notice('Plan', event, { ...details, ...more })), translate(en, 'en-GB'));
-        expect(speak('PlanMade')).toMatch(/^Anna plans Charade, Saturday,? 2 January at 20:00\. Are you coming\?$/);
-        expect(speak('PlanSoon')).toBe('Charade starts at 20:00');
-        expect(speak('PlanCancelled', { Title: null })).toContain('a movie night');
-        expect(fillWords(describeNotice(notice('Plan', 'PlanMade', details)), translate(cs, 'cs'))).toMatch(/^Anna plánuje: Charade, sobota 2\. ledna v 20:00\. Přijdeš\?$/);
-        // Texts from before the update have no language
-        expect(fillWords(describeNotice(notice('Plan', 'PlanSoon', details)), translate(en, undefined as unknown as string))).toContain('Charade starts at');
+        const plan = (event: NoticeEvent, startsAt: string, more = {}) => notice('Plan', event, { Title: 'Charade', StartsAt: new Date(startsAt).toISOString(), ...more });
+        const speak = (one: Notice) => fillWords(describeNotice(one), translate(en, 'en-GB'));
+
+        it('says when, in the language of whoever reads it', () => {
+            expect(speak(plan('PlanMade', '2027-01-20T20:00:00'))).toMatch(/^Anna plans Charade, Wednesday,? 20 January at 20:00\. Are you coming\?$/);
+            expect(speak(plan('PlanMade', '2027-01-02T20:00:00'))).toBe('Anna plans Charade, Saturday at 20:00. Are you coming?');
+            expect(speak(plan('PlanMade', '2026-12-30T21:32:00'))).toBe('Anna plans Charade, today at 21:32. Are you coming?');
+            // The last Monday, and not the next one
+            expect(speak(plan('PlanMade', '2026-12-28T20:00:00'))).toMatch(/28 December at 20:00/);
+            expect(speak(plan('PlanSoon', '2027-01-02T20:00:00'))).toBe('Charade starts at 20:00');
+            expect(speak(plan('PlanCancelled', '2027-01-02T20:00:00', { Title: null }))).toContain('a movie night');
+            expect(fillWords(describeNotice(plan('PlanMade', '2027-01-20T20:00:00')), translate(cs, 'cs'))).toBe('Anna plánuje: Charade, středa 20. ledna v 20:00. Přijdeš?');
+        });
+
+        it('says the most important first on a phone', () => {
+            const head = (one: Notice, strings: Record<string, string> = en, locale = 'en-GB') => getHeadline(one, translate(strings, locale));
+            expect(head(plan('PlanMade', '2026-12-30T21:32:00'))).toEqual({ title: 'Anna plans Charade', body: 'Today at 21:32. Are you coming?' });
+            expect(head(plan('PlanChanged', '2026-12-30T21:32:00', { Title: null }))).toEqual({ title: 'Anna changed the plan', body: 'A movie night, today at 21:32. Are you coming?' });
+            expect(head(plan('PlanMade', '2026-12-30T21:32:00'), cs, 'cs')).toEqual({ title: 'Anna plánuje: Charade', body: 'Dnes v 21:32. Přijdeš?' });
+            expect(head(notice('Request', 'RequestHere', { Title: 'eXistenZ' }))).toEqual({ title: 'eXistenZ', body: 'It’s here now' });
+            expect(head(notice('Request', 'RequestStuck', { Title: 'Dark', Problem: 'NoSpace' }))).toEqual({ title: 'Dark', body: 'There is no room left on the disk' });
+            expect(head(notice('Request', 'RequestQualityChanged', { Title: 'Dark', Quality: 'Hd', AskedBy: 'Ben' })).body).toBe('Now comes in HD. Ben, who waits for it too, chose that');
+        });
+
+        it('makes do with texts from before an update', () => {
+            // What the service worker says for a text it does not have
+            const old = (key: string) => (key === 'NoticePlanMade' || key === 'NoticeKindPlan' ? en[key] : en.NoticeSomething);
+            expect(getHeadline(plan('PlanMade', '2026-12-30T21:32:00'), old)).toEqual({ title: 'What you plan to watch', body: expect.stringMatching(/^Anna plans Charade, Wednesday.* Are you coming\?$/) });
+        });
+    });
+
+    it('has the same gaps in the short form, which has two lines', () => {
+        const getGaps = (text: string) => [ ...new Set(text.match(/\{\d\}/g)) ].sort((a, b) => a.localeCompare(b));
+        for (const strings of [ en, cs ] as Record<string, string>[]) {
+            for (const key of NOTICE_TEXTS.filter(i => i.endsWith('Short'))) {
+                expect(strings[key].split('\n'), key).toHaveLength(2);
+                expect(getGaps(strings[key]), key).toEqual(getGaps(strings[key.slice(0, -'Short'.length)]));
+            }
+        }
     });
 
     it('has words in both languages', () => {
@@ -76,6 +114,14 @@ describe('where a notification leads', () => {
         expect(getNoticePath(notice('NewEpisode', 'NewEpisodes', { TargetId: 'e', ParentId: 's' }))).toBe('/details?id=e');
         expect(getNoticePath(notice('NewEpisode', 'NewEpisodes', { TargetId: 'e', ParentId: 's', Count: 2 }))).toBe('/details?id=s');
         expect(getNoticePath(notice('Group', 'GroupInvited', { TargetId: 'g' }))).toBeNull();
+    });
+
+    it('shows the poster of what it is about', () => {
+        expect(getPictureId(notice('Plan', 'PlanMade', { TargetId: 'group', PictureId: 'film' }))).toBe('film');
+        expect(getPictureId(notice('Group', 'GroupInvited', { TargetId: 'group' }))).toBeNull();
+        expect(getPictureId(notice('NewEpisode', 'NewEpisodes', { TargetId: 'e', ParentId: 's' }))).toBe('s');
+        expect(getPictureId(notice('Request', 'RequestHere', { TargetId: 'f' }))).toBe('f');
+        expect(getPictureId(notice('Request', 'RequestStuck', { TargetId: 'f' }))).toBeNull();
     });
 
     it('knows what is seen on a page', () => {
