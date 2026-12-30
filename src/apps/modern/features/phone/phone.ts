@@ -40,7 +40,9 @@ interface PhoneQuestions {
     /** Android asks where it goes. */
     addWidget: { details: undefined, answer: null }
     appLock: { details: { isOn: boolean }, answer: { isOn: boolean } }
-    downloadState: { details: { itemId: string }, answer: { state: DownloadState } }
+    downloadState: { details: { itemId: string }, answer: { state: DownloadState, percent?: number } }
+    /** Which of these are on the phone or on their way, and how many bytes are free. */
+    downloads: { details: { itemIds: string[] }, answer: { taken: string[], free: number } }
     /** How a picture is shaped that goes on in a small window, zero without one. The screen stays on while it plays. */
     picture: { details: { width: number, height: number, isPlaying: boolean }, answer: null }
     /** Somebody wrote while the small window hides the chat. */

@@ -6,8 +6,9 @@ import globalize from 'lib/globalize';
 
 import { askPhone, type DownloadState, isInApp } from './phone';
 
-/** One film at a time. A whole series is a lot, so it stays in the menu with everything else. */
-const TYPES: (BaseItemKind | undefined)[] = [ BaseItemKind.Movie, BaseItemKind.Episode, BaseItemKind.Video, BaseItemKind.MusicVideo ];
+const FILMS: (BaseItemKind | undefined)[] = [ BaseItemKind.Movie, BaseItemKind.Episode, BaseItemKind.Video, BaseItemKind.MusicVideo ];
+/** These are a lot at once, so somebody is asked how many of them. */
+const WITH_EPISODES: (BaseItemKind | undefined)[] = [ BaseItemKind.Series, BaseItemKind.Season ];
 
 /** Somebody may remove the film in the list of the app, which the page does not hear of. */
 const LOOK_AGAIN = 3000;
@@ -21,15 +22,15 @@ const LOOKS: Record<DownloadState, { icon: string, caption: string }> = {
 };
 const ICONS = [ ...new Set(Object.values(LOOKS).map(i => i.icon)) ];
 
-export const canTakeAlong = (item: BaseItemDto) => isInApp() && !!item.CanDownload && TYPES.includes(item.Type);
+export const hasEpisodes = (item: BaseItemDto) => WITH_EPISODES.includes(item.Type);
 
-const show = (button: HTMLElement, state: DownloadState) => {
+const show = (button: HTMLElement, state: DownloadState, percent?: number) => {
     const { icon, caption } = LOOKS[state];
     const text = globalize.translate(caption);
     button.dataset.state = state;
     button.title = text;
     const captionElement = button.querySelector('.detailButton-caption');
-    if (captionElement) captionElement.textContent = text;
+    if (captionElement) captionElement.textContent = state === 'downloading' && percent !== undefined ? `${percent} %` : text;
     const iconElement = button.querySelector('.material-icons');
     iconElement?.classList.remove(...ICONS);
     iconElement?.classList.add(icon);
@@ -38,18 +39,26 @@ const show = (button: HTMLElement, state: DownloadState) => {
 
 /**
  * Shows on the page of a film whether it is on this phone.
+ * @param isAllowed whether this account may download at all, which a series does not say itself
  * @returns stops looking
  */
-export const watchDownload = (button: HTMLElement, item: BaseItemDto) => {
-    if (!canTakeAlong(item)) return () => { /* nothing to stop */ };
+export const watchDownload = (button: HTMLElement, item: BaseItemDto, isAllowed: boolean) => {
+    const nothing = () => { /* nothing to stop */ };
+    if (!isInApp()) return nothing;
+    if (hasEpisodes(item)) {
+        if (isAllowed) show(button, 'none');
+        return nothing;
+    }
+    if (!item.CanDownload || !FILMS.includes(item.Type)) return nothing;
+
     let timer: ReturnType<typeof setTimeout>;
     let isStopped = false;
 
     const look = async () => {
         try {
-            const { state } = await askPhone('downloadState', { itemId: item.Id! });
+            const { state, percent } = await askPhone('downloadState', { itemId: item.Id! });
             if (isStopped) return;
-            show(button, state);
+            show(button, state, percent);
             timer = setTimeout(look, LOOK_AGAIN);
         } catch (err) {
             // An older app does not know, and still downloads

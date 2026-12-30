@@ -18,6 +18,7 @@ import LibraryToolbar from './features/libraries/components/LibraryToolbar';
 import { LibraryProvider } from './features/libraries/hooks/useLibrary';
 import { isLibraryPath } from './features/libraries/utils/path';
 import NoticeHost from './features/notifications/NoticeHost';
+import DownloadDialog from './features/phone/DownloadDialog';
 import PhoneHost from './features/phone/PhoneHost';
 import SignedOutHost from './features/signedOut/SignedOutHost';
 import SocialHost from './features/social/SocialHost';
@@ -96,6 +97,7 @@ export const Component = () => {
             <SocialHost />
             <NoticeHost />
             <PhoneHost />
+            <DownloadDialog />
             <SignedOutHost />
             <ThemeCss />
             <CustomCss />

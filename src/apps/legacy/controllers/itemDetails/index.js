@@ -49,7 +49,8 @@ import browser from 'scripts/browser';
 import datetime from 'scripts/datetime';
 import dom from 'utils/dom';
 import { renderComponent } from 'utils/reactUtils';
-import { openIfTaken, watchDownload } from 'apps/modern/features/phone/downloadButton';
+import { hasEpisodes, openIfTaken, watchDownload } from 'apps/modern/features/phone/downloadButton';
+import { openDownloadDialog } from 'apps/modern/features/phone/downloadDialogStore';
 import { download } from 'scripts/fileDownloader';
 import libraryMenu from 'scripts/libraryMenu';
 import * as userSettings from 'scripts/settings/userSettings';
@@ -822,7 +823,8 @@ function reloadFromItem(instance, page, params, item, user) {
         hideAll(page, 'btnDownload', true);
     }
     instance._forgetDownload?.();
-    instance._forgetDownload = watchDownload(page.querySelector('.btnDownload'), item);
+    instance._mayDownload = user.Policy.EnableContentDownloading;
+    instance._forgetDownload = watchDownload(page.querySelector('.btnDownload'), item, instance._mayDownload);
 
     autoFocus(page);
 }
@@ -2272,6 +2274,10 @@ export default function (view, params) {
 
     function onDownloadClick() {
         if (openIfTaken(this)) return;
+        if (hasEpisodes(currentItem)) {
+            openDownloadDialog(currentItem);
+            return;
+        }
 
         const api = ServerConnections.getApi(currentItem.ServerId);
         if (!api) {
@@ -2391,7 +2397,7 @@ export default function (view, params) {
                     renderTrackSelections(page, self, currentItem);
                     renderBackdrop(page, currentItem);
                     refreshSelectedVersion();
-                    self._forgetDownload = watchDownload(page.querySelector('.btnDownload'), currentItem);
+                    self._forgetDownload = watchDownload(page.querySelector('.btnDownload'), currentItem, self._mayDownload);
                 }
             } else {
                 reload(self, page, params);

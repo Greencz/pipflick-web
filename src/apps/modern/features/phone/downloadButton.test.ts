@@ -27,7 +27,7 @@ describe('the button to take a film along', () => {
     it('says when the film is on the phone, and opens the list then', async () => {
         phone.askPhone.mockResolvedValue({ state: 'downloaded' });
         const button = makeButton();
-        const stop = watchDownload(button, FILM);
+        const stop = watchDownload(button, FILM, true);
         await vi.waitFor(() => expect(button.title).toBe('PhoneDownloaded'));
         stop();
         expect(button.classList.contains('hide')).toBe(false);
@@ -39,18 +39,35 @@ describe('the button to take a film along', () => {
     it('downloads what is not there, also in an app that cannot tell', async () => {
         phone.askPhone.mockRejectedValue(new Error('unknown'));
         const button = makeButton();
-        watchDownload(button, FILM);
+        watchDownload(button, FILM, true);
         await vi.waitFor(() => expect(button.dataset.state).toBe('none'));
         expect(openIfTaken(button)).toBe(false);
         expect(openDownloadManager).not.toHaveBeenCalled();
     });
 
-    it('is not there in a browser, for a whole series, or without permission', () => {
+    it('counts while it loads', async () => {
+        phone.askPhone.mockResolvedValue({ state: 'downloading', percent: 45 });
         const button = makeButton();
-        watchDownload(button, { ...FILM, Type: BaseItemKind.Series });
-        watchDownload(button, { ...FILM, CanDownload: false });
+        const stop = watchDownload(button, FILM, true);
+        await vi.waitFor(() => expect(button.textContent).toBe('45 %'));
+        stop();
+        expect(button.title).toBe('PhoneDownloading');
+    });
+
+    it('is there for a series, without asking the phone', () => {
+        const button = makeButton();
+        watchDownload(button, { Id: 's', Type: BaseItemKind.Series }, true);
+        expect(button.classList.contains('hide')).toBe(false);
+        expect(phone.askPhone).not.toHaveBeenCalled();
+    });
+
+    it('is not there in a browser, for a person, or without permission', () => {
+        const button = makeButton();
+        watchDownload(button, { ...FILM, Type: BaseItemKind.Person }, true);
+        watchDownload(button, { Id: 's', Type: BaseItemKind.Series }, false);
+        watchDownload(button, { ...FILM, CanDownload: false }, true);
         phone.isInApp.mockReturnValue(false);
-        watchDownload(button, FILM);
+        watchDownload(button, FILM, true);
         expect(phone.askPhone).not.toHaveBeenCalled();
         expect(button.classList.contains('hide')).toBe(true);
     });
