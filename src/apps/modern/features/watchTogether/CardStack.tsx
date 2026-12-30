@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom';
 import { useCardPlace } from './useCardPlace';
 
 /** Cards over the page, at the end of it, because an open window hides everything before it from screen readers. */
-const CardStack: FC<PropsWithChildren<{ isAtTop?: boolean }>> = ({ isAtTop, children }) => {
+const CardStack: FC<PropsWithChildren<{ isAtTop?: boolean, isPatient?: boolean }>> = ({ isAtTop, isPatient, children }) => {
     const stack = useRef<HTMLDivElement>(null);
     const { keyboard, offset, isFieldBelow } = useCardPlace(stack);
     return createPortal(
@@ -22,8 +22,8 @@ const CardStack: FC<PropsWithChildren<{ isAtTop?: boolean }>> = ({ isAtTop, chil
                     { top: `calc(${72 + offset}px + env(safe-area-inset-top) + var(--pf-waiting, 0px))` } :
                     { bottom: `calc(16px + max(env(safe-area-inset-bottom), var(--pf-bar, 0px), var(--chat-bottom, 0px), ${keyboard}px))` }),
                 left: { xs: 12, sm: 'auto' },
-                // Over an open window too, whoever is busy there still wants to know
-                zIndex: 1350,
+                // Over an open window too, whoever is busy there still wants to know. What can wait stays below it.
+                zIndex: isPatient ? 1150 : 1350,
                 width: { sm: 380 },
                 pointerEvents: 'none'
             }}

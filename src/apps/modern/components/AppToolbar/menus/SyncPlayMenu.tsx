@@ -22,6 +22,7 @@ import { useLeaveSyncPlayGroup } from 'apps/modern/features/syncPlay/hooks/api/u
 import { useSyncPlayGroups } from 'apps/modern/features/syncPlay/hooks/api/useSyncPlayGroups';
 import { useSyncPlay } from 'apps/modern/features/syncPlay/hooks/useSyncPlay';
 import { useApi } from 'hooks/useApi';
+import { useBackToClose } from 'hooks/useBackToClose';
 import globalize from 'lib/globalize';
 
 export const ID = 'app-sync-play-menu';
@@ -35,6 +36,7 @@ const SyncPlayMenu: FC<SyncPlayMenuProps> = ({
     open,
     onMenuClose
 }) => {
+    useBackToClose(open, onMenuClose);
     const { __legacyApiClient__, user } = useApi();
     const {
         isActive: isSyncPlayEnabled,

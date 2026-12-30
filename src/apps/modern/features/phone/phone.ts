@@ -41,8 +41,12 @@ interface PhoneQuestions {
     addWidget: { details: undefined, answer: null }
     appLock: { details: { isOn: boolean }, answer: { isOn: boolean } }
     downloadState: { details: { itemId: string }, answer: { state: DownloadState, percent?: number } }
-    /** Which of these are on the phone or on their way, and how many bytes are free. */
-    downloads: { details: { itemIds: string[] }, answer: { taken: string[], free: number } }
+    /**
+     * Which of these are on the phone or on their way, and how many bytes are free. Also how many episodes come by
+     * themselves after one was seen, which an older app does not say.
+     */
+    downloads: { details: { itemIds: string[] }, answer: { taken: string[], free: number, next?: number } }
+    nextEpisodes: { details: { count: number }, answer: null }
     /** How a picture is shaped that goes on in a small window, zero without one. The screen stays on while it plays. */
     picture: { details: { width: number, height: number, isPlaying: boolean }, answer: null }
     /** Somebody wrote while the small window hides the chat. */

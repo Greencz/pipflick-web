@@ -125,10 +125,13 @@ class AppRouter {
         return this.baseRoute;
     }
 
-    canGoBack(path = history.location.pathname) {
+    /** Without a path: whether Back has something to do right now. What lies over the page is closed first. */
+    canGoBack(path) {
+        if (!path && history.location.state?.dialogs?.length) return true;
+
         if (
             !document.querySelector('.dialogContainer')
-            && START_PAGE_PATHS.includes(path)
+            && START_PAGE_PATHS.includes(path ?? history.location.pathname)
         ) {
             return false;
         }

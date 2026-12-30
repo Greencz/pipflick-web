@@ -36,7 +36,7 @@ const Offer: FC<{ onDone: () => void }> = ({ onDone }) => {
 
     if (!devices || devices.Devices.some(i => i.IsThis)) return null;
     return (
-        <CardStack>
+        <CardStack isPatient>
             <Paper elevation={8} role='region' aria-label={globalize.translate('PhoneNotices')} sx={{ p: 2, borderRadius: 3, pointerEvents: 'auto' }}>
                 <Typography sx={{ mb: 1.5, fontWeight: 600 }}>{globalize.translate('PhoneOffer')}</Typography>
                 <Button variant='contained' onClick={onYes} disabled={isBusy} sx={{ mr: 1, minHeight: 48 }}>{globalize.translate(isBusy ? 'NoticeTurningOn' : 'PhoneOfferYes')}</Button>
@@ -74,7 +74,7 @@ const PhoneHost: FC = () => {
     if (!isInApp() || !offerKey || pathname !== '/home') return null;
     if (state?.update && !isPutOff) {
         return (
-            <CardStack>
+            <CardStack isPatient>
                 <UpdateNow state={state} onStarted={refetch}>
                     <Button color='inherit' onClick={onLater} sx={{ mt: 1.5, minHeight: 48 }}>{globalize.translate('WatchTogetherLater')}</Button>
                 </UpdateNow>

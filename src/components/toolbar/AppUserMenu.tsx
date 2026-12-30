@@ -29,6 +29,7 @@ import { usePeople } from 'apps/modern/features/social/api';
 import { appHost } from 'components/apphost';
 import { AppFeature } from 'constants/appFeature';
 import { useApi } from 'hooks/useApi';
+import { useBackToClose } from 'hooks/useBackToClose';
 import { useQuickConnectEnabled } from 'hooks/useQuickConnect';
 import globalize from 'lib/globalize';
 import shell from 'scripts/shell';
@@ -45,6 +46,7 @@ const AppUserMenu: FC<AppUserMenuProps> = ({
     open,
     onMenuClose
 }) => {
+    useBackToClose(open, onMenuClose);
     const { user } = useApi();
     const { data: people } = usePeople();
     const { data: requests } = useRequests();
@@ -165,7 +167,7 @@ const AppUserMenu: FC<AppUserMenuProps> = ({
                         <Download />
                     </ListItemIcon>
                     <ListItemText>
-                        {globalize.translate('DownloadManager')}
+                        {globalize.translate(isInApp() ? 'PhoneDownloads' : 'DownloadManager')}
                     </ListItemText>
                 </MenuItem>
             )}

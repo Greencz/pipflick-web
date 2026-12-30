@@ -3,6 +3,7 @@ import Fab from '@mui/material/Fab';
 import Popover from '@mui/material/Popover';
 import React, { type FC, type MouseEvent, useCallback, useState } from 'react';
 
+import { useBackToClose } from 'hooks/useBackToClose';
 import globalize from 'lib/globalize';
 
 const LETTER_SIZE = 48;
@@ -20,6 +21,7 @@ const LetterButton: FC<LetterButtonProps> = ({ letters, value, onChange }) => {
 
     const onOpen = useCallback((e: MouseEvent<HTMLElement>) => setAnchor(e.currentTarget), []);
     const onClose = useCallback(() => setAnchor(null), []);
+    useBackToClose(!!anchor, onClose);
     const onLetterClick = useCallback((e: MouseEvent<HTMLButtonElement>) => {
         const letter = e.currentTarget.value;
         // The same letter again shows everything

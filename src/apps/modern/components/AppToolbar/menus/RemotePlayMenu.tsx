@@ -6,6 +6,7 @@ import Menu, { type MenuProps } from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
 import React, { FC, useEffect, useState } from 'react';
 
+import { useBackToClose } from 'hooks/useBackToClose';
 import globalize from 'lib/globalize';
 import { playbackManager } from 'components/playback/playbackmanager';
 import { pluginManager } from 'components/pluginManager';
@@ -24,6 +25,7 @@ const RemotePlayMenu: FC<RemotePlayMenuProps> = ({
     open,
     onMenuClose
 }) => {
+    useBackToClose(open, onMenuClose);
     // TODO: Add other checks for support (Android app, secure context, etc)
     const isChromecastPluginLoaded = !!pluginManager.plugins.find(plugin => plugin.id === 'chromecast');
 

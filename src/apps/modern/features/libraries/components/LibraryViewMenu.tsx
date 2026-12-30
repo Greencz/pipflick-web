@@ -8,6 +8,7 @@ import React, { FC, useCallback, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 
 import { LibraryRoutes } from 'apps/modern/features/libraries/constants/libraryRoutes';
+import { useBackToClose } from 'hooks/useBackToClose';
 import useCurrentTab from 'hooks/useCurrentTab';
 import globalize from 'lib/globalize';
 
@@ -28,6 +29,7 @@ const LibraryViewMenu: FC = () => {
     const onMenuClose = useCallback(() => {
         setMenuAnchorEl(null);
     }, []);
+    useBackToClose(isMenuOpen, onMenuClose);
 
     const currentRoute = LibraryRoutes.find(({ path }) => path === location.pathname);
     const currentTab = currentRoute?.views.find(({ index }) => index === activeTab);

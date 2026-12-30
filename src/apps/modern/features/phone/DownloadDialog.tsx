@@ -11,6 +11,7 @@ import DialogTitle from '@mui/material/DialogTitle';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import Radio from '@mui/material/Radio';
 import RadioGroup from '@mui/material/RadioGroup';
+import Switch from '@mui/material/Switch';
 import Typography from '@mui/material/Typography';
 import { useQuery } from '@tanstack/react-query';
 import React, { type ChangeEvent, type FC, useCallback, useState, useSyncExternalStore } from 'react';
@@ -42,13 +43,39 @@ const useEpisodes = (target: BaseItemDto) => {
             });
             // Specials belong to no evening, and are there on their own page
             const episodes = isSeason ? Items : Items.filter(i => i.ParentIndexNumber !== 0);
-            const answer = await askPhone('downloads', { itemIds: episodes.map(i => i.Id!) }).catch(() => ({ taken: [], free: undefined }));
-            return { episodes, taken: answer.taken, free: answer.free };
+            const answer = await askPhone('downloads', { itemIds: episodes.map(i => i.Id!) }).catch(() => ({ taken: [], free: undefined, next: undefined }));
+            return { episodes, taken: answer.taken, free: answer.free, next: answer.next };
         },
         ...FROM_THE_PHONE,
         gcTime: 0,
         enabled: !!apiClient && !!user?.Id
     });
+};
+
+/** Whether the series goes on by itself. The settings of the app have the same, with a number. */
+const GoesOn: FC<{ count: number }> = ({ count }) => {
+    const [ isOn, setIsOn ] = useState(count > 0);
+    const onChange = useCallback((_: ChangeEvent, value: boolean) => {
+        setIsOn(value);
+        askPhone('nextEpisodes', { count: value ? Math.max(count, 1) : 0 }).catch((err: unknown) => {
+            console.warn('[Phone] the setting was not kept', err);
+            setIsOn(!value);
+            toast(globalize.translate('SocialFailed'));
+        });
+    }, [ count ]);
+    return (
+        <FormControlLabel
+            control={<Switch checked={isOn} onChange={onChange} />}
+            label={(
+                <>
+                    {globalize.translate('PhoneTakeGoesOn')}
+                    <Typography component='span' variant='body2' sx={{ display: 'block', color: 'text.secondary' }}>{globalize.translate('PhoneTakeGoesOnHelp')}</Typography>
+                </>
+            )}
+            labelPlacement='start'
+            sx={{ mt: 2, mx: 0, width: '100%', minHeight: 56, justifyContent: 'space-between', gap: 2 }}
+        />
+    );
 };
 
 const Choices: FC<{ target: BaseItemDto }> = ({ target }) => {
@@ -110,6 +137,7 @@ const Choices: FC<{ target: BaseItemDto }> = ({ target }) => {
                         </div>
                     </>
                 )}
+                {data?.next !== undefined && data.episodes.length > 0 && <GoesOn count={data.next} />}
             </DialogContent>
             <DialogActions sx={{ px: 3, pb: 2 }}>
                 <Button variant='text' color='inherit' onClick={closeDownloadDialog} sx={{ minHeight: 44 }}>{globalize.translate(choice ? 'ButtonCancel' : 'ButtonClose')}</Button>

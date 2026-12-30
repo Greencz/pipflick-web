@@ -1,3 +1,4 @@
+import { isInApp } from 'apps/modern/features/phone/phone';
 import { appHost } from 'components/apphost';
 import viewContainer from 'components/viewContainer';
 import { AppFeature } from 'constants/appFeature';
@@ -108,7 +109,8 @@ export function logout() {
         // Reset cached views
         viewContainer.reset();
 
-        if (appHost.supports(AppFeature.MultiServer)) {
+        // Whoever signs in next most likely belongs to the same PipFlick. The page has a way to another one.
+        if (appHost.supports(AppFeature.MultiServer) && !isInApp()) {
             selectServer();
         } else {
             navigate('login');

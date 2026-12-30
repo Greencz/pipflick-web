@@ -2,6 +2,7 @@ import type { UserDto } from '@jellyfin/sdk/lib/generated-client/models/user-dto
 import React, { useEffect, useMemo, useState, type FC } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
+import { isInApp } from 'apps/modern/features/phone/phone';
 import { appHost } from 'components/apphost';
 import layoutManager from 'components/layoutManager';
 import Loading from 'components/loading/LoadingComponent';
@@ -225,7 +226,7 @@ const UserSettingsPage: FC = () => {
                                     <span className='material-icons listItemIcon listItemIcon-transparent download' aria-hidden='true' />
                                     <div className='listItemBody'>
                                         <div className='listItemBodyText'>
-                                            {globalize.translate('DownloadManager')}
+                                            {globalize.translate(isInApp() ? 'PhoneDownloads' : 'DownloadManager')}
                                         </div>
                                     </div>
                                 </div>
@@ -234,7 +235,7 @@ const UserSettingsPage: FC = () => {
 
                         {appHost.supports(AppFeature.ClientSettings) && (
                             <LinkButton
-                                onClick={shell.openClientSettings}
+                                {...(isInApp() ? { href: '#/phone' } : { onClick: shell.openClientSettings })}
                                 className='clientSettings listItem-border'
                                 style={{
                                     display: 'block',
@@ -246,7 +247,7 @@ const UserSettingsPage: FC = () => {
                                     <span className='material-icons listItemIcon listItemIcon-transparent devices_other' aria-hidden='true' />
                                     <div className='listItemBody'>
                                         <div className='listItemBodyText'>
-                                            {globalize.translate('ClientSettings')}
+                                            {globalize.translate(isInApp() ? 'PhoneThis' : 'ClientSettings')}
                                         </div>
                                     </div>
                                 </div>

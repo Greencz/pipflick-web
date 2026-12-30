@@ -18,6 +18,7 @@ import MenuList from '@mui/material/MenuList';
 import Popover from '@mui/material/Popover';
 import Switch from '@mui/material/Switch';
 
+import { useBackToClose } from 'hooks/useBackToClose';
 import globalize from 'lib/globalize';
 import { LibraryViewSettings, ViewMode } from 'types/library';
 import { LibraryTab } from 'types/libraryTab';
@@ -63,6 +64,7 @@ const ViewSettingsButton: FC<ViewSettingsButtonProps> = ({
         setAnchorEl(null);
         setIsSettingsOpen(false);
     }, []);
+    useBackToClose(open, handleClose);
 
     const handleChange = useCallback(
         (event: React.ChangeEvent<HTMLInputElement>) => {

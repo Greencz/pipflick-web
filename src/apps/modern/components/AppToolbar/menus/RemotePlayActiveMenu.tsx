@@ -13,6 +13,7 @@ import React, { FC, useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
 
 import { enable, isEnabled } from 'scripts/autocast';
+import { useBackToClose } from 'hooks/useBackToClose';
 import globalize from 'lib/globalize';
 
 interface RemotePlayActiveMenuProps extends MenuProps {
@@ -35,6 +36,7 @@ const RemotePlayActiveMenu: FC<RemotePlayActiveMenuProps> = ({
     onMenuClose,
     playerInfo
 }) => {
+    useBackToClose(open, onMenuClose);
     const [ isDisplayMirrorEnabled, setIsDisplayMirrorEnabled ] = useState(playbackManager.enableDisplayMirroring());
     const isDisplayMirrorSupported = playerInfo?.supportedCommands && playerInfo.supportedCommands.indexOf('DisplayContent') !== -1;
     const toggleDisplayMirror = useCallback(() => {

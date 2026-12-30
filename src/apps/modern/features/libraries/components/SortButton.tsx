@@ -11,6 +11,7 @@ import MenuItem from '@mui/material/MenuItem';
 import MenuList from '@mui/material/MenuList';
 import Popover from '@mui/material/Popover';
 
+import { useBackToClose } from 'hooks/useBackToClose';
 import globalize from 'lib/globalize';
 import { LibraryViewSettings } from 'types/library';
 import { LibraryTab } from 'types/libraryTab';
@@ -185,6 +186,7 @@ const SortButton: FC<SortButtonProps> = ({
     const handleClose = useCallback(() => {
         setAnchorEl(null);
     }, []);
+    useBackToClose(open, handleClose);
 
     const onMenuItemClick = useCallback(
         (sortBy: ItemSortBy[]) => {

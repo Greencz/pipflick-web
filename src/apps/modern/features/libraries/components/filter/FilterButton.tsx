@@ -14,6 +14,7 @@ import Badge from '@mui/material/Badge';
 import { styled } from '@mui/material/styles';
 import Typography from '@mui/material/Typography';
 
+import { useBackToClose } from 'hooks/useBackToClose';
 import { useGetQueryFilters, useGetQueryFiltersLegacy, useGetStudios } from 'hooks/useFetchItems';
 import globalize from 'lib/globalize';
 
@@ -117,6 +118,7 @@ const FilterButton: FC<FilterButtonProps> = ({
     const handleClose = useCallback(() => {
         setAnchorEl(null);
     }, []);
+    useBackToClose(open, handleClose);
 
     const isFiltersLegacyEnabled = () => {
         return (
