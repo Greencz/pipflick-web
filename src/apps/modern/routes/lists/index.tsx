@@ -19,6 +19,7 @@ import MediaPoster from 'apps/modern/features/requests/MediaPoster';
 import type { FoundMedia, MediaTitle } from 'apps/modern/features/requests/types';
 import { describeWish, getFoundText } from 'apps/modern/features/requests/utils';
 import { createList, deleteList, setInList, setWishInList, updateList, useItems, useLists } from 'apps/modern/features/social/api';
+import AddToList from 'apps/modern/features/social/AddToList';
 import ListForm from 'apps/modern/features/social/ListForm';
 import Poster from 'apps/modern/features/social/Poster';
 import type { SavedList } from 'apps/modern/features/social/types';
@@ -109,6 +110,7 @@ const OneList: FC<{ list: SavedList }> = ({ list }) => {
     const navigate = useNavigate();
     const [ isEditing, setIsEditing ] = useState(false);
     const [ isSure, setIsSure ] = useState(false);
+    const [ isAdding, setIsAdding ] = useState(false);
     const [ hasFailed, setHasFailed ] = useState(false);
 
     const run = useCallback(async (action: () => Promise<void>) => {
@@ -121,6 +123,8 @@ const OneList: FC<{ list: SavedList }> = ({ list }) => {
         }
     }, []);
 
+    const onAdd = useCallback(() => setIsAdding(true), []);
+    const onAdded = useCallback(() => setIsAdding(false), []);
     const onEdit = useCallback(() => setIsEditing(i => !i), []);
     const onSave = useCallback((name: string, userIds: string[]) => run(async () => {
         await updateList(api!, list.Id, name, userIds);
@@ -145,6 +149,7 @@ const OneList: FC<{ list: SavedList }> = ({ list }) => {
     }, [ api, list.Id, run ]);
 
     const others = list.Members.filter(i => i.UserId !== user?.Id).map(i => i.Name);
+    const isEmpty = !list.ItemIds.length && !list.Wishes.length;
     let deleteText = list.IsOwner ? 'ListDelete' : 'ListLeave';
     if (isSure) deleteText = list.IsOwner ? 'ListDeleteSure' : 'ListLeaveSure';
 
@@ -155,6 +160,7 @@ const OneList: FC<{ list: SavedList }> = ({ list }) => {
                     <Typography variant='h1' sx={{ fontSize: '1.75rem', fontWeight: 700, overflowWrap: 'anywhere' }}>{getListName(list, user?.Id)}</Typography>
                     {list.Name && others.length > 0 && <Typography sx={{ color: 'text.secondary' }}>{globalize.translate('ListWith', listNames(others))}</Typography>}
                 </Stack>
+                {!isEmpty && <Button variant='contained' startIcon={<Add />} onClick={onAdd} sx={{ flexShrink: 0, minHeight: 44 }}>{globalize.translate('Add')}</Button>}
                 <IconButton onClick={onEdit} aria-label={globalize.translate('Settings')} aria-expanded={isEditing} sx={{ width: 48, height: 48 }}><Tune /></IconButton>
             </Stack>
             {hasFailed && <Alert severity='error' sx={{ mb: 2 }}>{globalize.translate('SocialFailed')}</Alert>}
@@ -166,7 +172,13 @@ const OneList: FC<{ list: SavedList }> = ({ list }) => {
                     </Button>
                 </Stack>
             )}
-            {list.ItemIds.length || list.Wishes.length ? <Items ids={list.ItemIds} wishes={list.Wishes} onRemove={isEditing ? onRemove : undefined} onRemoveWish={isEditing ? onRemoveWish : undefined} /> : <EmptyState kind='together'><p>{globalize.translate('ListEmpty')}</p></EmptyState>}
+            {isEmpty ? (
+                <EmptyState kind={others.length ? 'together' : 'alone'} title={globalize.translate('ListEmptyTitle')}>
+                    <p>{globalize.translate('ListEmpty')}</p>
+                    <Button variant='contained' startIcon={<Add />} onClick={onAdd} sx={{ minHeight: 48, px: 4 }}>{globalize.translate('ListAdd')}</Button>
+                </EmptyState>
+            ) : <Items ids={list.ItemIds} wishes={list.Wishes} onRemove={isEditing ? onRemove : undefined} onRemoveWish={isEditing ? onRemoveWish : undefined} />}
+            {isAdding && <AddToList list={list} onClose={onAdded} />}
         </>
     );
 };
@@ -205,7 +217,7 @@ const AllLists: FC<{ lists: SavedList[] }> = ({ lists }) => {
                     <Typography variant='h2' sx={{ mb: 1.5, fontSize: '1.25rem', fontWeight: 700 }}>
                         <Link to={`/lists?id=${list.Id}`} style={{ color: 'inherit' }}>{getListName(list, user?.Id)}</Link>
                     </Typography>
-                    {list.ItemIds.length || list.Wishes.length ? <Items ids={list.ItemIds.slice(0, PREVIEW)} wishes={list.Wishes.slice(0, Math.max(0, PREVIEW - list.ItemIds.length))} /> : <Typography sx={{ color: 'text.secondary' }}>{globalize.translate('ListEmpty')}</Typography>}
+                    {list.ItemIds.length || list.Wishes.length ? <Items ids={list.ItemIds.slice(0, PREVIEW)} wishes={list.Wishes.slice(0, Math.max(0, PREVIEW - list.ItemIds.length))} /> : <Typography sx={{ color: 'text.secondary' }}>{globalize.translate('ListEmptyTitle')}</Typography>}
                 </Stack>
             ))}
             <Dialog open={isMaking} onClose={onMake} fullWidth maxWidth='xs' aria-labelledby='new-list-title'>

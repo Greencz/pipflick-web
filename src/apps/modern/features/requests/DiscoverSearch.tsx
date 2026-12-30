@@ -3,10 +3,11 @@ import Search from '@mui/icons-material/Search';
 import IconButton from '@mui/material/IconButton';
 import InputAdornment from '@mui/material/InputAdornment';
 import TextField from '@mui/material/TextField';
-import React, { type ChangeEvent, type FC, useCallback, useRef } from 'react';
+import React, { type ChangeEvent, type FC, type KeyboardEvent, useCallback, useRef } from 'react';
 
 import EmptyState from 'components/EmptyState';
 import globalize from 'lib/globalize';
+import browser from 'scripts/browser';
 
 import { useHereSearch, useMediaSearch } from './api';
 import HereAlready from './HereAlready';
@@ -21,6 +22,10 @@ interface SearchFieldProps {
 export const SearchField: FC<SearchFieldProps> = ({ text, onText }) => {
     const input = useRef<HTMLInputElement>(null);
     const onChange = useCallback((event: ChangeEvent<HTMLInputElement>) => onText(event.target.value), [ onText ]);
+    // It searches while somebody types. The key of the keyboard makes room for what was found.
+    const onKeyDown = useCallback((event: KeyboardEvent) => {
+        if (event.key === 'Enter' && browser.touch) input.current?.blur();
+    }, []);
     const onClear = useCallback(() => {
         onText('');
         input.current?.focus();
@@ -33,6 +38,7 @@ export const SearchField: FC<SearchFieldProps> = ({ text, onText }) => {
             type='text'
             value={text}
             onChange={onChange}
+            onKeyDown={onKeyDown}
             inputRef={input}
             placeholder={globalize.translate('DiscoverSearch')}
             slotProps={{

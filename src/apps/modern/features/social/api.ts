@@ -1,5 +1,7 @@
 import type { Api } from '@jellyfin/sdk/lib/api';
 import type { BaseItemDto } from '@jellyfin/sdk/lib/generated-client/models/base-item-dto';
+import { BaseItemKind } from '@jellyfin/sdk/lib/generated-client/models/base-item-kind';
+import { ItemSortBy } from '@jellyfin/sdk/lib/generated-client/models/item-sort-by';
 import { getLibraryApi } from '@jellyfin/sdk/lib/utils/api/library-api';
 import { useQuery } from '@tanstack/react-query';
 
@@ -123,5 +125,29 @@ export const useItems = (ids?: string[]) => {
         // Taking something out should not make everything blink
         placeholderData: old => old,
         enabled: !!api && !!user?.Id && !!ids
+    });
+};
+
+/** Whole rows of three on a phone, and of six on a wide screen. */
+const SUGGESTIONS = 18;
+
+/** Films and series nobody has to look for: some that this user has not seen, drawn by lot. */
+export const useSuggestions = () => {
+    const { api, user } = useApi();
+    return useQuery({
+        queryKey: [ 'Social', 'Suggestions', user?.Id ],
+        queryFn: async ({ signal }) => (await getLibraryApi(api!).getItems({
+            userId: user?.Id,
+            includeItemTypes: [ BaseItemKind.Movie, BaseItemKind.Series ],
+            sortBy: [ ItemSortBy.Random ],
+            isPlayed: false,
+            recursive: true,
+            limit: SUGGESTIONS,
+            enableTotalRecordCount: false
+        }, { signal })).data.Items ?? [],
+        // The same ones for a while, so that nothing jumps when somebody comes back
+        staleTime: 10 * 60 * 1000,
+        refetchOnWindowFocus: false,
+        enabled: !!api && !!user
     });
 };

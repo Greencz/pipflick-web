@@ -58,6 +58,10 @@
     object-fit: cover;
 }
 
+.pickPoster.is-picked .poster-image {
+    outline: 3px solid var(--jf-palette-primary-main);
+}
+
 .poster:hover .poster-image,
 .poster:focus-visible .poster-image {
     transform: scale(1.03);
@@ -82,6 +86,31 @@ a.poster:focus-visible .poster-image {
 
 .wishPoster img {
     opacity: 0.6;
+}
+
+/* A poster that is chosen with a tap */
+.pickPoster {
+    position: relative;
+}
+
+.pickPoster-mark {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.55);
+    color: #fff;
+}
+
+.pickPoster.is-picked .pickPoster-mark {
+    border-color: var(--jf-palette-primary-main);
+    background: var(--jf-palette-primary-main);
+    color: var(--jf-palette-primary-contrastText);
 }
 
 .poster-name {
@@ -116,6 +145,12 @@ a.poster:focus-visible .poster-image {
 @media (max-width: 600px) {
     .posterGrid {
         grid-template-columns: repeat(auto-fill, minmax(6.5em, 1fr));
+    }
+
+    /* A window has less room than a page, and still three of them side by side */
+    [role='dialog'] .posterGrid {
+        grid-template-columns: repeat(auto-fill, minmax(5.5em, 1fr));
+        gap: 1.25em 0.75em;
     }
 }
 

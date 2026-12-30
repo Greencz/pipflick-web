@@ -35,7 +35,7 @@ const NotHereYet: FC<{ term: string, isInPage?: boolean }> = ({ term, isInPage }
     return (
         <section className={isInPage ? undefined : 'padded-left padded-right'} aria-labelledby='not-here-title'>
             <Typography id='not-here-title' variant='h2' className={isInPage ? undefined : 'sectionTitle'} sx={{ mb: 0.5, ...(isInPage && { fontSize: '1.25rem', fontWeight: 700 }) }}>{globalize.translate('RequestsNotHere')}</Typography>
-            <Typography sx={{ mb: 2, color: 'text.secondary' }}>{globalize.translate('RequestsNotHereHelp')}</Typography>
+            {!!data?.Items.length && <Typography sx={{ mb: 2, color: 'text.secondary' }}>{globalize.translate('RequestsNotHereHelp')}</Typography>}
             {isIncomplete && <Alert severity='warning' sx={{ mb: 2 }}>{globalize.translate('RequestsIncomplete')}</Alert>}
             <ul className='posterGrid' aria-busy={isLoading}>
                 {isLoading && <PosterPlaces />}
