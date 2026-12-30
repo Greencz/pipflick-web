@@ -57,8 +57,9 @@ export function getServers() {
 }
 
 const baseDefaultTheme = {
-    'name': 'Dark',
-    'id': 'dark',
+    'name': 'PipFlick',
+    'id': 'cinema',
+    'color': '#170f22',
     'default': true
 };
 

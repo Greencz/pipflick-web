@@ -154,6 +154,10 @@ function loadFonts() {
         console.debug('using default fonts');
         import('./styles/fonts.scss');
         import('./styles/fonts.noto.scss');
+        // Over a thousand rules, which every start and every page would pay for. These systems have the characters themselves.
+        if (!(browser.android || browser.iOS || browser.osx || browser.windows)) {
+            import('./styles/fonts.noto.cjk.scss');
+        }
     }
 }
 

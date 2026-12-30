@@ -55,9 +55,9 @@
 }
 
 .actionSheetItemText {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    /* A long one goes on in a second line, it must not lose its end */
+    white-space: normal;
+    overflow-wrap: anywhere;
     vertical-align: middle;
     flex-grow: 1;
     display: flex;

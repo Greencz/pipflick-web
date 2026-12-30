@@ -1,7 +1,8 @@
 import { useThemes } from './useThemes';
 import { useUserSettings } from './useUserSettings';
 
-export const FALLBACK_THEME_ID = 'dark';
+/** Until the settings are read. Any other one would be loaded, painted and thrown away at every start. */
+export const FALLBACK_THEME_ID = 'cinema';
 
 export function useUserTheme() {
     const { theme, dashboardTheme } = useUserSettings();
