@@ -5,12 +5,15 @@ $mui-bp-md: 900px;
 $mui-bp-lg: 1200px;
 $mui-bp-xl: 1536px;
 
-// Hide some items from the user "settings" page that are in the drawer
-#myPreferencesMenuPage {
-    .lnkQuickConnectPreferences,
-    .adminSection,
-    .userSection {
-        display: none !important;
+// Hide some items from the user "settings" page that are in the menu of the person.
+// On phones that menu is short, so the settings have them all.
+@media (min-width: $mui-bp-md) {
+    #myPreferencesMenuPage {
+        .lnkQuickConnectPreferences,
+        .adminSection,
+        .userSection {
+            display: none !important;
+        }
     }
 }
 

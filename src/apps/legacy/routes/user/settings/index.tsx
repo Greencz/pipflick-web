@@ -72,7 +72,7 @@ const UserSettingsPage: FC = () => {
                                 paddingLeft: '0.25em'
                             }}
                         >
-                            {user.Name}
+                            {isLoggedInUser ? globalize.translate('Settings') : user.Name}
                         </h2>
 
                         <LinkButton
@@ -244,7 +244,7 @@ const UserSettingsPage: FC = () => {
                                 }}
                             >
                                 <div className='listItem'>
-                                    <span className='material-icons listItemIcon listItemIcon-transparent devices_other' aria-hidden='true' />
+                                    <span className='material-icons listItemIcon listItemIcon-transparent phone_android' aria-hidden='true' />
                                     <div className='listItemBody'>
                                         <div className='listItemBodyText'>
                                             {globalize.translate(isInApp() ? 'PhoneThis' : 'ClientSettings')}

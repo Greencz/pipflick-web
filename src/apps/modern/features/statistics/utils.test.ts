@@ -22,7 +22,7 @@ describe('statistics', () => {
     it('labels a few bars and always the last', () => {
         const labelled = (count: number) => Array.from({ length: count }, (_, i) => i).filter(i => hasLabel(i, count));
         expect(labelled(7)).toEqual([ 0, 1, 2, 3, 4, 5, 6 ]);
-        expect(labelled(30)).toEqual([ 4, 9, 14, 19, 24, 29 ]);
+        expect(labelled(30)).toEqual([ 5, 11, 17, 23, 29 ]);
         expect(labelled(1)).toEqual([ 0 ]);
     });
 });

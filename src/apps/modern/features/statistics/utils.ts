@@ -18,4 +18,4 @@ export const formatTime = (date: string, isByMonth: boolean, locale?: string, is
 };
 
 /** Which bars get a label below, so that they don't run into each other. The last one always does. */
-export const hasLabel = (index: number, count: number, most = 7) => (count - 1 - index) % Math.ceil(count / most) === 0;
+export const hasLabel = (index: number, count: number) => count <= 7 || (count - 1 - index) % Math.ceil(count / 5) === 0;

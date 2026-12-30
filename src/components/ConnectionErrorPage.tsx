@@ -1,12 +1,13 @@
-import DOMPurify from 'dompurify';
-import React, { FC, useCallback, useEffect, useState } from 'react';
+import Button from '@mui/material/Button';
+import Stack from '@mui/material/Stack';
+import React, { type FC, useCallback, useState } from 'react';
 
 import { appHost } from 'components/apphost';
+import EmptyState from 'components/EmptyState';
 import Page from 'components/Page';
 import PageNotLoaded from 'components/router/PageNotLoaded';
 import toast from 'components/toast/toast';
 import { AppFeature } from 'constants/appFeature';
-import LinkButton from 'elements/emby-button/LinkButton';
 import globalize from 'lib/globalize';
 import { ConnectionState, ServerConnections } from 'lib/jellyfin-apiclient';
 
@@ -14,101 +15,47 @@ interface ConnectionErrorPageProps {
     state: ConnectionState
 }
 
-const ConnectionErrorPage: FC<ConnectionErrorPageProps> = ({
-    state
-}) => {
-    const [ title, setTitle ] = useState<string>();
-    const [ htmlMessage, setHtmlMessage ] = useState<string>();
-    const [ message, setMessage ] = useState<string>();
-    const [ isConnectDisabled, setIsConnectDisabled ] = useState(false);
+/** Instead of the page somebody wanted, when the PipFlick at this address cannot be used as it is. */
+const ConnectionErrorPage: FC<ConnectionErrorPageProps> = ({ state }) => {
+    const [ isConnecting, setIsConnecting ] = useState(false);
 
-    const onForceConnect = useCallback(async () => {
-        setIsConnectDisabled(true);
+    const onSignIn = useCallback(async () => {
+        setIsConnecting(true);
 
         try {
-            const server = ServerConnections.getLastUsedServer();
-            await ServerConnections.updateSavedServerId(server);
+            await ServerConnections.updateSavedServerId(ServerConnections.getLastUsedServer());
             window.location.reload();
         } catch (err) {
             console.error('[ConnectionErrorPage] Failed to force connect to server', err);
             toast(globalize.translate('HeaderConnectionFailure'));
-            setIsConnectDisabled(false);
+            setIsConnecting(false);
         }
     }, []);
 
-    useEffect(() => {
-        switch (state) {
-            case ConnectionState.ServerMismatch:
-                setTitle(globalize.translate('HeaderServerMismatch'));
-                setHtmlMessage(undefined);
-                setMessage(globalize.translate('MessageServerMismatch'));
-                return;
-            case ConnectionState.ServerUpdateNeeded:
-                setTitle(globalize.translate('HeaderUpdateRequired'));
-                setHtmlMessage(globalize.translate(
-                    'ServerUpdateNeeded',
-                    '<a href="https://jellyfin.org/downloads/server/">jellyfin.org/downloads/server</a>'
-                ));
-                setMessage(undefined);
-        }
-    }, [ state ]);
-
     const otherServer = appHost.supports(AppFeature.MultiServer) && (
-        <LinkButton
-            className='raised'
-            href='/selectserver'
-        >
-            {globalize.translate('ButtonChangeServer')}
-        </LinkButton>
+        <Button variant='text' href='#/selectserver' sx={{ minHeight: 48 }}>{globalize.translate('ButtonChangeServer')}</Button>
     );
-
-    // It may only be starting, so nobody has to do anything about it
-    if (state === ConnectionState.Unavailable) {
-        return (
-            <Page
-                id='connectionErrorPage'
-                className='mainAnimatedPage standalonePage'
-                isBackButtonEnabled={false}
-            >
-                <PageNotLoaded>{otherServer}</PageNotLoaded>
-            </Page>
-        );
-    }
-
-    if (!title) return;
+    const isNew = state === ConnectionState.ServerMismatch;
 
     return (
         <Page
             id='connectionErrorPage'
             className='mainAnimatedPage standalonePage'
             isBackButtonEnabled={false}
-            shouldAutoFocus
+            shouldAutoFocus={isNew}
         >
-            <div className='padded-left padded-right'>
-                <h1>{title}</h1>
-                {htmlMessage && (
-                    <p
-                        dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(htmlMessage) }}
-                        style={{ maxWidth: '80ch' }}
-                    />
-                )}
-                {message && (
-                    <p style={{ maxWidth: '80ch' }}>
-                        {message}
-                    </p>
-                )}
-
-                {otherServer}
-
-                {state === ConnectionState.ServerMismatch && (
-                    <LinkButton
-                        onClick={onForceConnect}
-                        style={ isConnectDisabled ? { pointerEvents: 'none' } : undefined }
-                    >
-                        {globalize.translate('ConnectAnyway')}
-                    </LinkButton>
-                )}
-            </div>
+            {/* It may only be starting, so nobody has to do anything about it */}
+            {state === ConnectionState.Unavailable ? <PageNotLoaded>{otherServer}</PageNotLoaded> : (
+                <EmptyState title={globalize.translate(isNew ? 'HeaderServerMismatch' : 'HeaderUpdateRequired')}>
+                    <p>{globalize.translate(isNew ? 'MessageServerMismatch' : 'PipFlickTooOld')}</p>
+                    <Stack spacing={1} sx={{ alignItems: 'center', mt: 2 }}>
+                        {isNew && (
+                            <Button variant='contained' onClick={onSignIn} disabled={isConnecting} sx={{ minHeight: 48, px: 4 }}>{globalize.translate('ConnectAnyway')}</Button>
+                        )}
+                        {otherServer}
+                    </Stack>
+                </EmptyState>
+            )}
         </Page>
     );
 };

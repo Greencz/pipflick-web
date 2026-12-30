@@ -98,6 +98,12 @@ const ConnectionRequired: FunctionComponent<ConnectionRequiredProps> = ({
                 return;
         }
 
+        // Found out only now, for example on the way from a page for everybody. Without this it would load forever.
+        if (ERROR_STATES.includes(connectionResponse.State)) {
+            setErrorState(connectionResponse.State);
+            return;
+        }
+
         console.warn('[ConnectionRequired] unhandled connection state', connectionResponse.State);
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [ navigateIfNotThere, location.pathname, navigate ]);

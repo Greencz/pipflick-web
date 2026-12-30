@@ -1,4 +1,5 @@
 import Alert from '@mui/material/Alert';
+import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import React, { type FC, useEffect, useState } from 'react';
@@ -43,13 +44,17 @@ const Requests: FC = () => {
                     <Typography sx={{ mb: 3, color: 'text.secondary' }}>
                         {globalize.translate(requests.IsAvailable ? 'RequestsHelp' : 'RequestsNotSet')}
                         {' '}
-                        {requests.IsAvailable && <Link to='/discover' style={{ color: 'inherit' }}>{globalize.translate('Discover')}</Link>}
+                        {requests.IsAvailable && !!requests.Items.length && <Link to='/discover' style={{ color: 'inherit' }}>{globalize.translate('Discover')}</Link>}
                         {!requests.IsAvailable && user?.Policy?.IsAdministrator && <Link to='/dashboard/apps' style={{ color: 'inherit' }}>{globalize.translate('RequestsSetUp')}</Link>}
                     </Typography>
                 )}
                 {error && <Alert severity='error' sx={{ mb: 2 }}>{error}</Alert>}
                 {!requests && <LoadingComponent />}
-                {requests?.IsAvailable && !requests.Items.length && <EmptyState title={globalize.translate('RequestsEmptyTitle')} />}
+                {requests?.IsAvailable && !requests.Items.length && (
+                    <EmptyState title={globalize.translate('RequestsEmptyTitle')}>
+                        <Button component={Link} to='/discover' variant='contained' sx={{ minHeight: 48, px: 4 }}>{globalize.translate('Discover')}</Button>
+                    </EmptyState>
+                )}
                 {SECTIONS.map(({ title, has }) => {
                     const some = requests?.Items.filter(has) ?? [];
                     if (!some.length) return null;

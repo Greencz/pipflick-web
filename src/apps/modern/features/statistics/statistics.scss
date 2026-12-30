@@ -71,3 +71,8 @@
 .watchMeter-own > span {
     background: var(--jf-palette-primary-main);
 }
+
+// The last day ends where the bars end, not outside of the page
+.watchLabels > span:last-child {
+    justify-content: flex-end;
+}

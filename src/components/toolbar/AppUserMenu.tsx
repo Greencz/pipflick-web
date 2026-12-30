@@ -19,6 +19,8 @@ import ListItemIcon from '@mui/material/ListItemIcon';
 import ListItemText from '@mui/material/ListItemText';
 import Menu, { MenuProps } from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
+import { type Theme } from '@mui/material/styles';
+import useMediaQuery from '@mui/material/useMediaQuery';
 import React, { FC, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 
@@ -47,6 +49,8 @@ const AppUserMenu: FC<AppUserMenuProps> = ({
     onMenuClose
 }) => {
     useBackToClose(open, onMenuClose);
+    // A phone has the lists in the bar below, and the rarest links in the settings: the menu fits without scrolling
+    const isBigScreen = useMediaQuery((theme: Theme) => theme.breakpoints.up('md'));
     const { user } = useApi();
     const { data: people } = usePeople();
     const { data: requests } = useRequests();
@@ -116,14 +120,16 @@ const AppUserMenu: FC<AppUserMenuProps> = ({
                     {globalize.translate('Friends')}
                 </ListItemText>
             </MenuItem>
-            <MenuItem component={Link} to='/lists' onClick={onMenuClose}>
-                <ListItemIcon>
-                    <Bookmarks />
-                </ListItemIcon>
-                <ListItemText>
-                    {globalize.translate('Lists')}
-                </ListItemText>
-            </MenuItem>
+            {isBigScreen && (
+                <MenuItem component={Link} to='/lists' onClick={onMenuClose}>
+                    <ListItemIcon>
+                        <Bookmarks />
+                    </ListItemIcon>
+                    <ListItemText>
+                        {globalize.translate('Lists')}
+                    </ListItemText>
+                </MenuItem>
+            )}
             <MenuItem component={Link} to='/statistics' onClick={onMenuClose}>
                 <ListItemIcon>
                     <BarChart />
@@ -211,7 +217,7 @@ const AppUserMenu: FC<AppUserMenuProps> = ({
                     </ListItemIcon>
                     <ListItemText primary={globalize.translate('TabDashboard')} />
                 </MenuItem>,
-                <MenuItem
+                isBigScreen && <MenuItem
                     key='admin-metadata-link'
                     component={Link}
                     to='/metadata'
