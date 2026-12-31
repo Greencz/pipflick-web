@@ -1,11 +1,11 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('components/scrollManager', () => ({ default: { isEnabled: () => false } }));
 vi.mock('components/layoutManager', () => ({ default: { tv: true } }));
 vi.mock('scripts/keyboardNavigation', () => ({ isTextField: () => false }));
 vi.mock('lib/globalize', () => ({ default: { translate: (key: string) => key } }));
 
-import { findMark, findNearest, getMark } from './tvFocus';
+import { findMark, findNearest, getMark, tvFocus } from './tvFocus';
 
 const put = (html: string) => {
     document.body.innerHTML = html;
@@ -60,6 +60,61 @@ describe('what was chosen on a page', () => {
         const mark = getMark(get('a'), document.body);
         put('');
         expect(findMark(mark, document.body)).toBeUndefined();
+    });
+});
+
+describe('going back', () => {
+    const PAGE = '<main><div class="itemsContainer"><button id="a" data-id="1"></button><button id="b" data-id="2"></button></div></main>';
+    const press = () => document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+
+    beforeEach(() => {
+        vi.useFakeTimers();
+        put(PAGE);
+        tvFocus.start();
+        tvFocus.onPage('/home', false);
+        vi.advanceTimersByTime(200);
+        press();
+        get('b').focus();
+        put('<main><button id="play"></button></main>');
+        tvFocus.onPage('/details', false);
+        vi.advanceTimersByTime(200);
+        put(PAGE);
+        tvFocus.onPage('/home', true);
+        vi.advanceTimersByTime(200);
+    });
+
+    afterEach(() => {
+        tvFocus.stop();
+        vi.useRealTimers();
+        document.body.innerHTML = '';
+    });
+
+    it('chooses the same film', () => {
+        expect(document.activeElement).toBe(get('b'));
+    });
+
+    it('stays there when the page chooses its first film later', () => {
+        get('a').focus();
+        expect(document.activeElement).toBe(get('b'));
+    });
+
+    it('finds it again when its row is loaded once more', () => {
+        put(PAGE);
+        vi.advanceTimersByTime(200);
+        expect(document.activeElement).toBe(get('b'));
+    });
+
+    it('lets somebody go on as soon as a key is pressed', () => {
+        press();
+        get('a').focus();
+        vi.advanceTimersByTime(1000);
+        expect(document.activeElement).toBe(get('a'));
+    });
+
+    it('lets go after a while', () => {
+        vi.advanceTimersByTime(5000);
+        get('a').focus();
+        expect(document.activeElement).toBe(get('a'));
     });
 });
 

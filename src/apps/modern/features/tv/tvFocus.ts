@@ -92,6 +92,8 @@ class TvFocus {
     /** Since when a new page waits for its first choice. */
     private waitingSince?: number;
     private wanted?: Mark;
+    /** What was found for it. Older pages choose their first film once they are loaded, which can be after this. */
+    private restored?: HTMLElement;
     private lastBox?: Box;
     private lastInPage?: HTMLElement;
     private modal?: HTMLElement;
@@ -101,6 +103,7 @@ class TvFocus {
     start() {
         window.addEventListener('focusin', this.onFocus);
         window.addEventListener('keydown', this.onKey, true);
+        window.addEventListener('pointerdown', this.onKey, true);
         this.timer = setInterval(this.check, CHECK_INTERVAL);
     }
 
@@ -108,11 +111,13 @@ class TvFocus {
         clearInterval(this.timer);
         window.removeEventListener('focusin', this.onFocus);
         window.removeEventListener('keydown', this.onKey, true);
+        window.removeEventListener('pointerdown', this.onKey, true);
     }
 
     onPage(path: string, isBack: boolean) {
         this.path = path;
         this.wanted = isBack ? this.marks.get(path) : undefined;
+        this.restored = undefined;
         this.waitingSince = Date.now();
         this.lastInPage = undefined;
         this.lastBox = undefined;
@@ -130,6 +135,11 @@ class TvFocus {
         const element = target as HTMLElement;
         const main = getMain();
         if (!main?.contains(element) || element === main) return;
+        // Nobody pressed anything, so it was the page itself
+        if (element !== this.restored && this.isRestored()) {
+            focusManager.focus(this.restored);
+            return;
+        }
         this.lastInPage = element;
         this.lastBox = element.getBoundingClientRect();
         // Until the page is ready it chooses by itself, which is not what somebody wants to come back to
@@ -148,6 +158,7 @@ class TvFocus {
     private finishPage() {
         this.waitingSince = undefined;
         this.wanted = undefined;
+        this.restored = undefined;
     }
 
     private readonly check = () => {
@@ -192,16 +203,8 @@ class TvFocus {
         const main = getMain();
         if (!main) return;
         const isLate = waited > PAGE_TIMEOUT;
-        if (this.wanted) {
-            const element = findMark(this.wanted, main, waited < EXACT_TIMEOUT);
-            if (element) {
-                this.finishPage();
-                focusManager.focus(element);
-                return;
-            }
-            if (!isLate) return;
-            this.wanted = undefined;
-        }
+        if (this.wanted && (this.restore(this.wanted, main, active, waited) || !isLate)) return;
+        this.wanted = undefined;
 
         // Whatever is there first is chosen, and the films once they arrive. A field somebody is meant to write in stays
         const isInPage = !!active && main.contains(active) && active !== main;
@@ -218,6 +221,20 @@ class TvFocus {
         if (!isNothing(document.activeElement)) return;
         const [ first ] = focusManager.getFocusableElements(main, 1);
         (first ?? document.querySelector<HTMLElement>('[data-tv-menu] [aria-current="page"]'))?.focus();
+    }
+
+    /** Whether what was chosen before is chosen again. */
+    private restore(wanted: Mark, main: HTMLElement, active: HTMLElement | null, waited: number) {
+        const element = this.isRestored() ? this.restored : findMark(wanted, main, waited < EXACT_TIMEOUT);
+        if (!element) return false;
+        this.restored = element;
+        if (element !== active) focusManager.focus(element);
+        if (waited > PAGE_TIMEOUT) this.finishPage();
+        return true;
+    }
+
+    private isRestored() {
+        return !!this.restored?.isConnected && focusManager.isCurrentlyFocusable(this.restored);
     }
 
     private findFilm(main: HTMLElement) {
