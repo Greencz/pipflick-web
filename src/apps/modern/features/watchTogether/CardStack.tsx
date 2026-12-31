@@ -1,8 +1,16 @@
 import Stack from '@mui/material/Stack';
-import React, { type FC, type PropsWithChildren, useRef } from 'react';
+import React, { type FC, type KeyboardEvent, type PropsWithChildren, useRef } from 'react';
 import { createPortal } from 'react-dom';
 
+import layoutManager from 'components/layoutManager';
+
 import { useCardPlace } from './useCardPlace';
+
+/** Back on a remote control is the button of the card that means "not now". */
+const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key !== 'Escape' || !layoutManager.tv || !(e.target instanceof Element)) return;
+    e.target.closest('[data-tv-card]')?.querySelector<HTMLElement>('[data-tv-hide]')?.click();
+};
 
 /** Cards over the page, at the end of it, because an open window hides everything before it from screen readers. */
 const CardStack: FC<PropsWithChildren<{ isAtTop?: boolean, isPatient?: boolean }>> = ({ isAtTop, isPatient, children }) => {
@@ -11,6 +19,7 @@ const CardStack: FC<PropsWithChildren<{ isAtTop?: boolean, isPatient?: boolean }
     return createPortal(
         <Stack
             ref={stack}
+            onKeyDown={onKeyDown}
             className='watchTogetherCards'
             spacing={1}
             sx={{

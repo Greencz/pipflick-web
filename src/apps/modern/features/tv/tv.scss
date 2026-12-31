@@ -431,6 +431,87 @@
     }
 }
 
+/* Invitations and other cards, large enough for the sofa */
+.layout-tv .watchTogetherCards {
+    width: 36vw;
+}
+
+/* Beside a field: a code to write on the phone. In the upper half, as the keyboard of the TV covers the lower one */
+.tvWrite {
+    position: fixed;
+    z-index: 1400;
+    top: 3.2vw;
+    right: 3.2vw;
+    width: 13vw;
+    padding: 0.8vw;
+    border-radius: 1.4vw;
+    background: #fff;
+    color: #1d0d28;
+    font-size: 1.5vw;
+    font-weight: 600;
+    line-height: 1.25;
+    text-align: center;
+    box-shadow: 0 1vw 3vw rgba(0, 0, 0, 0.5);
+    box-sizing: border-box;
+    pointer-events: none;
+
+    svg {
+        display: block;
+        width: 100%;
+        height: auto;
+        margin-bottom: 0.3vw;
+    }
+}
+
+.tvWrite-low {
+    top: auto;
+    bottom: 3.2vw;
+}
+
+.tvWrite-inline {
+    position: static;
+    display: flex;
+    align-items: center;
+    width: auto;
+    margin: 0 1.2vw 0.6vw;
+    font-size: 1.6vw;
+    text-align: start;
+    box-shadow: none;
+
+    svg {
+        flex-shrink: 0;
+        width: 10vw;
+        margin: 0 1.2vw 0 0;
+    }
+}
+
+.layout-tv .chatDock .MuiInputBase-root {
+    font-size: 1.6vw;
+}
+
+.tvBubbles {
+    position: fixed;
+    z-index: 1100;
+    top: 11vw;
+    right: 3.2vw;
+    width: 27vw;
+    pointer-events: none;
+}
+
+.tvBubble {
+    width: fit-content;
+    max-width: 100%;
+    margin: 0 0 0.9vw auto;
+    padding: 0.9vw 1.4vw;
+    border-radius: 1.4vw;
+    background: rgba(23, 15, 34, 0.9);
+    color: #f6f0ff;
+    font-size: 1.7vw;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+    box-sizing: border-box;
+}
+
 @media (prefers-reduced-motion: reduce) {
     .tvHero-image {
         animation: none;

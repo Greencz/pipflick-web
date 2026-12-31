@@ -29,12 +29,12 @@ const HeldCard: FC<HeldCardProps> = ({ item, onHide }) => {
     const name = item.SeriesName ?? item.Name;
 
     return (
-        <Paper data-own-keys elevation={8} role='status' className='watchTogetherCard' sx={{ px: 2, py: 1.5, borderRadius: 2, pointerEvents: 'auto' }}>
+        <Paper data-own-keys data-tv-card elevation={8} role='status' className='watchTogetherCard' sx={{ px: 2, py: 1.5, borderRadius: 2, pointerEvents: 'auto' }}>
             <Typography sx={{ fontWeight: 700, overflowWrap: 'anywhere' }}>{globalize.translate('WatchTogetherHasStarted', name || globalize.translate('WatchLinkUnknown'))}</Typography>
             <Typography variant='body2' sx={{ color: 'text.secondary' }}>{globalize.translate('WatchTogetherWriteOn')}</Typography>
             <Stack direction='row' spacing={1} className='watchTogetherCard-actions' sx={{ mt: 1 }}>
                 <Button variant='contained' onClick={onOpen} sx={{ flexGrow: 1, minHeight: 44 }}>{globalize.translate('WatchTogetherWatchNow')}</Button>
-                <Button color='inherit' onClick={onNotNow} sx={{ minHeight: 44 }}>{globalize.translate('WatchTogetherNotNow')}</Button>
+                <Button data-tv-hide color='inherit' onClick={onNotNow} sx={{ minHeight: 44 }}>{globalize.translate('WatchTogetherNotNow')}</Button>
             </Stack>
         </Paper>
     );

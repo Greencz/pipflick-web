@@ -13,11 +13,14 @@ import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import React, { type ChangeEvent, type FC, type KeyboardEvent, type MouseEvent, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 
+import layoutManager from 'components/layoutManager';
 import toast from 'components/toast/toast';
 import { useApi } from 'hooks/useApi';
 import globalize from 'lib/globalize';
 import datetime from 'scripts/datetime';
 import { focusAtEnd } from 'scripts/letterKeys';
+
+import { PHONE_TEXT_EVENT } from '../tv/write/phoneText';
 
 import { loadOlderMessages, MESSAGES_PAGE, sendMessage, useWatchMessages } from './api';
 import { getChat, getDraft, keepDraft, setCanGlow, setChatPlace, subscribeToChat } from './chat';
@@ -132,6 +135,12 @@ const ChatPanel: FC<ChatPanelProps> = ({ group, canMove, notices }) => {
             onSend();
         }
     }, [ onSend ]);
+    // Written on the phone for the TV, where nobody wants to look for the button too
+    useEffect(() => {
+        const element = input.current;
+        element?.addEventListener(PHONE_TEXT_EVENT, onSend);
+        return () => element?.removeEventListener(PHONE_TEXT_EVENT, onSend);
+    }, [ onSend ]);
     const onClose = useCallback(() => setChatPlace('closed'), []);
     const onMove = useCallback(() => setChatPlace(place === 'side' ? 'bottom' : 'side'), [ place ]);
     const onGlowClick = useCallback(() => setCanGlow(!canGlow), [ canGlow ]);
@@ -143,7 +152,7 @@ const ChatPanel: FC<ChatPanelProps> = ({ group, canMove, notices }) => {
         <>
             <Stack direction='row' data-chat-handle sx={{ alignItems: 'center', pl: 2, pr: 0.5, minHeight: 48, touchAction: 'none' }}>
                 <Typography variant='h2' sx={{ flexGrow: 1, fontSize: '1.05rem', fontWeight: 700 }}>{globalize.translate('WatchTogetherChat')}</Typography>
-                <Tooltip title={globalize.translate('WatchTogetherChatGlow')}>
+                {!layoutManager.tv && <Tooltip title={globalize.translate('WatchTogetherChatGlow')}>
                     <IconButton
                         onClick={onGlowClick}
                         aria-pressed={canGlow}
@@ -152,7 +161,7 @@ const ChatPanel: FC<ChatPanelProps> = ({ group, canMove, notices }) => {
                     >
                         <FlareOutlined />
                     </IconButton>
-                </Tooltip>
+                </Tooltip>}
                 {canMove && (
                     <Tooltip title={moveLabel}>
                         <IconButton color='inherit' onClick={onMove} aria-label={moveLabel} sx={{ width: 44, height: 44 }}>
@@ -190,6 +199,7 @@ const ChatPanel: FC<ChatPanelProps> = ({ group, canMove, notices }) => {
                 )}
             </Box>
 
+            {layoutManager.tv && <div data-write-help />}
             <Stack direction='row' spacing={0.5} sx={{ alignItems: 'flex-end', p: 1, pb: 'calc(8px + env(safe-area-inset-bottom))' }}>
                 <InputBase
                     inputRef={input}

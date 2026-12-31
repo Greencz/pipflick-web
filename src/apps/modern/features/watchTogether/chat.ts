@@ -19,6 +19,8 @@ interface ChatState {
     glow: number
     /** Messages that arrived while the chat was closed. */
     unread: number
+    /** What came a moment ago, for a TV that shows it beside the picture. */
+    fresh: WatchMessage[]
 }
 
 const getSavedPlace = (): ChatPlace => (sessionStorage.getItem(PLACE_KEY) === 'side' ? 'side' : 'closed');
@@ -29,7 +31,8 @@ let state: ChatState = {
     isWriting: false,
     canGlow: localStorage.getItem(GLOW_KEY) !== 'false',
     glow: 0,
-    unread: 0
+    unread: 0,
+    fresh: []
 };
 const listeners = new Set<() => void>();
 
@@ -62,7 +65,7 @@ export const subscribeToChat = (listener: () => void) => {
 export const setChatPlace = (place: ChatPlace, isWriting = false) => {
     // The side window is a choice that should survive a refresh, scrolling down is not
     sessionStorage.setItem(PLACE_KEY, place);
-    setState({ place, isWriting, pulled: null, unread: place === 'closed' ? state.unread : 0 });
+    setState({ place, isWriting, pulled: null, unread: place === 'closed' ? state.unread : 0, fresh: [] });
 };
 
 export const pullChat = (pulled: number) => setState({ pulled: Math.min(Math.max(pulled, 0), 1) });
@@ -71,6 +74,10 @@ export const setCanGlow = (canGlow: boolean) => {
     localStorage.setItem(GLOW_KEY, `${canGlow}`);
     setState({ canGlow });
 };
+
+/** Long enough to read from the sofa. */
+const FRESH_TIME = 9000;
+const MOST_FRESH = 3;
 
 /** Whose messages need no glow, because they were written here. */
 let ownUserId: string | undefined;
@@ -81,5 +88,10 @@ export const setChatUser = (userId?: string) => {
 export const receiveMessage = (groupId: string, message: WatchMessage) => {
     addMessages(groupId, [ message ]);
     if (message.UserId === ownUserId || state.place !== 'closed') return;
-    setState({ unread: state.unread + 1, glow: state.canGlow ? state.glow + 1 : state.glow });
+    setState({
+        unread: state.unread + 1,
+        glow: state.canGlow ? state.glow + 1 : state.glow,
+        fresh: [ ...state.fresh, message ].slice(-MOST_FRESH)
+    });
+    setTimeout(() => setState({ fresh: state.fresh.filter(i => i.Id !== message.Id) }), FRESH_TIME);
 };

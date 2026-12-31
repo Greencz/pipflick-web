@@ -1,4 +1,5 @@
 import dom from '../utils/dom';
+import { PHONE_TEXT_EVENT } from '../apps/modern/features/tv/write/phoneText';
 import scrollManager from './scrollManager';
 
 const scopes = [];
@@ -44,7 +45,7 @@ function focus(element) {
     }
 }
 
-const focusableTagNames = ['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON', 'A'];
+const focusableTagNames = ['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON', 'A', 'SUMMARY'];
 const focusableContainerTagNames = ['BODY', 'DIALOG'];
 const focusableQuery = focusableTagNames.map(function (t) {
     if (t === 'INPUT') {
@@ -127,11 +128,15 @@ function isCurrentlyFocusable(elem) {
 
 /** Whether the browser would refuse to focus it, although it has a size. */
 function isOutOfReach(elem) {
+    // What is folded away still has a size
+    if (elem.closest('details:not([open]) > :not(summary)')) return true;
     return !!elem.closest('[inert], .MuiModal-root[aria-hidden="true"]') || window.getComputedStyle(elem).visibility === 'hidden';
 }
 
-/** The window on top of everything, if there is one. */
+/** The window on top of everything, if there is one. A card over the page is one too, while something in it is chosen. */
 function getTopModal() {
+    const card = document.activeElement?.closest('[data-tv-card]');
+    if (card) return card;
     const modals = document.querySelectorAll(modalSelector);
     return modals[modals.length - 1];
 }
@@ -218,6 +223,9 @@ function getFocusContainer(elem, direction) {
 
 function getOffset(elem) {
     let box;
+
+    // The knob of a slider is small and moves, so the arrows go by the whole slider
+    if (elem.type === 'range') elem = elem.closest('.MuiSlider-root') || elem;
 
     // Support: BlackBerry 5, iOS 3 (original iPhone)
     // If we don't have gBCR, just use 0,0 rather than error
@@ -402,11 +410,12 @@ function nav(activeElement, direction, container, focusableElements) {
             continue;
         }
 
-        candidates.push({ element: curr, distance: Math.sqrt(distX * distX + distY * distY) });
+        candidates.push({ element: curr, isInRow: direction < 2 && intersectY, distance: Math.sqrt(distX * distX + distY * distY) });
     }
 
     // The first of those that are equally near wins, as they are in the order of the page
-    candidates.sort((a, b) => a.distance - b.distance);
+    // Sideways stays in the row, even when something above or below it is nearer
+    candidates.sort((a, b) => b.isInRow - a.isInRow || a.distance - b.distance);
     let nearestElement = candidates.find(i => !isOutOfReach(i.element))?.element;
 
     if (!nearestElement && direction === 0 && menu && !isInMenu) {
@@ -437,10 +446,17 @@ function intersects(a1, a2, b1, b2) {
     return intersectsInternal(a1, a2, b1, b2) || intersectsInternal(b1, b2, a1, a2);
 }
 
+/** Another device wrote it. React only believes in what goes the way of the browser. */
 function sendText(text) {
     const elem = document.activeElement;
+    const type = elem instanceof HTMLTextAreaElement ? HTMLTextAreaElement : HTMLInputElement;
+    if (!(elem instanceof type)) return;
 
-    elem.value = text;
+    Object.getOwnPropertyDescriptor(type.prototype, 'value').set.call(elem, text);
+    elem.dispatchEvent(new Event('input', { bubbles: true }));
+    elem.dispatchEvent(new Event('change', { bubbles: true }));
+    // Once the page knows the text
+    setTimeout(() => elem.dispatchEvent(new CustomEvent(PHONE_TEXT_EVENT)), 0);
 }
 
 function focusFirst(container, focusableSelector) {

@@ -39,13 +39,13 @@ const StartCard: FC<StartCardProps> = ({ group, onHide }) => {
     }, [ api, group.Id ]);
     const onHideClick = useCallback(() => onHide(group), [ group, onHide ]);
     return (
-        <Paper data-own-keys elevation={8} role='alert' className='watchTogetherCard' sx={{ px: 1.5, py: 1, borderRadius: 2, pointerEvents: 'auto' }}>
+        <Paper data-own-keys data-tv-card elevation={8} role='alert' className='watchTogetherCard' sx={{ px: 1.5, py: 1, borderRadius: 2, pointerEvents: 'auto' }}>
             <Typography sx={{ fontWeight: 700, overflowWrap: 'anywhere' }}>{describePlan(group.Plan!)}</Typography>
             <Typography variant='body2' noWrap sx={{ color: 'text.secondary' }}>{globalize.translate('WatchTogetherWith', getGroupName(group, user?.Id))}</Typography>
             <Stack direction='row' spacing={1} className='watchTogetherCard-actions' sx={{ mt: 0.5 }}>
                 <Button variant='contained' onClick={onStart} disabled={isBusy} sx={{ flexGrow: 1, minHeight: 44 }}>{globalize.translate(group.Plan!.Pick ? 'PlanStart' : 'Choose')}</Button>
                 <Button color='inherit' onClick={onCannot} disabled={isBusy} sx={{ minHeight: 44 }}>{globalize.translate('PlanNo')}</Button>
-                <Button color='inherit' onClick={onHideClick} sx={{ minHeight: 44 }}>{globalize.translate('WatchTogetherNotNow')}</Button>
+                <Button data-tv-hide color='inherit' onClick={onHideClick} sx={{ minHeight: 44 }}>{globalize.translate('WatchTogetherNotNow')}</Button>
             </Stack>
         </Paper>
     );

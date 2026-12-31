@@ -9,10 +9,12 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import React, { type ChangeEvent, type FC, type FormEvent, useCallback, useMemo, useState } from 'react';
 
+import layoutManager from 'components/layoutManager';
 import toast from 'components/toast/toast';
 import { useApi } from 'hooks/useApi';
 import globalize from 'lib/globalize';
 
+import TimeField from '../../tv/time/TimeField';
 import PickIdeas from '../choose/PickIdeas';
 import { toNewPick } from '../choose/picks';
 import type { NewPick, WatchPick } from '../choose/types';
@@ -21,6 +23,8 @@ import { getPlanProblem, type PlanProblem, setPlan } from './api';
 import { addDays, describeTime, fromFields, getUsualTime, toFields } from './time';
 
 const DAYS = 3;
+/** A TV has no calendar to choose another day from. */
+const TV_DAYS = 7;
 /** The clock in the field has to be seen on a dark page. */
 const FIELD = { flex: '1 1 140px', '& input': { colorScheme: 'dark' } } as const;
 
@@ -79,7 +83,7 @@ const PlanPage: FC<PlanPageProps> = ({ group, item, onDone }) => {
 
     const startsAt = fromFields(when.day, when.time);
     const isOver = !!startsAt && startsAt.getTime() <= Date.now();
-    const days = useMemo(() => Array.from({ length: DAYS }, (_, i) => {
+    const days = useMemo(() => Array.from({ length: layoutManager.tv ? TV_DAYS : DAYS }, (_, i) => {
         const date = addDays(now, i);
         const label = date.toLocaleDateString(globalize.getCurrentDateTimeLocale(), { weekday: 'long' });
         return { day: toFields(date).day, label: [ globalize.translate('PlanTodayOnly'), globalize.translate('PlanTomorrowOnly') ][i] ?? label };
@@ -87,10 +91,7 @@ const PlanPage: FC<PlanPageProps> = ({ group, item, onDone }) => {
 
     const onDay = useCallback((day: string) => setWhen(i => ({ ...i, day })), []);
     const onDayField = useCallback((e: ChangeEvent<HTMLInputElement>) => onDay(e.target.value), [ onDay ]);
-    const onTime = useCallback((e: ChangeEvent<HTMLInputElement>) => {
-        const time = e.target.value;
-        setWhen(i => ({ ...i, time }));
-    }, []);
+    const onTime = useCallback((time: string) => setWhen(i => ({ ...i, time })), []);
     const onWhat = useCallback((_: ChangeEvent, value: string) => {
         setIsOpen(value === 'open');
         setIsPicking(value !== 'open' && !title);
@@ -125,8 +126,8 @@ const PlanPage: FC<PlanPageProps> = ({ group, item, onDone }) => {
                         {days.map(({ day, label }) => <DayChip key={day} day={day} label={label} isSelected={day === when.day} onSelect={onDay} />)}
                     </Stack>
                     <Stack direction='row' spacing={1.5} useFlexGap sx={{ flexWrap: 'wrap', pt: 0.5 }}>
-                        <TextField type='date' label={globalize.translate('PlanDay')} value={when.day} onChange={onDayField} slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: toFields(now).day } }} sx={FIELD} />
-                        <TextField type='time' label={globalize.translate('PlanTime')} value={when.time} onChange={onTime} slotProps={{ inputLabel: { shrink: true } }} sx={FIELD} />
+                        {!layoutManager.tv && <TextField type='date' label={globalize.translate('PlanDay')} value={when.day} onChange={onDayField} slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: toFields(now).day } }} sx={FIELD} />}
+                        <TimeField label={globalize.translate('PlanTime')} value={when.time} onChange={onTime} sx={FIELD} />
                     </Stack>
                     <Typography role='status' sx={{ color: isOver ? 'error.main' : 'text.secondary', '&::first-letter': { textTransform: 'uppercase' } }}>
                         {isOver && globalize.translate('PlanOver')}

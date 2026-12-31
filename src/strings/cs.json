@@ -3029,6 +3029,8 @@
     "WatchTogetherWriteOn": "V klidu dopiš. Otevře se to, až budeš mít hotovo.",
     "WatchTogetherYou": "{0} (ty)",
     "WatchTogetherYourGroups": "Tvoje skupiny",
+    "TvTimeEarlier": "dřív",
+    "TvTimeLater": "později",
     "TvSignInTitle": "Přihlas se telefonem",
     "TvSignInScan": "Naskenuj fotoaparátem",
     "TvSignInQr": "Kód k naskenování telefonem",
@@ -3053,5 +3055,12 @@
     "TvApproveNo": "Ne",
     "TvApproveOther": "Přihlásit někoho jiného",
     "TvApproveDone": "Hotovo. Podívej se na televizi.",
-    "TvApproveOld": "Tenhle kód už neplatí. Naskenuj ten, který televize ukazuje teď."
+    "TvApproveOld": "Tenhle kód už neplatí. Naskenuj ten, který televize ukazuje teď.",
+    "TvWrite": "Napiš to v telefonu",
+    "TvWriteQr": "Kód, který v telefonu otevře stránku na psaní",
+    "TvWriteTitle": "Psaní na televizi",
+    "TvWriteField": "Text",
+    "TvWriteSend": "Poslat na televizi",
+    "TvWriteSent": "Je to na televizi.",
+    "TvWriteFailed": "Na televizi to nedorazilo. Je zapnutá a přihlášená stejným jménem?"
 }

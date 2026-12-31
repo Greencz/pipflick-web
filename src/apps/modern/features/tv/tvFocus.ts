@@ -14,6 +14,8 @@ const EXACT_TIMEOUT = 1500;
 const MODAL_TIMEOUT = 3000;
 /** As many pages back as anybody goes with a remote control. */
 const MAX_REMEMBERED = 50;
+/** Nobody presses OK on a card by mistake when it takes the choice only after a pause. */
+const CARD_PAUSE = 1200;
 
 /** The player decides by itself what is chosen. */
 const OWN_FOCUS_PATHS = [ '/video' ];
@@ -64,7 +66,7 @@ const getDistance = (a: Box, b: Box) => {
 /** What a page is mostly opened for: its films, or the button that plays one. */
 const MAIN_CHOICE = '[data-tv-rows], .itemsContainer, .mainDetailButtons';
 /** The button a window was opened for. Never one that takes something away. */
-const MODAL_CHOICE = '[aria-selected="true"], .Mui-selected, .MuiButton-contained:not(.MuiButton-containedError):not(:disabled)';
+const MODAL_CHOICE = '[aria-selected="true"], [aria-pressed="true"], .Mui-selected, .MuiButton-contained:not(.MuiButton-containedError):not(:disabled)';
 
 /** What took the place of something that is gone. */
 export const findNearest = (elements: HTMLElement[], box: Box) => {
@@ -99,6 +101,9 @@ class TvFocus {
     private modal?: HTMLElement;
     /** Since when a window waits for the button it was opened for. */
     private modalSince?: number;
+    /** An invitation or something else over the page that was offered already. */
+    private card?: HTMLElement;
+    private lastKeyAt = 0;
 
     start() {
         window.addEventListener('focusin', this.onFocus);
@@ -151,6 +156,7 @@ class TvFocus {
 
     /** Whoever moves on by themselves is not pulled back when the rest of the page arrives. */
     private readonly onKey = () => {
+        this.lastKeyAt = Date.now();
         this.modalSince = undefined;
         if (getMain()?.contains(document.activeElement)) this.finishPage();
     };
@@ -164,6 +170,7 @@ class TvFocus {
     private readonly check = () => {
         if (!layoutManager.tv || document.querySelector('.dialogContainer .dialog.opened')) return;
         const active = document.activeElement as HTMLElement | null;
+        if (this.offerCard(active)) return;
         const modal = focusManager.getTopModal() as HTMLElement | undefined;
         if (modal) {
             this.chooseInModal(modal, active);
@@ -174,6 +181,19 @@ class TvFocus {
         if (this.waitingSince !== undefined) this.choosePage(active, Date.now() - this.waitingSince);
         else if (isNothing(active)) this.recover();
     };
+
+    /** A card that comes gets the choice, so OK answers it. During a film the keys stay with the film. */
+    private offerCard(active: HTMLElement | null) {
+        const card = document.querySelector<HTMLElement>('[data-tv-card]') ?? undefined;
+        if (!card) this.card = undefined;
+        if (!card || card === this.card || (active && isTextField(active)) || OWN_FOCUS_PATHS.includes(this.path.split('?')[0])) return false;
+        if (Date.now() - this.lastKeyAt < CARD_PAUSE) return false;
+        const [ first ] = focusManager.getFocusableElements(card, 1);
+        if (!first) return false;
+        this.card = card;
+        focusManager.focus(first);
+        return true;
+    }
 
     private chooseInModal(modal: HTMLElement, active: HTMLElement | null) {
         if (modal !== this.modal) {
@@ -247,6 +267,11 @@ class TvFocus {
     private recover() {
         const main = getMain();
         if (!main) return;
+        // A card or a window took the choice and is gone
+        if (this.lastInPage?.isConnected && focusManager.isCurrentlyFocusable(this.lastInPage)) {
+            focusManager.focus(this.lastInPage);
+            return;
+        }
         const elements = focusManager.getFocusableElements(main);
         const element = this.lastBox ? findNearest(elements, this.lastBox) : elements[0];
         if (element) focusManager.focus(element);

@@ -9,9 +9,11 @@ import SlowLineNote from 'apps/modern/features/player/SlowLineNote';
 import SubtitlesPanel from 'apps/modern/features/subtitles/SubtitlesPanel';
 import ChatButton from 'apps/modern/features/watchTogether/ChatButton';
 import ChatDock from 'apps/modern/features/watchTogether/ChatDock';
+import TvChatBubbles from 'apps/modern/features/watchTogether/TvChatBubbles';
 import PresenceBar from 'apps/modern/features/watchTogether/PresenceBar';
 import FilmReactions from 'apps/modern/features/watchTogether/reactions/FilmReactions';
 import WatchTogetherButton from 'apps/modern/features/watchTogether/WatchTogetherButton';
+import layoutManager from 'components/layoutManager';
 import AppToolbar from 'components/toolbar/AppToolbar';
 import ViewManagerPage from 'components/viewManager/ViewManagerPage';
 import { EventType } from 'constants/eventType';
@@ -57,7 +59,7 @@ const VideoPage: FC = () => {
                 easing='fade-out'
             >
                 <Box
-                    className='skinHeader skinHeader-withBackground skinHeader-blurred osdHeader'
+                    className='skinHeader skinHeader-withBackground skinHeader-blurred osdHeader focuscontainer-x'
                     sx={{
                         // Everything stays on one line; a long title is cut short instead
                         '& .MuiToolbar-root': { flexWrap: 'nowrap' },
@@ -97,6 +99,7 @@ const VideoPage: FC = () => {
             <SlowLineNote />
             <FilmReactions />
             <ChatDock />
+            {layoutManager.tv && <TvChatBubbles />}
             <SubtitlesPanel />
 
             <ViewManagerPage

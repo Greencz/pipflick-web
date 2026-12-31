@@ -27,6 +27,7 @@ import SignedOutHost from './features/signedOut/SignedOutHost';
 import SocialHost from './features/social/SocialHost';
 import TvMenu from './features/tv/TvMenu';
 import { useTvFocus } from './features/tv/useTvFocus';
+import TvWriteHelp from './features/tv/write/TvWriteHelp';
 import WatchTogetherHost from './features/watchTogether/WatchTogetherHost';
 
 import './AppOverrides.scss';
@@ -113,6 +114,7 @@ export const Component = () => {
                 {/* After the page, which is what counts when nothing is chosen */}
                 {isTvMenuShown && <TvMenu />}
             </Box>
+            {isTv && user && <TvWriteHelp />}
             <WatchTogetherHost />
             <SocialHost />
             <NoticeHost />

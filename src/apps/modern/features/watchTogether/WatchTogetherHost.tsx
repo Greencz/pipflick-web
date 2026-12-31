@@ -8,6 +8,7 @@ import { createPortal } from 'react-dom';
 import { useLocation } from 'react-router-dom';
 
 import BrandMark from 'branding/BrandMark';
+import layoutManager from 'components/layoutManager';
 import { playbackManager } from 'components/playback/playbackmanager';
 import { pluginManager } from 'components/pluginManager';
 import toast from 'components/toast/toast';
@@ -88,7 +89,7 @@ const Banner: FC<BannerProps> = ({ group, isMoved, isSmall, onHide, onDecline })
             {isPlan ?
                 <PlanAnswer groupId={group.Id} isSmall={isSmall} /> :
                 <Button variant='contained' size='large' onClick={onJoin} sx={{ flexGrow: 1, minHeight: isSmall ? 44 : 48 }}>{globalize.translate(isMoved ? 'WatchTogetherWatchHere' : 'WatchTogetherJoin')}</Button>}
-            <Button size='large' color='inherit' onClick={onHideClick} sx={{ minHeight: isSmall ? 44 : 48 }}>
+            <Button data-tv-hide size='large' color='inherit' onClick={onHideClick} sx={{ minHeight: isSmall ? 44 : 48 }}>
                 {globalize.translate(isMoved ? 'ButtonClose' : hideLabel)}
             </Button>
             {!group.IsJoined && !isPlan && (
@@ -101,6 +102,7 @@ const Banner: FC<BannerProps> = ({ group, isMoved, isSmall, onHide, onDecline })
         return (
             <Paper
                 data-own-keys
+                data-tv-card
                 elevation={8}
                 role='alert'
                 className='watchTogetherCard'
@@ -118,7 +120,7 @@ const Banner: FC<BannerProps> = ({ group, isMoved, isSmall, onHide, onDecline })
     }
 
     return (
-        <Paper data-own-keys elevation={8} role='alert' sx={{ p: 2, borderRadius: 3, pointerEvents: 'auto' }}>
+        <Paper data-own-keys data-tv-card elevation={8} role='alert' sx={{ p: 2, borderRadius: 3, pointerEvents: 'auto' }}>
             <Stack direction='row' spacing={1.5} sx={{ alignItems: 'center', mb: 1.5 }}>
                 <BrandMark kind='together' size={64} />
                 <Typography sx={{ fontWeight: 600 }}>{message}</Typography>
@@ -155,10 +157,13 @@ const JoinScreen: FC<{ group: WatchGroup }> = ({ group }) => {
 };
 
 /** Whether a film may open here by itself. */
+/** Where the phone writes for the TV, which shows the film. */
+const WRITE_PAGE = '#/write';
+
 const isFree = () => {
     const { connectedId, isConnecting } = watchTogether.getState();
     // eslint-disable-next-line compat/compat -- where it is missing, the page counts as visible
-    return !connectedId && !isConnecting && !playbackManager.isPlaying() && !document.hidden && !isPageInUse() && !isWriting();
+    return !connectedId && !isConnecting && !playbackManager.isPlaying() && !document.hidden && !isPageInUse() && !isWriting() && !window.location.hash.startsWith(WRITE_PAGE);
 };
 
 const openGroup = (groupId: string) => {
@@ -260,6 +265,8 @@ const WatchTogetherHost: FC = () => {
         setDismissed(ids => ids.filter(id => started.every(group => group.Id !== id)));
 
         const group = started[0];
+        // The TV in the living room does not start what its owner opened on the phone. The card offers it
+        if (layoutManager.tv && group.Members.some(member => member.UserId === user?.Id && member.IsConnected)) return;
         if (watchTogether.hasToAsk(group.Id)) return;
         if (isFree()) openGroup(group.Id);
         else if (isWriting()) setLateId(group.Id);

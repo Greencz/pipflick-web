@@ -5,13 +5,13 @@ import FormControlLabel from '@mui/material/FormControlLabel';
 import Stack from '@mui/material/Stack';
 import type { Theme } from '@mui/material/styles';
 import Switch from '@mui/material/Switch';
-import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import React, { type ChangeEvent, type FC, type FormEvent, useCallback, useState } from 'react';
 
 import { useApi } from 'hooks/useApi';
 import globalize from 'lib/globalize';
 
+import TimeField from '../tv/time/TimeField';
 import { saveNoticeSettings, useNoticeSettings } from './api';
 import { NOTICE_KINDS, type NoticeChoice, type NoticeSettings } from './types';
 
@@ -61,8 +61,8 @@ const NoticeChoices: FC = () => {
     const onChatText = useCallback((_: ChangeEvent, isOn: boolean) => save({ ShowsChatText: isOn }), [ save ]);
     const onQuiet = useCallback((_: ChangeEvent, isOn: boolean) => save({ HasQuietHours: isOn }), [ save ]);
     const onDisturb = useCallback((_: ChangeEvent, isOn: boolean) => save({ GroupsMayDisturb: isOn }), [ save ]);
-    const onFrom = useCallback((event: ChangeEvent<HTMLInputElement>) => setTyped(i => ({ ...i, from: event.target.value })), []);
-    const onTo = useCallback((event: ChangeEvent<HTMLInputElement>) => setTyped(i => ({ ...i, to: event.target.value })), []);
+    const onFrom = useCallback((value: string) => setTyped(i => ({ ...i, from: value })), []);
+    const onTo = useCallback((value: string) => setTyped(i => ({ ...i, to: value })), []);
 
     const from = typed.from ?? settings?.QuietFrom.slice(0, 5) ?? '';
     const to = typed.to ?? settings?.QuietTo.slice(0, 5) ?? '';
@@ -100,8 +100,8 @@ const NoticeChoices: FC = () => {
                 {settings.HasQuietHours && (
                     <>
                         <Stack component='form' direction='row' spacing={1.5} useFlexGap onSubmit={onTimes} sx={{ flexWrap: 'wrap', alignItems: 'center', my: 1 }}>
-                            <TextField type='time' label={globalize.translate('NoticeQuietFrom')} value={from} onChange={onFrom} slotProps={{ inputLabel: { shrink: true } }} sx={TIME} />
-                            <TextField type='time' label={globalize.translate('NoticeQuietTo')} value={to} onChange={onTo} slotProps={{ inputLabel: { shrink: true } }} sx={TIME} />
+                            <TimeField label={globalize.translate('NoticeQuietFrom')} value={from} onChange={onFrom} sx={TIME} />
+                            <TimeField label={globalize.translate('NoticeQuietTo')} value={to} onChange={onTo} sx={TIME} />
                             <Button type='submit' variant='contained' disabled={!isChanged} sx={{ minHeight: 48 }}>{globalize.translate('Save')}</Button>
                         </Stack>
                         <FormControlLabel control={<Switch checked={settings.GroupsMayDisturb} onChange={onDisturb} />} label={globalize.translate('NoticeGroupsDisturb')} sx={{ minHeight: 48 }} />

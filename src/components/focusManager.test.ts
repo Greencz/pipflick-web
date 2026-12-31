@@ -72,6 +72,44 @@ describe('focusManager', () => {
         expect(chosen()).toBe('more');
     });
 
+    it('passes what is folded away, and can unfold it', () => {
+        put(`
+            <button id="above" data-at="0 0 80 40"></button>
+            <details>
+                <summary id="more" data-at="0 50 80 40"></summary>
+                <div><button id="folded" data-at="0 100 80 40"></button></div>
+            </details>
+            <button id="below" data-at="0 150 80 40"></button>`);
+        focusManager.moveDown(from('above'));
+        expect(chosen()).toBe('more');
+        focusManager.moveDown(get('more'));
+        expect(chosen()).toBe('below');
+        document.querySelector('details')!.open = true;
+        focusManager.moveUp(get('below'));
+        expect(chosen()).toBe('folded');
+    });
+
+    it('stays in the row sideways, even when another one is nearer', () => {
+        put(`
+            <button id="day" data-at="100 0 80 40"></button>
+            <button id="less" data-at="80 50 50 50"></button><button id="more" data-at="300 50 50 50"></button>`);
+        focusManager.moveRight(from('less'));
+        expect(chosen()).toBe('more');
+        focusManager.moveLeft(get('more'));
+        expect(chosen()).toBe('less');
+    });
+
+    it('goes to a slider wherever its knob is', () => {
+        put(`
+            <button id="above" data-at="0 0 80 40"></button>
+            <span class="MuiSlider-root" data-at="0 50 400 20"><input id="slider" type="range" data-at="380 50 20 20"></span>
+            <button id="below" data-at="0 100 80 40"></button>`);
+        focusManager.moveDown(from('above'));
+        expect(chosen()).toBe('slider');
+        focusManager.moveDown(get('slider'));
+        expect(chosen()).toBe('below');
+    });
+
     it('starts on the page and not in the menu', () => {
         put(PAGE);
         focusManager.moveDown(document.body);

@@ -1,5 +1,6 @@
 import React, { type CSSProperties, type FC, type KeyboardEvent, type ReactNode, useEffect, useState, useSyncExternalStore } from 'react';
 
+import layoutManager from 'components/layoutManager';
 import { useApi } from 'hooks/useApi';
 import { useBackToClose } from 'hooks/useBackToClose';
 
@@ -135,8 +136,8 @@ const ChatDock: FC<ChatDockProps> = ({ reserved = 0, notices }) => {
     const isShown = isEnabled && share > 0;
 
     usePull(isEnabled, height, sideOnly);
-    // Beside the film on a computer it is a part of the page, on a phone it lies over it
-    const isOver = sideOnly || !hasRoomForSide(width, windowHeight) || isTouchScreen();
+    // Beside the film on a computer it is a part of the page, on a phone it lies over it. On a TV, Back is how to close anything
+    const isOver = layoutManager.tv || sideOnly || !hasRoomForSide(width, windowHeight) || isTouchScreen();
     useBackToClose(isEnabled && isOver && place !== 'closed', closeChat);
 
     useEffect(() => {
@@ -176,7 +177,7 @@ const ChatDock: FC<ChatDockProps> = ({ reserved = 0, notices }) => {
                 className={`chatDock ${isSide ? 'chatDock-side' : 'chatDock-bottom'}`}
                 style={{ ...style, visibility: isShown ? 'visible' : 'hidden' }}
             >
-                {isShown && <ChatPanel group={group} canMove={hasRoomForSide(width, windowHeight) && !sideOnly} notices={notices} />}
+                {isShown && <ChatPanel group={group} canMove={hasRoomForSide(width, windowHeight) && !sideOnly && !layoutManager.tv} notices={notices} />}
             </section>
         </>
     );

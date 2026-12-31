@@ -3029,6 +3029,8 @@
     "WatchTogetherWriteOn": "Go on writing. It opens when you’ve finished.",
     "WatchTogetherYou": "{0} (you)",
     "WatchTogetherYourGroups": "Your groups",
+    "TvTimeEarlier": "earlier",
+    "TvTimeLater": "later",
     "TvSignInTitle": "Sign in with your phone",
     "TvSignInScan": "Scan with the camera",
     "TvSignInQr": "Code to scan with your phone",
@@ -3053,5 +3055,12 @@
     "TvApproveNo": "No",
     "TvApproveOther": "Sign in somebody else",
     "TvApproveDone": "Done. Look at your TV.",
-    "TvApproveOld": "This code is no longer valid. Scan the one your TV shows now."
+    "TvApproveOld": "This code is no longer valid. Scan the one your TV shows now.",
+    "TvWrite": "Write with your phone",
+    "TvWriteQr": "Code that opens a page to write on your phone",
+    "TvWriteTitle": "Write on your TV",
+    "TvWriteField": "Text",
+    "TvWriteSend": "Send to the TV",
+    "TvWriteSent": "It’s on your TV.",
+    "TvWriteFailed": "The TV didn’t get it. Is it on, and signed in with the same name?"
 }
