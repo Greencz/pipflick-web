@@ -15,7 +15,7 @@ import CardStack from '../watchTogether/CardStack';
 
 import { useAppState } from './api';
 import { keepLookInformed } from './lookInApp';
-import { isInApp } from './phone';
+import { isInApp, isInTvApp } from './phone';
 import { lendPickers } from './pickers';
 import { keepWindowInformed } from './smallWindow';
 import UpdateNow from './UpdateNow';
@@ -75,17 +75,18 @@ const PhoneHost: FC = () => {
         setIsAsked(true);
     }, [ offerKey ]);
 
-    if (!isInApp() || !offerKey || pathname !== '/home' || isLost) return null;
+    if ((!isInApp() && !isInTvApp()) || !offerKey || pathname !== '/home' || isLost) return null;
     if (state?.update && !isPutOff) {
         return (
             <CardStack isPatient>
                 <UpdateNow state={state} onStarted={refetch}>
-                    <Button color='inherit' onClick={onLater} sx={{ mt: 1.5, minHeight: 48 }}>{globalize.translate('WatchTogetherLater')}</Button>
+                    <Button data-tv-hide color='inherit' onClick={onLater} sx={{ mt: 1.5, minHeight: 48 }}>{globalize.translate('WatchTogetherLater')}</Button>
                 </UpdateNow>
             </CardStack>
         );
     }
-    return isAsked || localStorage.getItem(offerKey) ? null : <Offer onDone={onAsked} />;
+    // A TV shows no notifications
+    return !isInApp() || isAsked || localStorage.getItem(offerKey) ? null : <Offer onDone={onAsked} />;
 };
 
 export default PhoneHost;

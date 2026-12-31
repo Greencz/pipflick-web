@@ -14,6 +14,7 @@ import globalize from 'lib/globalize';
 
 import { useOfferedApp, useServerApi } from './api';
 import { APP_PATH, getPageAddress, MISSING_PARAM } from './appLink';
+import OnTv from './OnTv';
 import OpenInApp, { isAndroid } from './OpenInApp';
 
 const MEGABYTE = 1024 * 1024;
@@ -62,6 +63,7 @@ const GetTheApp: FC = () => {
                 </>
             )}
             {!isAndroid() && <Typography variant='body2' sx={{ color: 'text.secondary' }}>{globalize.translate('PhoneAppIphone')}</Typography>}
+            <OnTv hasApp={!!app} />
         </Stack>
     );
 };

@@ -13,6 +13,11 @@
     z-index: 1000;
 }
 
+/* The picture is in a layer of the app behind the page. Until the player is open, the page would show through. */
+.videoPlayerContainer.isPlayedByApp:not(.videoPlayerContainer-onTop) {
+    background: transparent !important;
+}
+
 .videoPlayerContainer .libassjs-canvas-parent {
     order: -1;
 }

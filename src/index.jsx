@@ -22,6 +22,7 @@ import { initialize as initializeAutoCast } from 'scripts/autocast';
 import browser from './scripts/browser';
 import keyboardNavigation from './scripts/keyboardNavigation';
 import { enableLetterKeys } from './scripts/letterKeys';
+import { enableTvKeyboard } from './scripts/tvKeyboard';
 import { enableWriting } from './scripts/writing';
 import { enableSignedOut } from './scripts/signedOut';
 import { getPlugins } from './scripts/settings/webSettings';
@@ -139,6 +140,7 @@ build: ${__JF_BUILD_VERSION__}`);
     loadPlatformFeatures();
 
     // Enable navigation controls
+    enableTvKeyboard();
     enableWriting();
     enableSignedOut();
     enableLetterKeys();

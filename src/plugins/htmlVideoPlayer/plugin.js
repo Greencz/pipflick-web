@@ -45,6 +45,7 @@ import globalize from '../../lib/globalize';
 import profileBuilder, { canPlaySecondaryAudio } from '../../scripts/browserDeviceProfile';
 import { getIncludeCorsCredentials } from '../../scripts/settings/webSettings';
 import { setBackdropTransparency, TRANSPARENCY_LEVEL } from '../../components/backdrop/backdrop';
+import { getFirstSound, isPlayedByApp, offerToApp } from './appVideo';
 import Events from '../../utils/events.ts';
 import { includesAny } from '../../utils/container.ts';
 import { isHls } from '../../utils/mediaSource.ts';
@@ -702,7 +703,12 @@ export class HtmlVideoPlayer {
             elem.crossOrigin = crossOrigin;
         }
 
-        if (enableHlsJsPlayerForCodecs(options.mediaSource, 'Video') && isHls(options.mediaSource)) {
+        if (isPlayedByApp(elem)) {
+            elem.setFirstSound?.(getFirstSound(options.mediaSource, options.playMethod));
+            await applySrc(elem, val, options);
+            this.#currentSrc = val;
+            return playWithPromise(elem, this.onError);
+        } else if (enableHlsJsPlayerForCodecs(options.mediaSource, 'Video') && isHls(options.mediaSource)) {
             return this.setSrcWithHlsJs(elem, options, val);
         } else if (options.playMethod !== 'Transcode' && options.mediaSource.Container?.toUpperCase() === 'FLV') {
             return this.setSrcWithFlvJs(elem, options, val);
@@ -1948,7 +1954,7 @@ export class HtmlVideoPlayer {
                     t.DeliveryMethod = t.realDeliveryMethod ?? t.DeliveryMethod;
                 });
                 player.setTrackForDisplay(player.#mediaElement, track, targetTextTrackIndex);
-                if (enableNativeTrackSupport(player._currentPlayOptions?.mediaSource, track)) {
+                if (!isPlayedByApp(player.#mediaElement) && enableNativeTrackSupport(player._currentPlayOptions?.mediaSource, track)) {
                     if (streamIndex !== -1) {
                         player.setCueAppearance();
                     }
@@ -2007,6 +2013,7 @@ export class HtmlVideoPlayer {
 
                 playerDlg.innerHTML = html;
                 const videoElement = playerDlg.querySelector('video');
+                if (offerToApp(videoElement)) playerDlg.classList.add('isPlayedByApp');
 
                 // TODO: Move volume control to PlaybackManager. Player should just be a wrapper that translates commands into API calls.
                 if (!appHost.supports(AppFeature.PhysicalVolumeControl)) {
@@ -2441,6 +2448,7 @@ export class HtmlVideoPlayer {
             } else {
                 mediaElement.style['object-fit'] = val;
             }
+            mediaElement.setFit?.(val);
         }
 
         if (this.#currentBitmapSubRenderer) {

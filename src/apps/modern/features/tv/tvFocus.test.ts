@@ -118,6 +118,42 @@ describe('going back', () => {
     });
 });
 
+describe('a card over the page', () => {
+    const FILMS = '<div class="itemsContainer"><button id="film" data-id="1"></button></div>';
+    const CARD = '<div data-tv-card><button id="yes"></button><button id="no"></button></div>';
+
+    beforeEach(() => {
+        vi.useFakeTimers();
+        tvFocus.start();
+    });
+
+    afterEach(() => {
+        tvFocus.stop();
+        vi.useRealTimers();
+        document.body.innerHTML = '';
+    });
+
+    it('gets the choice once the page is ready, although it was there first', () => {
+        put(`<main></main>${CARD}`);
+        tvFocus.onPage('/home', false);
+        vi.advanceTimersByTime(1000);
+        document.querySelector('main')!.innerHTML = FILMS;
+        Object.defineProperty(get('film'), 'offsetParent', { get: () => document.body });
+        vi.advanceTimersByTime(3000);
+        expect(document.activeElement).toBe(get('yes'));
+    });
+
+    it('is offered only once', () => {
+        put(`<main>${FILMS}</main>${CARD}`);
+        tvFocus.onPage('/home', false);
+        vi.advanceTimersByTime(2000);
+        expect(document.activeElement).toBe(get('yes'));
+        get('film').focus();
+        vi.advanceTimersByTime(5000);
+        expect(document.activeElement).toBe(get('film'));
+    });
+});
+
 describe('findNearest', () => {
     it('takes what is closest to where it was', () => {
         const at = (left: number) => ({ getBoundingClientRect: () => ({ left, top: 0, width: 10, height: 10 }) }) as HTMLElement;

@@ -6,7 +6,7 @@ import { ServerConnections } from 'lib/jellyfin-apiclient';
 
 import { request } from '../social/api';
 
-import { askPhone, isInApp } from './phone';
+import { askPhone, isInApp, isInTvApp } from './phone';
 
 /** The Android app that this server gives to people. */
 export interface OfferedApp {
@@ -42,7 +42,7 @@ export const useOfferedApp = (isWanted = true) => {
             }
         },
         staleTime: 10 * 60 * 1000,
-        enabled: !!api && isWanted && !isInApp()
+        enabled: !!api && isWanted && !isInApp() && !isInTvApp()
     });
 };
 
@@ -53,5 +53,5 @@ export const useAppState = () => useQuery({
     ...FROM_THE_PHONE,
     refetchInterval: ({ state }) => (state.data?.step === 'loading' || state.data?.step === 'installing' ? LOOK_AGAIN : false),
     refetchOnWindowFocus: 'always',
-    enabled: isInApp()
+    enabled: isInApp() || isInTvApp()
 });

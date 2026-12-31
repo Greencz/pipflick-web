@@ -27,6 +27,8 @@ import { getChat, getDraft, keepDraft, setCanGlow, setChatPlace, subscribeToChat
 import type { WatchGroup, WatchMessage } from './types';
 import { getMemberColor } from './utils';
 
+/** The number of a key that the keyboard on the screen, or one for Japanese or Chinese, uses for itself. */
+const TAKEN_BY_KEYBOARD = 229;
 /** Close enough to the end to follow new messages. */
 const AT_END = 60;
 const SAME_AUTHOR_MS = 3 * 60 * 1000;
@@ -130,7 +132,8 @@ const ChatPanel: FC<ChatPanelProps> = ({ group, canMove, notices }) => {
 
     const onTextChange = useCallback((e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setText(e.target.value), [ setText ]);
     const onKeyDown = useCallback((e: KeyboardEvent) => {
-        if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+        // The keyboard of a TV sends in the middle of a word. Whoever chooses a Japanese word with Enter has the other number
+        if (e.key === 'Enter' && !e.shiftKey && e.keyCode !== TAKEN_BY_KEYBOARD) {
             e.preventDefault();
             onSend();
         }

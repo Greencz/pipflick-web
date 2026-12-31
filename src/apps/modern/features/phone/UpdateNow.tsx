@@ -7,7 +7,7 @@ import React, { type FC, type ReactNode, useCallback, useState } from 'react';
 
 import globalize from 'lib/globalize';
 
-import { type AppState, askPhone } from './phone';
+import { type AppState, askPhone, isInTvApp } from './phone';
 
 interface UpdateNowProps {
     state: AppState
@@ -36,8 +36,10 @@ const UpdateNow: FC<UpdateNowProps> = ({ state: { update, step, percent }, onSta
     const shown = problem ?? (step === 'failed' ? 'PhoneUpdateFailed' : undefined);
     let label = 'PhoneUpdateGet';
     if (isBusy) label = step === 'loading' ? 'PhoneUpdateLoading' : 'PhoneUpdateInstalling';
+    // Over the page of a TV it gets the choice, and again when it did not work
+    const isTvCard = (!!children && isInTvApp()) || undefined;
     return (
-        <Paper elevation={4} sx={{ p: 2, borderRadius: 3, pointerEvents: 'auto' }}>
+        <Paper key={step === 'failed' ? step : undefined} data-tv-card={isTvCard} data-own-keys={isTvCard} elevation={4} sx={{ p: 2, borderRadius: 3, pointerEvents: 'auto' }}>
             <Typography sx={{ fontWeight: 700 }}>{globalize.translate('PhoneUpdate', update?.version ?? '')}</Typography>
             {news.length === 1 && <Typography sx={{ mt: 0.5, color: 'text.secondary' }}>{news[0]}</Typography>}
             {news.length > 1 && (

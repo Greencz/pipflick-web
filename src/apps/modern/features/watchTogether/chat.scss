@@ -6,8 +6,8 @@
     /* stylelint-enable length-zero-no-unit */
 }
 
-/* What shows around the film is black, not the browser's white */
-html:has(> body > .videoPlayerContainer) {
+/* What shows around the film is black, not the browser's white. An app that plays it behind the page sees to that itself */
+html:has(> body > .videoPlayerContainer:not(.isPlayedByApp)) {
     background: #000 !important;
 }
 

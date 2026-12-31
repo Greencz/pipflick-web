@@ -187,7 +187,8 @@ class TvFocus {
         const card = document.querySelector<HTMLElement>('[data-tv-card]') ?? undefined;
         if (!card) this.card = undefined;
         if (!card || card === this.card || (active && isTextField(active)) || OWN_FOCUS_PATHS.includes(this.path.split('?')[0])) return false;
-        if (Date.now() - this.lastKeyAt < CARD_PAUSE) return false;
+        // A page that is not ready takes the choice for its films a moment later
+        if (this.waitingSince !== undefined || Date.now() - this.lastKeyAt < CARD_PAUSE) return false;
         const [ first ] = focusManager.getFocusableElements(card, 1);
         if (!first) return false;
         this.card = card;

@@ -85,10 +85,15 @@ const waiting = new Map<number, { resolve: (answer: unknown) => void, reject: (e
 let lastId = 0;
 let onWindow: ((mode: WindowMode) => void) | undefined;
 
-const getChannel = () => (window as { PipFlickPhone?: PhoneChannel }).PipFlickPhone;
+type AppWindow = { PipFlickPhone?: PhoneChannel, PipFlickTv?: PhoneChannel };
 
-/** Whether this page is shown by PipFlick's own app. */
-export const isInApp = () => !!getChannel();
+const getChannel = () => (window as AppWindow).PipFlickPhone ?? (window as AppWindow).PipFlickTv;
+
+/** Whether this page is shown by PipFlick's own app on a phone. */
+export const isInApp = () => !!(window as AppWindow).PipFlickPhone;
+
+/** Whether this page is shown by the same app on a TV. It only answers what is about the app itself. */
+export const isInTvApp = () => !!(window as AppWindow).PipFlickTv;
 
 const onAnswer = ({ data }: { data: string }) => {
     const { id, answer, error, window: mode } = JSON.parse(data) as PhoneAnswer & { window?: WindowMode };
