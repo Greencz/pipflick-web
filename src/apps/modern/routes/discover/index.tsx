@@ -18,9 +18,11 @@ import { ActiveFilters, FilterButton } from 'apps/modern/features/requests/Filte
 import FoundCard from 'apps/modern/features/requests/FoundCard';
 import OnTheirWay from 'apps/modern/features/requests/OnTheirWay';
 import PosterPlaces from 'apps/modern/features/requests/PosterPlaces';
+import TvFilters from 'apps/modern/features/requests/TvFilters';
 import type { DiscoverList, FoundMedia, MediaKind } from 'apps/modern/features/requests/types';
 import { getGenreName, withRequests } from 'apps/modern/features/requests/utils';
 import EmptyState from 'components/EmptyState';
+import layoutManager from 'components/layoutManager';
 import Page from 'components/Page';
 import { useApi } from 'hooks/useApi';
 import globalize from 'lib/globalize';
@@ -67,6 +69,8 @@ const Discover: FC = () => {
     const { searchParams, change } = useChoice();
     const { data: requests } = useRequests(true);
     const [ open, setOpen ] = useState<FoundMedia>();
+    /** Whether a TV shows everything there is to choose from, and not only what most people want. */
+    const [ areFiltersOpen, setAreFiltersOpen ] = useState(false);
 
     const kinds: MediaKind[] = requests?.Kinds ?? [ 'Movie', 'Series' ];
     const wanted: MediaKind = searchParams.get('kind') === 'Series' ? 'Series' : 'Movie';
@@ -100,6 +104,8 @@ const Discover: FC = () => {
         void fetchNextPage();
     }, [ fetchNextPage ]);
     const onClose = useCallback(() => setOpen(undefined), []);
+    const onToggleFilters = useCallback(() => setAreFiltersOpen(i => !i), []);
+    const areAllShown = !layoutManager.tv || areFiltersOpen || isSearching;
 
     return (
         <Page id='discoverPage' className='mainAnimatedPage libraryPage' title={globalize.translate('Discover')} isBackButtonEnabled>
@@ -108,32 +114,37 @@ const Discover: FC = () => {
                     <Typography variant='h1' sx={{ fontSize: '1.75rem', fontWeight: 700 }}>{globalize.translate('Discover')}</Typography>
                     <Link to='/requests' style={{ color: 'inherit', display: 'inline-flex', alignItems: 'center', minHeight: 44 }}>{globalize.translate('Requests')}</Link>
                 </Stack>
-                <Typography sx={{ mb: 1.5, color: 'text.secondary', [LOW_SCREEN]: { display: 'none' } }}>{globalize.translate('DiscoverHelp')}</Typography>
+                {!layoutManager.tv && <Typography sx={{ mb: 1.5, color: 'text.secondary', [LOW_SCREEN]: { display: 'none' } }}>{globalize.translate('DiscoverHelp')}</Typography>}
                 {requests && !requests.IsAvailable && <EmptyState title={globalize.translate('RequestsNotSet')} />}
                 {(!requests || requests.IsAvailable) && (
                     <>
                         {!isSearching && <OnTheirWay requests={requests?.Items} />}
-                        <SearchField text={text} onText={onText} />
+                        {layoutManager.tv && !isSearching && <TvFilters kind={kind} list={list} genre={genre} isOpen={areFiltersOpen} onToggle={onToggleFilters} onChange={change} />}
+                        {areAllShown && <SearchField text={text} onText={onText} />}
                         {isSearching && term.length > 1 && <SearchResults term={term} />}
                         {!isSearching && (
                             <>
-                                <Box sx={{ mb: 1.5, [LOW_SCREEN]: { display: 'flex', flexWrap: 'wrap', columnGap: 3, mb: 0.5 } }}>
-                                    {kinds.length > 1 && (
-                                        <Tabs value={kind} onChange={onKind} aria-label={globalize.translate('Discover')} sx={{ minHeight: 48 }}>
-                                            <Tab value='Movie' label={globalize.translate('RequestFilms')} sx={{ minHeight: 48 }} />
-                                            <Tab value='Series' label={globalize.translate('Series')} sx={{ minHeight: 48 }} />
-                                        </Tabs>
-                                    )}
-                                    <Tabs value={list} onChange={onList} variant='scrollable' scrollButtons={false} aria-label={globalize.translate('DiscoverWhich')} sx={{ minHeight: 48 }}>
-                                        {LISTS.map(i => <Tab key={i} value={i} label={globalize.translate(`Discover${i}`)} sx={{ minHeight: 48 }} />)}
-                                    </Tabs>
-                                    <Box component={Link} to='/requests' sx={{ display: 'none', [LOW_SCREEN]: { display: 'inline-flex', alignItems: 'center', minHeight: 44, ml: 'auto', color: 'inherit' } }}>{globalize.translate('Requests')}</Box>
-                                </Box>
-                                <div className='chipRow' role='group' aria-label={globalize.translate('Genres')}>
-                                    <FilterButton filters={filters} kind={kind} list={list} onChange={onFilter} onClear={onClear} />
-                                    {!!genres.length && <ChoiceChip label={globalize.translate('DiscoverAllGenres')} isChosen={!genre} onChoose={onGenre} />}
-                                    {genres.map(i => <ChoiceChip key={i.Id} label={getGenreName(i)} value={String(i.Id)} isChosen={i.Id === genre} onChoose={onGenre} />)}
-                                </div>
+                                {areAllShown && (
+                                    <>
+                                        <Box sx={{ mb: 1.5, [LOW_SCREEN]: { display: 'flex', flexWrap: 'wrap', columnGap: 3, mb: 0.5 } }}>
+                                            {kinds.length > 1 && (
+                                                <Tabs value={kind} onChange={onKind} aria-label={globalize.translate('Discover')} sx={{ minHeight: 48 }}>
+                                                    <Tab value='Movie' label={globalize.translate('RequestFilms')} sx={{ minHeight: 48 }} />
+                                                    <Tab value='Series' label={globalize.translate('Series')} sx={{ minHeight: 48 }} />
+                                                </Tabs>
+                                            )}
+                                            <Tabs value={list} onChange={onList} variant='scrollable' scrollButtons={false} aria-label={globalize.translate('DiscoverWhich')} sx={{ minHeight: 48 }}>
+                                                {LISTS.map(i => <Tab key={i} value={i} label={globalize.translate(`Discover${i}`)} sx={{ minHeight: 48 }} />)}
+                                            </Tabs>
+                                            <Box component={Link} to='/requests' sx={{ display: 'none', [LOW_SCREEN]: { display: 'inline-flex', alignItems: 'center', minHeight: 44, ml: 'auto', color: 'inherit' } }}>{globalize.translate('Requests')}</Box>
+                                        </Box>
+                                        <div className='chipRow' role='group' aria-label={globalize.translate('Genres')}>
+                                            <FilterButton filters={filters} kind={kind} list={list} onChange={onFilter} onClear={onClear} />
+                                            {!!genres.length && <ChoiceChip label={globalize.translate('DiscoverAllGenres')} isChosen={!genre} onChoose={onGenre} />}
+                                            {genres.map(i => <ChoiceChip key={i.Id} label={getGenreName(i)} value={String(i.Id)} isChosen={i.Id === genre} onChoose={onGenre} />)}
+                                        </div>
+                                    </>
+                                )}
                                 <ActiveFilters filters={filters} kind={kind} list={list} onChange={onFilter} onClear={onClear} />
                                 {isSilent && <Alert severity='warning' sx={{ mb: 2 }}>{globalize.translate('DiscoverSilent')}</Alert>}
                                 <ul className='posterGrid' data-tv-rows aria-busy={isLoading}>

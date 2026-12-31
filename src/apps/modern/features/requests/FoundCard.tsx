@@ -2,6 +2,7 @@ import Button from '@mui/material/Button';
 import ButtonBase from '@mui/material/ButtonBase';
 import React, { type FC, useCallback } from 'react';
 
+import layoutManager from 'components/layoutManager';
 import globalize from 'lib/globalize';
 
 import LiveCover, { hasCover } from './LiveCover';
@@ -42,7 +43,9 @@ const FoundCard: FC<FoundCardProps> = ({ media, hasToWait, onOpen }) => {
                 <span className='poster-year poster-facts'>{[ media.Year, globalize.translate(media.Kind === 'Movie' ? 'RequestFilm' : 'RequestSeries') ].filter(Boolean).join(', ')}{!!media.Rating && <Rating value={media.Rating} />}</span>
                 {state && <span className='poster-state'>{state}</span>}
             </ButtonBase>
-            {isHere ? <PlayButton request={media.Request!} isWide /> : (
+            {isHere && <PlayButton request={media.Request!} isWide />}
+            {/* OK on the poster does the same, and the arrows have half as far to go */}
+            {!isHere && !layoutManager.tv && (
                 <Button
                     variant='outlined'
                     color='inherit'
