@@ -1,11 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Package
   xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:mp="http://schemas.microsoft.com/appx/2014/phone/manifest"
   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
-  IgnorableNamespaces="uap">
+  IgnorableNamespaces="uap mp">
 
   <!-- A certificate has to carry the same name as the publisher. The Store gives both of its own. -->
   <Identity Name="Greencz.PipFlick" Publisher="CN=PipFlick" Version="1.0.0.0" />
+
+  <!-- Nothing here is for a phone, but Visual Studio insists on it -->
+  <mp:PhoneIdentity PhoneProductId="886600b1-6a20-4dce-8c4c-d290f0bdd359" PhonePublisherId="00000000-0000-0000-0000-000000000000" />
 
   <Properties>
     <DisplayName>PipFlick</DisplayName>
