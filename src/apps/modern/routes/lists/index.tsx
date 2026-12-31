@@ -81,7 +81,7 @@ const Items: FC<ItemsProps> = ({ ids, wishes, onRemove, onRemoveWish }) => {
     if (!items && ids.length) return <LoadingComponent />;
     return (
         <>
-            <ul className='posterGrid'>
+            <ul className='posterGrid' data-tv-rows>
                 {items?.map(item => (
                     <li key={item.Id}>
                         <Poster item={item} />

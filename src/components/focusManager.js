@@ -58,8 +58,8 @@ const focusableQuery = focusableTagNames.map(function (t) {
 
 /** The menu of the TV layout. The arrows go there only on purpose, never because it happens to be near. */
 const menuSelector = '[data-tv-menu]';
-/** What lies over the page and has to be closed first. Those that stay in the page while they are closed are hidden. */
-const modalSelector = '.MuiModal-root:not(.MuiModal-hidden)';
+/** What lies over the page and has to be closed first. Not what is on its way out, or stays in the page while it is closed. */
+const modalSelector = '.MuiModal-root:not(.MuiModal-hidden):not([aria-hidden="true"])';
 
 function isFocusable(elem) {
     return focusableTagNames.indexOf(elem.tagName) !== -1
@@ -127,7 +127,7 @@ function isCurrentlyFocusable(elem) {
 
 /** Whether the browser would refuse to focus it, although it has a size. */
 function isOutOfReach(elem) {
-    return !!elem.closest('[inert]') || window.getComputedStyle(elem).visibility === 'hidden';
+    return !!elem.closest('[inert], .MuiModal-root[aria-hidden="true"]') || window.getComputedStyle(elem).visibility === 'hidden';
 }
 
 /** The window on top of everything, if there is one. */

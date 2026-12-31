@@ -136,7 +136,7 @@ const Discover: FC = () => {
                                 </div>
                                 <ActiveFilters filters={filters} kind={kind} list={list} onChange={onFilter} onClear={onClear} />
                                 {isSilent && <Alert severity='warning' sx={{ mb: 2 }}>{globalize.translate('DiscoverSilent')}</Alert>}
-                                <ul className='posterGrid' aria-busy={isLoading}>
+                                <ul className='posterGrid' data-tv-rows aria-busy={isLoading}>
                                     {isLoading && <PosterPlaces />}
                                     {items.map(media => <li key={media.ExternalId}><FoundCard media={withRequests(media, requests?.Items, user?.Id)} hasToWait={hasToWait} onOpen={setOpen} /></li>)}
                                 </ul>

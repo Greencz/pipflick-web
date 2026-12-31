@@ -663,10 +663,10 @@ function setCinemaLayout(page, item) {
 }
 
 function renderBackdrop(page, item) {
-    // Outside the mobile layout the details banner is a transparent window over the page backdrop, so render it at any width
-    // (TV never enables the banner, so it only shows a backdrop when backdrops are enabled)
-    if (!layoutManager.mobile) {
-        const isBannerEnabled = !layoutManager.tv && userSettings.detailsBanner();
+    // On a computer the details banner is a transparent window over the page backdrop, so render it at any width.
+    // Phones and TVs have the picture in the page itself
+    if (!layoutManager.mobile && !layoutManager.tv) {
+        const isBannerEnabled = userSettings.detailsBanner();
         // If backdrops are disabled, but the header banner is enabled, add a class to the page to disable the transparency
         page.classList.toggle('noBackdropTransparency', isBannerEnabled && !userSettings.enableBackdrops());
 
@@ -715,8 +715,8 @@ function reloadFromItem(instance, page, params, item, user) {
 
     setCinemaLayout(page, item);
 
-    // Render the mobile header backdrop
-    if (layoutManager.mobile) {
+    // Render the header backdrop
+    if (layoutManager.mobile || layoutManager.tv) {
         const hasHeaderPicture = renderHeaderBackdrop(page, item, apiClient);
         page.classList.toggle('noHeaderPicture', !hasHeaderPicture);
     }
@@ -2082,6 +2082,9 @@ function onTrackSelectionsSubmit(e) {
 window.ItemDetailPage = new ItemDetailPage();
 
 export default function (view, params) {
+    // On a TV the words are beside the picture, above the buttons
+    if (layoutManager.tv) view.querySelector('.infoWrapper').append(view.querySelector('.overview'), view.querySelector('.overview-controls'));
+
     function getApiClient() {
         return params.serverId ? ServerConnections.getApiClient(params.serverId) : ServerConnections.currentApiClient();
     }

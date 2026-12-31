@@ -36,6 +36,17 @@
     border-radius: 0.6em;
 }
 
+/* Posters with their name below: around the picture only, like all the others */
+.layout-tv a.poster:focus,
+.layout-tv button.poster:focus {
+    box-shadow: none !important;
+
+    .poster-image {
+        outline: 0;
+        box-shadow: 0 0 0 0.12em #130c1d, 0 0 0 0.36em var(--pf-tv-chosen);
+    }
+}
+
 /* The frame of a field that is a row of its own has its own line already */
 .layout-tv .MuiInputBase-root input:focus,
 .layout-tv .MuiInputBase-root textarea:focus,
@@ -65,9 +76,10 @@
     border-color: var(--pf-tv-chosen) !important;
 }
 
-.layout-tv .card.show-focus:not(.show-animation) .cardBox.visualCardBox,
-.layout-tv .card.show-focus:not(.show-animation) .cardBox:not(.visualCardBox) .cardScalable {
-    border-width: 0.24em;
+.layout-tv .card.show-focus .cardBox.visualCardBox,
+.layout-tv .card.show-focus .cardBox:not(.visualCardBox) .cardScalable {
+    border: 0.24em solid transparent;
+    border-radius: 0.8em;
 }
 
 .tvMain {
@@ -154,6 +166,25 @@
     .tvMenu:focus-within & {
         visibility: visible;
     }
+}
+
+/* The menu that opens from it */
+.layout-tv .MuiMenu-paper .MuiMenuItem-root {
+    min-height: 2.5em;
+    padding: 0.4em 1.2em;
+}
+
+.layout-tv .MuiMenu-paper .MuiListItemIcon-root {
+    min-width: 2.2em;
+}
+
+.layout-tv #tv-more-menu .MuiMenu-paper {
+    margin-left: 1.6vw;
+}
+
+/* What is written pale is still easy to read once it is chosen */
+.layout-tv .MuiButton-root:focus {
+    opacity: 1;
 }
 
 /* Home: the picture of the chosen film, its rows below */
@@ -282,6 +313,118 @@
 
 .layout-tv .tvMain .padded-right {
     padding-right: var(--pf-tv-side) !important;
+}
+
+/* A film or a series: the picture at the right, the words and the buttons at the left */
+.layout-tv .cinemaDetailPage {
+    .itemBackdrop {
+        position: absolute;
+        top: 0;
+        right: 0;
+        display: block;
+        width: 72vw;
+        height: 82vh;
+        background-attachment: initial;
+        background-position: center 20%;
+
+        /* It goes over into the page at the left and below, whatever colour that has there */
+        mask-image: linear-gradient(90deg, transparent, rgba(0, 0, 0, 0.25) 35%, #000 75%), linear-gradient(180deg, #000 45%, transparent);
+        mask-composite: intersect;
+    }
+
+    .itemBackdrop::after {
+        display: none;
+    }
+
+    .detailPageWrapperContainer {
+        position: relative;
+        margin-top: 0;
+    }
+
+    .detailRibbon {
+        padding: 13vh var(--pf-tv-side) 0 !important;
+    }
+
+    .infoWrapper {
+        max-width: 50vw;
+    }
+
+    h1.itemName {
+        margin: 0 0 0.2em;
+        font-size: 4.2vw;
+        font-weight: 800;
+    }
+
+    .infoWrapper .overview {
+        display: -webkit-box;
+        margin: 0.6em 0 0;
+        overflow: hidden;
+        line-height: 1.4;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 4;
+    }
+
+    .overview-controls,
+    .tagline {
+        display: none;
+    }
+
+    .detailPagePrimaryContent {
+        padding: 1em var(--pf-tv-side) 0 !important;
+    }
+
+    .mainDetailButtons {
+        margin: 1.4em 0 0;
+        font-size: 1em;
+    }
+
+    .detailButton {
+        min-width: 0;
+        margin: 0 0.1em 0.5em 0 !important;
+        padding: 0.5em 0.55em !important;
+        border-radius: 0.8em;
+        transform: none !important;
+    }
+
+    .detailButton-main,
+    .btnWatchTogether {
+        margin-right: 0.7em !important;
+        padding: 0.7em 1.2em !important;
+        border-radius: 3em;
+    }
+
+    /* They keep their colours, the ring says enough */
+    .detailButton-main:focus {
+        background: var(--pf-popcorn) !important;
+        color: var(--pf-plum) !important;
+    }
+
+    .btnWatchTogether:focus {
+        background: var(--pf-together) !important;
+        color: #fff !important;
+    }
+
+    /* The next episode comes before who paid for it */
+    .detailSection {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .detailSection > * {
+        flex-shrink: 0;
+        min-width: 0;
+        max-width: 100%;
+    }
+
+    .detailSectionContent,
+    .itemDetailsGroup {
+        order: 1;
+    }
+
+    .itemTags,
+    .itemExternalLinks {
+        display: none;
+    }
 }
 
 @media (prefers-reduced-motion: reduce) {

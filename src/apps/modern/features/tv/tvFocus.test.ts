@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('components/scrollManager', () => ({ default: { isEnabled: () => false } }));
 vi.mock('components/layoutManager', () => ({ default: { tv: true } }));
+vi.mock('scripts/keyboardNavigation', () => ({ isTextField: () => false }));
+vi.mock('lib/globalize', () => ({ default: { translate: (key: string) => key } }));
 
 import { findMark, findNearest, getMark } from './tvFocus';
 
@@ -30,6 +32,13 @@ describe('what was chosen on a page', () => {
         const mark = getMark(document.querySelectorAll<HTMLElement>('[data-id="y"]')[1], document.body);
         put('<button class="card" data-id="y"></button>');
         expect(findMark(mark, document.body)).toBe(document.querySelector('[data-id="y"]'));
+    });
+
+    it('waits for its own row while only another one is there', () => {
+        put(ROWS);
+        const mark = getMark(document.querySelectorAll<HTMLElement>('[data-id="y"]')[1], document.body);
+        put('<button class="card" data-id="y"></button>');
+        expect(findMark(mark, document.body, true)).toBeUndefined();
     });
 
     it('is counted when it has no name', () => {

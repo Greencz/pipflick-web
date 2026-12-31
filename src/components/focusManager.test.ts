@@ -94,6 +94,12 @@ describe('focusManager', () => {
         expect(chosen()).toBe('yes');
     });
 
+    it('leaves a window alone that is closing', () => {
+        put(PAGE + '<div class="MuiModal-root" aria-hidden="true"><button id="old" data-at="100 150 80 40"></button></div>');
+        focusManager.moveDown(from('a1'));
+        expect(chosen()).toBe('b1');
+    });
+
     it('reaches what only works like a button', () => {
         put(`
             <button id="a" data-at="0 0 80 40"></button>

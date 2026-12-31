@@ -96,7 +96,7 @@ function useCard({ item, cardOptions }: UseCardProps) {
                 && item.Type !== ItemKind.MusicArtist
                 && item.Type !== ItemKind.Audio
         },
-        { itemAction: layoutManager.tv }
+        { 'itemAction show-focus': layoutManager.tv }
     );
 
     const cardBoxClass = classNames(

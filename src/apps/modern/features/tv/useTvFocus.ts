@@ -5,7 +5,7 @@ import { tvFocus } from './tvFocus';
 
 /** Keeps something chosen while the TV layout is shown. */
 export const useTvFocus = (isTv: boolean) => {
-    const { pathname, search, key } = useLocation();
+    const { pathname, search } = useLocation();
     const isBack = useNavigationType() === 'POP';
 
     useEffect(() => {
@@ -16,7 +16,7 @@ export const useTvFocus = (isTv: boolean) => {
 
     const path = `${pathname}${search}`;
     useEffect(() => {
-        if (isTv) tvFocus.onPage(path, key, isBack);
+        if (isTv) tvFocus.onPage(path, isBack);
         // Windows over the page have steps of their own in the history, with the same address
     }, [ isTv, path ]);
 };

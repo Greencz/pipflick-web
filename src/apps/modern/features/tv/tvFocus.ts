@@ -1,11 +1,17 @@
 import autoFocuser from 'components/autoFocuser';
 import focusManager from 'components/focusManager';
 import layoutManager from 'components/layoutManager';
+import globalize from 'lib/globalize';
+import { isTextField } from 'scripts/keyboardNavigation';
 
 /** How often to look whether something is chosen. A row that loads again takes the chosen card with it. */
 const CHECK_INTERVAL = 150;
 /** How long a page may take to bring back what was chosen before, or its first film. */
 const PAGE_TIMEOUT = 4000;
+/** The same film is often in several rows, which don't arrive in their order. */
+const EXACT_TIMEOUT = 1500;
+/** What a window is about often comes a moment after the window. */
+const MODAL_TIMEOUT = 3000;
 /** As many pages back as anybody goes with a remote control. */
 const MAX_REMEMBERED = 50;
 
@@ -39,9 +45,9 @@ export const getMark = (element: HTMLElement, root: ParentNode): Mark => {
     return { selector, index: all.indexOf(element) };
 };
 
-export const findMark = ({ selector, index }: Mark, root: ParentNode): HTMLElement | undefined => {
+export const findMark = ({ selector, index }: Mark, root: ParentNode, isExact = false): HTMLElement | undefined => {
     const all: HTMLElement[] = selector ? Array.from(root.querySelectorAll<HTMLElement>(selector)) : focusManager.getFocusableElements(root);
-    const element = all[index] ?? (selector ? all[0] : undefined);
+    const element = all[index] ?? (selector && !isExact ? all[0] : undefined);
     return element && focusManager.isCurrentlyFocusable(element) ? element : undefined;
 };
 
@@ -50,6 +56,11 @@ const getDistance = (a: Box, b: Box) => {
     const y = (a.top + (a.height / 2)) - (b.top + (b.height / 2));
     return (x * x) + (y * y);
 };
+
+/** What a page is mostly opened for: its films, or the button that plays one. */
+const MAIN_CHOICE = '[data-tv-rows], .itemsContainer, .mainDetailButtons';
+/** The button a window was opened for. Never one that takes something away. */
+const MODAL_CHOICE = '[aria-selected="true"], .Mui-selected, .MuiButton-contained:not(.MuiButton-containedError):not(:disabled)';
 
 /** What took the place of something that is gone. */
 export const findNearest = (elements: HTMLElement[], box: Box) => {
@@ -72,13 +83,16 @@ export const findNearest = (elements: HTMLElement[], box: Box) => {
 class TvFocus {
     private timer?: ReturnType<typeof setInterval>;
     private readonly marks = new Map<string, Mark>();
-    private pageKey = '';
+    /** The address. The history has the same key for every page that was opened by a plain link. */
     private path = '';
     /** Since when a new page waits for its first choice. */
     private waitingSince?: number;
     private wanted?: Mark;
     private lastBox?: Box;
     private lastInPage?: HTMLElement;
+    private modal?: HTMLElement;
+    /** Since when a window waits for the button it was opened for. */
+    private modalSince?: number;
 
     start() {
         window.addEventListener('focusin', this.onFocus);
@@ -92,10 +106,9 @@ class TvFocus {
         window.removeEventListener('keydown', this.onKey, true);
     }
 
-    onPage(path: string, key: string, isBack: boolean) {
-        this.path = path.split('?')[0];
-        this.pageKey = key;
-        this.wanted = isBack ? this.marks.get(key) : undefined;
+    onPage(path: string, isBack: boolean) {
+        this.path = path;
+        this.wanted = isBack ? this.marks.get(path) : undefined;
         this.waitingSince = Date.now();
         this.lastInPage = undefined;
         this.lastBox = undefined;
@@ -117,13 +130,14 @@ class TvFocus {
         this.lastBox = element.getBoundingClientRect();
         // Until the page is ready it chooses by itself, which is not what somebody wants to come back to
         if (this.wanted && this.waitingSince !== undefined) return;
-        this.marks.delete(this.pageKey);
-        this.marks.set(this.pageKey, getMark(element, main));
+        this.marks.delete(this.path);
+        this.marks.set(this.path, getMark(element, main));
         if (this.marks.size > MAX_REMEMBERED) this.marks.delete(this.marks.keys().next().value!);
     };
 
     /** Whoever moves on by themselves is not pulled back when the rest of the page arrives. */
     private readonly onKey = () => {
+        this.modalSince = undefined;
         if (getMain()?.contains(document.activeElement)) this.finishPage();
     };
 
@@ -137,20 +151,37 @@ class TvFocus {
         const active = document.activeElement as HTMLElement | null;
         const modal = focusManager.getTopModal() as HTMLElement | undefined;
         if (modal) {
-            // The window itself gets the focus when it opens
-            if (!modal.contains(active) || !focusManager.isFocusable(active)) this.focusModal(modal);
+            this.chooseInModal(modal, active);
             return;
         }
-        if (OWN_FOCUS_PATHS.includes(this.path)) return;
+        this.modal = undefined;
+        if (OWN_FOCUS_PATHS.includes(this.path.split('?')[0])) return;
         if (this.waitingSince !== undefined) this.choosePage(active, Date.now() - this.waitingSince);
         else if (isNothing(active)) this.recover();
     };
 
-    private focusModal(modal: HTMLElement) {
-        const [ first ] = Array.from(modal.querySelectorAll<HTMLElement>('[aria-selected="true"], .Mui-selected, [data-tv-first]'))
-            .filter(i => focusManager.isCurrentlyFocusable(i));
-        if (first) focusManager.focus(first);
-        else focusManager.autoFocus(modal);
+    private chooseInModal(modal: HTMLElement, active: HTMLElement | null) {
+        if (modal !== this.modal) {
+            this.modal = modal;
+            this.modalSince = Date.now();
+        }
+        // The window itself gets the focus when it opens, and closing it comes first in it
+        const hasChoice = !!active && modal.contains(active) && focusManager.isFocusable(active);
+        const isNew = this.modalSince !== undefined && Date.now() - this.modalSince < MODAL_TIMEOUT;
+        if (hasChoice && (!isNew || isTextField(active) || active.matches(MODAL_CHOICE) || active.matches('[role^="menuitem"], [role="option"]'))) {
+            this.modalSince = undefined;
+            return;
+        }
+
+        const main = isNew || !hasChoice ? Array.from(modal.querySelectorAll<HTMLElement>(MODAL_CHOICE)).find(i => focusManager.isCurrentlyFocusable(i)) : undefined;
+        if (main) {
+            focusManager.focus(main);
+            return;
+        }
+        if (hasChoice) return;
+        const all = focusManager.getFocusableElements(modal) as HTMLElement[];
+        const element = all.find(i => i.getAttribute('aria-label') !== globalize.translate('ButtonClose')) ?? all[0];
+        if (element) focusManager.focus(element);
     }
 
     private choosePage(active: HTMLElement | null, waited: number) {
@@ -158,7 +189,7 @@ class TvFocus {
         if (!main) return;
         const isLate = waited > PAGE_TIMEOUT;
         if (this.wanted) {
-            const element = findMark(this.wanted, main);
+            const element = findMark(this.wanted, main, waited < EXACT_TIMEOUT);
             if (element) {
                 this.finishPage();
                 focusManager.focus(element);
@@ -168,15 +199,28 @@ class TvFocus {
             this.wanted = undefined;
         }
 
-        // A page that says what comes first is waited for, unless there is nothing of it
-        const first = main.querySelector('[data-tv-rows]');
-        const card = first && focusManager.getFocusableElements(first, 1)[0];
-        if (card) focusManager.focus(card);
-        else if (first && !isLate) return;
-        else if (!main.contains(active)) autoFocuser.autoFocus(main);
+        // Whatever is there first is chosen, and the films once they arrive. A field somebody is meant to write in stays
+        const isInPage = !!active && main.contains(active) && active !== main;
+        if (isInPage && (isTextField(active) || active.closest(MAIN_CHOICE))) {
+            this.finishPage();
+            return;
+        }
+        const film = this.findFilm(main);
+        if (film) focusManager.focus(film);
+        else if (!isInPage && !main.querySelector('[data-tv-rows]')) autoFocuser.autoFocus(main);
+        if (!isLate) return;
 
-        if (main.contains(document.activeElement)) this.finishPage();
-        else if (isLate && isNothing(document.activeElement)) document.querySelector<HTMLElement>('[data-tv-menu] [aria-current="page"]')?.focus();
+        this.finishPage();
+        if (!isNothing(document.activeElement)) return;
+        const [ first ] = focusManager.getFocusableElements(main, 1);
+        (first ?? document.querySelector<HTMLElement>('[data-tv-menu] [aria-current="page"]'))?.focus();
+    }
+
+    private findFilm(main: HTMLElement) {
+        for (const group of main.querySelectorAll(MAIN_CHOICE)) {
+            const [ first ] = focusManager.getFocusableElements(group, 1);
+            if (first) return first as HTMLElement;
+        }
     }
 
     private recover() {
