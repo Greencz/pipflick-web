@@ -3060,6 +3060,8 @@
     "TvApproveOther": "Sign in somebody else",
     "TvApproveDone": "Done. Look at your TV.",
     "TvApproveOld": "This code is no longer valid. Scan the one your TV shows now.",
+    "TvWithYou": "{0} is with you",
+    "TvWithYouMany": "{0} are with you",
     "TvWrite": "Write with your phone",
     "TvWriteQr": "Code that opens a page to write on your phone",
     "TvWriteTitle": "Write on your TV",

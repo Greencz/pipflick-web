@@ -5,6 +5,7 @@ import React, { type FC, useCallback, useEffect, useState, useSyncExternalStore 
 import { createPortal } from 'react-dom';
 
 import PlayerNote from 'apps/modern/features/player/PlayerNote';
+import layoutManager from 'components/layoutManager';
 import { pluginManager } from 'components/pluginManager';
 import { PluginType } from 'constants/pluginType';
 import { useApi } from 'hooks/useApi';
@@ -73,6 +74,8 @@ const describePause = (pausedBy?: WatchGroupMember) => (
 export const PresenceRow: FC<{ people: Person[], pausedBy?: WatchGroupMember, isPaused?: boolean, onJump: () => void }> = ({ people, pausedBy, isPaused, onJump }) => {
     const late = people.filter(person => person.isStalled || person.isWaitedFor || person.isSilent || isWriting(person) || person.behindSeconds !== 0);
     const me = people.find(person => person.isMe);
+    // From the sofa only what is not as it should be
+    if (layoutManager.tv && !late.length && !pausedBy && !isPaused) return null;
     return (
         <Box data-watch-together='presence' sx={{ mx: 1, mb: 0.5 }}>
             <Stack direction='row' sx={{ flexWrap: 'wrap', alignItems: 'center', columnGap: 2, minHeight: 24, fontSize: '0.9rem' }}>
@@ -88,7 +91,7 @@ export const PresenceRow: FC<{ people: Person[], pausedBy?: WatchGroupMember, is
                     <Button size='small' variant='contained' onClick={onJump} sx={{ minHeight: 40, textTransform: 'none' }}>{globalize.translate('WatchTogetherJump')}</Button>
                 )}
             </Stack>
-            <Strip people={people.filter(person => !isWriting(person))} />
+            {!layoutManager.tv && <Strip people={people.filter(person => !isWriting(person))} />}
         </Box>
     );
 };

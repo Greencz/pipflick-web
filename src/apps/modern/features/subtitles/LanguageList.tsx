@@ -7,6 +7,7 @@ import ListItemButton from '@mui/material/ListItemButton';
 import TextField from '@mui/material/TextField';
 import React, { type ChangeEvent, type FC, type KeyboardEvent, type PropsWithChildren, type ReactNode, useCallback, useRef } from 'react';
 
+import layoutManager from 'components/layoutManager';
 import globalize from 'lib/globalize';
 
 import type { LanguageOption } from './languages';
@@ -34,13 +35,13 @@ const Row: FC<RowProps> = ({ row, isFirst, onPick }) => {
     const onClick = useCallback(() => onPick(row), [ onPick, row ]);
     return (
         <li style={isDivided ? { marginTop: 8, paddingTop: 8, borderTop: '1px solid rgba(205, 192, 224, .28)' } : undefined}>
-            {/* Tab goes past the list, the arrows go through it */}
+            {/* Tab goes past the list, the arrows go through it. On a TV they go everywhere */}
             <ListItemButton
                 component='button'
                 type='button'
                 data-language={tag}
                 aria-pressed={isChosen}
-                tabIndex={isFirst ? 0 : -1}
+                tabIndex={isFirst || layoutManager.tv ? 0 : -1}
                 onClick={onClick}
                 sx={{ width: '100%', minHeight: 48, gap: 1, borderRadius: 1, border: 0, bgcolor: 'transparent', color: 'inherit', font: 'inherit', textAlign: 'start' }}
             >
@@ -94,6 +95,7 @@ const LanguageList: FC<PropsWithChildren<LanguageListProps>> = ({ rows, text, on
             return;
         }
 
+        if (layoutManager.tv) return;
         const position = getNextRow(e.key, buttons.indexOf(document.activeElement as HTMLElement), buttons.length);
         if (position === undefined) return;
         e.preventDefault();

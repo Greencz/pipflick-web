@@ -1,7 +1,10 @@
 import React, { type FC } from 'react';
 import { createPortal } from 'react-dom';
 
+import layoutManager from 'components/layoutManager';
+
 import { useElement } from '../PresenceBar';
+import TvWriteButton from '../TvWriteButton';
 import ReactionButtons from './ReactionButtons';
 import ReactionChips from './ReactionChips';
 import { useReactionGroup } from './useReactionGroup';
@@ -13,7 +16,7 @@ const FilmReactions: FC = () => {
     if (!group) return null;
     return (
         <>
-            {place && createPortal(<ReactionButtons />, place)}
+            {place && createPortal(<><ReactionButtons />{layoutManager.tv && <TvWriteButton />}</>, place)}
             <ReactionChips group={group} className='reactionChips-film' />
         </>
     );

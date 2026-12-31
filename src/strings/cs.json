@@ -3060,6 +3060,8 @@
     "TvApproveOther": "Přihlásit někoho jiného",
     "TvApproveDone": "Hotovo. Podívej se na televizi.",
     "TvApproveOld": "Tenhle kód už neplatí. Naskenuj ten, který televize ukazuje teď.",
+    "TvWithYou": "{0} se dívá s tebou",
+    "TvWithYouMany": "{0} se dívají s tebou",
     "TvWrite": "Napiš to v telefonu",
     "TvWriteQr": "Kód, který v telefonu otevře stránku na psaní",
     "TvWriteTitle": "Psaní na televizi",

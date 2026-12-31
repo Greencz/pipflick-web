@@ -2,6 +2,7 @@ import Visibility from '@mui/icons-material/Visibility';
 import VisibilityOff from '@mui/icons-material/VisibilityOff';
 import React, { type FC, type MouseEvent, useCallback, useSyncExternalStore } from 'react';
 
+import layoutManager from 'components/layoutManager';
 import toast from 'components/toast/toast';
 import { useApi } from 'hooks/useApi';
 import globalize from 'lib/globalize';
@@ -11,6 +12,9 @@ import { getReactions, sendReaction, setReactionsOn, subscribeToReactions } from
 import { REACTION_KINDS, type ReactionKind, REACTIONS } from './types';
 
 import './reactions.scss';
+
+/** The others are too many presses away. */
+const TV_KINDS: ReactionKind[] = [ 'Laugh', 'Scared', 'Love' ];
 
 /** After a click the keys belong to the film, or to whoever writes. Somebody who comes with the Tab key keeps the button. */
 const keepFocus = (e: MouseEvent) => {
@@ -46,7 +50,7 @@ const ReactionButtons: FC = () => {
     return (
         // The space bar would stop the film for everybody
         <div className='reactionButtons' role='group' aria-label={globalize.translate('Reactions')} data-own-keys>
-            {isOn && REACTION_KINDS.map(kind => <ReactionButton key={kind} kind={kind} isResting={isResting} onSend={onSend} />)}
+            {isOn && (layoutManager.tv ? TV_KINDS : REACTION_KINDS).map(kind => <ReactionButton key={kind} kind={kind} isResting={isResting} onSend={onSend} />)}
             <button type='button' className='reactionButton reactionButton-toggle' aria-pressed={isOn} aria-label={toggleLabel} title={toggleLabel} onMouseDown={keepFocus} onClick={onToggle}>
                 {isOn ? <Visibility /> : <VisibilityOff />}
             </button>

@@ -58,6 +58,24 @@
     object-fit: cover;
 }
 
+/* Sets from 2020 and 2021 don't know the proportions of a box */
+@supports not (aspect-ratio: 1) {
+    .poster-image {
+        position: relative;
+
+        &::before {
+            content: "";
+            padding-top: 150%;
+        }
+
+        > * {
+            position: absolute;
+            top: 0;
+            left: 0;
+        }
+    }
+}
+
 .pickPoster.is-picked .poster-image {
     outline: 3px solid var(--jf-palette-primary-main);
 }

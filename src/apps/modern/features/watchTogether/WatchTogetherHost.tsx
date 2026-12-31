@@ -140,7 +140,7 @@ const JoinScreen: FC<{ group: WatchGroup }> = ({ group }) => {
             data-own-keys
             role='dialog'
             aria-modal='true'
-            sx={{ position: 'fixed', inset: 0, zIndex: 1250, display: 'grid', placeItems: 'center', p: 3, bgcolor: 'rgba(7, 8, 11, 0.92)', color: '#fff', textAlign: 'center' }}
+            sx={{ position: 'fixed', top: 0, right: 0, bottom: 0, left: 0, zIndex: 1250, display: 'grid', placeItems: 'center', p: 3, bgcolor: 'rgba(7, 8, 11, 0.92)', color: '#fff', textAlign: 'center' }}
         >
             <Stack spacing={3} sx={{ alignItems: 'center', maxWidth: 440 }}>
                 <BrandMark kind='together' size={150} />

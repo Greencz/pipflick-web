@@ -7,6 +7,7 @@ import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import React, { type FC, useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 
+import layoutManager from 'components/layoutManager';
 import { useApi } from 'hooks/useApi';
 import globalize from 'lib/globalize';
 
@@ -18,8 +19,8 @@ import {
 import { getLanguageName } from './languages';
 import { describeProblem } from './problems';
 
-/** Whether there is a mouse, so probably also a real keyboard. */
-export const hasMouse = () => window.matchMedia('(pointer: fine)').matches;
+/** Whether there is a mouse, so probably also a real keyboard. Some sets have a pointer, but only letters to pick one by one. */
+export const hasMouse = () => !layoutManager.tv && window.matchMedia('(pointer: fine)').matches;
 
 interface JobStatusProps {
     job: LanguageJob

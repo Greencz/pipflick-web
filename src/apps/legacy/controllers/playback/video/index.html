@@ -19,7 +19,7 @@
             <div class="osdTextContainer osdSecondaryMediaInfo"></div>
 
             <div class="watchTogetherBar"></div>
-            <div class="flex flex-direction-row align-items-center" dir="ltr">
+            <div class="flex flex-direction-row align-items-center osdTimeline" dir="ltr">
                 <div class="osdTextContainer startTimeText osdPositionText" style="margin: 0 .25em 0 0;"></div>
                 <div class="sliderContainer flex-grow" style="margin: .5em 0 .25em;">
                     <div class="sliderMarkerContainer"></div>
@@ -74,10 +74,10 @@
                     <span class="xlargePaperIconButton material-icons favorite" aria-hidden="true"></span>
                 </button>
 
-                <button is="paper-icon-button-light" class="btnSubtitles hide autoSize" title="${Subtitles}">
+                <button is="paper-icon-button-light" class="btnSubtitles hide autoSize" title="${Subtitles}" data-label="${Subtitles}">
                     <span class="xlargePaperIconButton material-icons closed_caption" aria-hidden="true"></span>
                 </button>
-                <button is="paper-icon-button-light" class="btnAudio hide autoSize" title="${Audio}">
+                <button is="paper-icon-button-light" class="btnAudio hide autoSize" title="${Audio}" data-label="${Audio}">
                     <span class="xlargePaperIconButton material-icons audiotrack" aria-hidden="true"></span>
                 </button>
                 <div class="volumeButtons hide-mouse-idle-tv">

@@ -89,7 +89,7 @@ const OpenDialog: FC<{ target: SubtitlesTarget }> = ({ target: { sourceId, name,
             maxWidth='xs'
             aria-labelledby='subtitles-dialog-title'
             // The same height for one language as for all of them
-            slotProps={{ paper: { sx: { height: 'min(42em, 100% - 32px)', m: { xs: 2, sm: 4 }, width: { xs: 'calc(100% - 32px)', sm: '100%' } } } }}
+            slotProps={{ paper: { sx: { height: 'calc(100% - 32px)', maxHeight: '42em', m: { xs: 2, sm: 4 }, width: { xs: 'calc(100% - 32px)', sm: '100%' } } } }}
         >
             <Stack direction='row' sx={{ alignItems: 'flex-start', pl: othersIn ? 0.5 : 2, pr: 0.5, py: 1 }}>
                 {othersIn && <IconButton color='inherit' onClick={onBack} aria-label={globalize.translate('ButtonBack')} sx={{ width: 44, height: 44 }}><ArrowBack /></IconButton>}

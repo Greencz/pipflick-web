@@ -1,6 +1,7 @@
 #loginPage {
     > div {
-        width: min(100%, 27rem);
+        width: 100%;
+        max-width: 27rem;
         margin-inline: auto;
         box-sizing: border-box;
     }

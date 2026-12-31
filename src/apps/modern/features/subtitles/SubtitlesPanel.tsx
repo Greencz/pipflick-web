@@ -18,6 +18,8 @@ import Typography from '@mui/material/Typography';
 import type { MediaStream } from '@jellyfin/sdk/lib/generated-client/models/media-stream';
 import React, { type FC, type ReactNode, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 
+import focusManager from 'components/focusManager';
+import layoutManager from 'components/layoutManager';
 import { getSubtitleFits, subscribeToSubtitleFits, type SubtitleFitState } from 'components/playback/subtitleFits';
 import LookEditor from 'components/subtitleLook/LookEditor';
 import { useApi } from 'hooks/useApi';
@@ -259,7 +261,9 @@ const OpenPanel: FC = () => {
             // A menu or dialog over the panel closes first
             if (e.key !== 'Escape' || (e.target instanceof Element && e.target.closest('.MuiModal-root'))) return;
             e.stopPropagation();
-            onClose();
+            // On a remote control this is Back, which goes one step
+            if (layoutManager.tv && view !== 'tracks') onBack();
+            else onClose();
         };
         const onPointerDown = (e: PointerEvent) => {
             // A menu opened from the panel is outside of it
@@ -272,7 +276,7 @@ const OpenPanel: FC = () => {
             window.removeEventListener('keydown', onKeyDown, true);
             window.removeEventListener('pointerdown', onPointerDown, true);
         };
-    }, [ onClose ]);
+    }, [ onBack, onClose, view ]);
 
     // The keys are for the panel as long as it is open, and for the film again afterwards
     useEffect(() => {
@@ -286,7 +290,10 @@ const OpenPanel: FC = () => {
         // The field for a language takes the keys itself
         if (!panel.current || panel.current.contains(document.activeElement)) return;
         const field = view === 'tracks' && lastField.current && panel.current.querySelector<HTMLElement>(`[data-field=${lastField.current}]`);
-        const target = field || (panel.current.querySelector<HTMLElement>('[role=menuitemradio][aria-checked=true], [data-language][aria-pressed=true]') ?? panel.current);
+        const chosen = panel.current.querySelector<HTMLElement>('[role=menuitemradio][aria-checked=true], [data-language][aria-pressed=true]');
+        // The arrows of a remote control have to start somewhere
+        const first = layoutManager.tv ? focusManager.getFocusableElements(panel.current.querySelector('.subtitlesPanel-content'), 1)[0] as HTMLElement | undefined : undefined;
+        const target = field || (chosen ?? first ?? panel.current);
         target.focus({ preventScroll: true });
     }, [ hasState, view ]);
 
@@ -315,7 +322,7 @@ const OpenPanel: FC = () => {
     );
 
     const content = (
-        <section ref={panel} tabIndex={-1} data-own-keys data-own-letters className={`subtitlesPanel subtitlesPanel-${view}`} aria-label={globalize.translate('Subtitles')}>
+        <section ref={panel} tabIndex={-1} data-own-keys data-own-letters data-tv-card={layoutManager.tv || undefined} className={`subtitlesPanel subtitlesPanel-${view}`} aria-label={globalize.translate('Subtitles')}>
             <Stack direction='row' sx={{ alignItems: 'center', pl: view === 'tracks' ? 2 : 0.5, pr: 0.5, py: 0.5 }}>
                 {view !== 'tracks' && <IconButton color='inherit' onClick={onBack} aria-label={globalize.translate('ButtonBack')} sx={{ width: 44, height: 44 }}><ArrowBack /></IconButton>}
                 <Typography component='h2' sx={{ flexGrow: 1, fontWeight: 700 }}>{globalize.translate(TITLES[view])}</Typography>

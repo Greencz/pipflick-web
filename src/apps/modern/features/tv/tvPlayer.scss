@@ -1,0 +1,188 @@
+/* The player on a TV: words instead of small signs, and as far from the edges as every picture on a set. For old sets as well, see tv.scss */
+.layout-tv .osdHeader {
+    height: 10vw;
+    padding: 2.4vw 4.8vw 0;
+    box-sizing: border-box;
+
+    .MuiToolbar-root {
+        min-height: 0;
+        padding: 0;
+    }
+
+    .MuiTypography-root {
+        font-size: 2.3vw;
+        font-weight: 700;
+        text-shadow: 0 0.1vw 0.6vw rgba(0, 0, 0, 0.7);
+    }
+
+    .MuiButton-root {
+        font-size: 1.7vw;
+    }
+}
+
+.layout-tv .videoOsdBottom {
+    padding: 12vw 4.8vw 5.4vw;
+    background: linear-gradient(0deg, rgba(16, 10, 26, 0.9) 0%, rgba(16, 10, 26, 0) 100%);
+    box-sizing: border-box;
+
+    .osdControls {
+        padding: 0;
+    }
+
+    .osdTextContainer {
+        margin-bottom: 0.4vw;
+        padding-left: 0 !important;
+        font-size: 1.8vw;
+    }
+
+    /* The times stand above the ends of the bar */
+    .osdTimeline {
+        position: relative;
+        padding-top: 2.4vw;
+    }
+
+    .osdPositionText,
+    .osdDurationText {
+        position: absolute;
+        top: 0;
+        margin: 0 !important;
+        font-size: 1.7vw;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .osdPositionText {
+        left: 0;
+    }
+
+    .osdDurationText {
+        right: 0;
+    }
+
+    .mdl-slider-background-flex {
+        height: 0.6vw;
+        margin-top: -0.3vw;
+        border-radius: 0.3vw;
+    }
+
+    .mdl-slider-background-lower {
+        background-color: var(--pf-tv-chosen);
+    }
+
+    .buttons {
+        flex-wrap: nowrap;
+        margin-top: 1.4vw;
+        padding: 0.5vw 0;
+        font-size: 1.7vw;
+    }
+
+    .buttons > div:first-child {
+        display: flex;
+    }
+
+    /* The arrows on the bar do that, the remote control has keys for it, and the volume belongs to the set */
+    .btnRewind,
+    .btnFastForward,
+    .btnPreviousChapter,
+    .btnNextChapter,
+    .btnUserRating,
+    .volumeButtons,
+    .btnAirPlay,
+    .btnPip,
+    .btnFullscreen,
+    .osdTimeText,
+    .reactionButton-toggle {
+        display: none !important;
+    }
+
+    .paper-icon-button-light,
+    .reactionButton {
+        display: inline-flex;
+        flex-shrink: 0;
+        align-items: center;
+        justify-content: center;
+        width: auto;
+        min-width: 6.2vw;
+        height: 4.7vw;
+        margin: 0 1.3vw 0 0;
+        padding: 0 1.9vw;
+        border-radius: 2.4vw;
+        background: rgba(52, 37, 80, 0.88);
+        color: #f6f0ff;
+        font-size: 1.7vw;
+        font-weight: 600;
+        white-space: nowrap;
+
+        &.hide {
+            display: none !important;
+        }
+    }
+
+    .reactionButton:not(.tvWriteButton) {
+        font-size: 2vw;
+    }
+
+    .paper-icon-button-light > .material-icons {
+        width: auto;
+        height: auto;
+        font-size: 2.2vw;
+    }
+
+    [data-label]::after {
+        content: attr(data-label);
+        margin-left: 0.7vw;
+    }
+
+    /* Their word says it all */
+    .btnSubtitles,
+    .btnAudio {
+        order: 1;
+
+        > .material-icons {
+            display: none;
+        }
+
+        &::after {
+            margin-left: 0;
+        }
+    }
+
+    .paper-icon-button-light:focus {
+        transform: none !important;
+    }
+
+    .btnPause,
+    .btnPause:focus {
+        background: var(--pf-popcorn) !important;
+        color: var(--pf-plum) !important;
+    }
+
+    .watchTogetherReactions {
+        display: flex;
+        order: 2;
+        margin: 0;
+        padding: 0;
+        border: 0;
+    }
+
+    .btnVideoOsdSettings {
+        order: 3;
+        margin: 0 0 0 auto;
+        padding: 0;
+    }
+}
+
+.layout-tv .reactionChips-film {
+    left: 4.8vw;
+    font-size: 1.7vw;
+}
+
+.layout-tv .subtitlesPanel {
+    right: 4.8vw;
+    bottom: 13vw;
+    font-size: 1.62vw;
+}
+
+/* A sign drawn before the words is no item of its own that could get a margin */
+.noFlexGap.layout-tv summary::before {
+    margin-right: 0.8em;
+}

@@ -33,7 +33,7 @@ const Trailer: FC<{ id: string, title: string }> = ({ id, title }) => {
                 title={globalize.translate('AboutTrailerOf', title)}
                 allow='autoplay; encrypted-media; fullscreen; picture-in-picture'
                 referrerPolicy='strict-origin-when-cross-origin'
-                sx={{ display: 'block', width: '100%', aspectRatio: '16 / 9', border: 0, borderRadius: 2, bgcolor: '#000' }}
+                sx={{ display: 'block', width: '100%', height: 'auto', aspectRatio: '16 / 9', '@supports not (aspect-ratio: 1)': { height: '19em' }, border: 0, borderRadius: 2, bgcolor: '#000' }}
             />
             <Link href={`https://www.youtube.com/watch?v=${id}`} target='_blank' rel='noopener noreferrer' color='inherit' sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75, minHeight: 44 }}>
                 {globalize.translate('AboutTrailerElsewhere')}<OpenInNew fontSize='small' />

@@ -321,7 +321,8 @@
 
 .centerMessage {
     margin: auto;
-    width: min(90%, 28rem);
+    width: 90%;
+    max-width: 28rem;
     padding: 5em 0;
     text-align: center;
 }

@@ -74,21 +74,24 @@ const VideoPage: FC = () => {
                     <AppToolbar
                         isDrawerAvailable={false}
                         isDrawerOpen={false}
-                        isBackButtonAvailable
+                        // A remote control has a key for that
+                        isBackButtonAvailable={!layoutManager.tv}
                         isUserMenuAvailable={false}
                         buttons={
                             <>
                                 <WatchTogetherButton />
-                                <ChatButton />
-                                <RemotePlayButton />
+                                {!layoutManager.tv && <ChatButton />}
+                                {!layoutManager.tv && <RemotePlayButton />}
                             </>
                         }
                         className='videoOsd-appBar'
                     >
                         {/* A phone only has room for the title and the buttons */}
-                        <Box sx={{ display: { xs: 'none', sm: 'flex' }, mr: 1 }}>
-                            <BrandMark size={36} />
-                        </Box>
+                        {!layoutManager.tv && (
+                            <Box sx={{ display: { xs: 'none', sm: 'flex' }, mr: 1 }}>
+                                <BrandMark size={36} />
+                            </Box>
+                        )}
                         <Typography noWrap sx={{ flex: '0 1 auto', minWidth: 0 }}>{videoTitle}</Typography>
                     </AppToolbar>
                 </Box>

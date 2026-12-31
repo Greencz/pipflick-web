@@ -1,5 +1,6 @@
 // Import legacy browser polyfills
 import 'lib/legacy';
+import { enableFlexGap, isFlexGapMissing } from 'lib/legacy/flexGap';
 
 import React from 'react';
 import { createRoot } from 'react-dom/client';
@@ -61,6 +62,8 @@ async function init() {
 version: ${__PACKAGE_JSON_VERSION__}
 commit: ${__COMMIT_SHA__}
 build: ${__JF_BUILD_VERSION__}`);
+
+    if (isFlexGapMissing()) enableFlexGap();
 
     // Register globals used in plugins
     window.Events = Events;

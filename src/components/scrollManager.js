@@ -561,6 +561,10 @@ export function scrollToElement(element, smooth) {
         const yPos = getScrollerChildPos(yScroller, element, true);
         scrollY = calcScroll(yScrollerData, yPos, elementRect.height, scrollCenterY);
 
+        // Rows under each other start with their name, which would be cut in half in the middle
+        const section = yScroller !== documentScroller && yScroller.hasAttribute('data-scroll-to-section') && element.closest('.verticalSection');
+        if (section) scrollY = clamp(Math.round(getScrollerChildPos(yScroller, section, true)), 0, yScrollerData.scrollSize - yScrollerData.clientSize);
+
         // HACK: Scroll to top for top menu because it is hidden
         // FIXME: Need a marker to scroll top/bottom
         if (isFixed && elementRect.bottom < 0) {

@@ -462,8 +462,8 @@ export default function (view) {
                 break;
 
             case 'back':
-                // Ignore command when some dialog is opened
-                if (currentVisibleMenu === 'osd' && !getOpenedDialog()) {
+                // Ignore command when some dialog is opened, or in a panel that closes by itself
+                if (currentVisibleMenu === 'osd' && !getOpenedDialog() && !e.target.closest?.('[data-tv-card], .chatDock')) {
                     hideOsd();
                     e.preventDefault();
                 }
@@ -736,6 +736,7 @@ export default function (view) {
 
         btnPlayPauseIcon.classList.add(icon);
         dom.setElementTitle(btnPlayPause, title + ' (K)', title);
+        btnPlayPause.dataset.label = title;
     }
 
     function updatePlayerStateInternal(event, player, state) {
@@ -1074,6 +1075,9 @@ export default function (view) {
 
     function onKeyDown(e) {
         clickedElement = e.target;
+
+        // They have keys of their own, and still are a part of the controls
+        if (layoutManager.tv && currentVisibleMenu && e.target.closest?.('.watchTogetherReactions')) showOsd();
 
         // What is typed is not meant for the player, and neither are the keys of a dialog, menu or panel over it
         if (keyboardnavigation.hasOwnKeys(e.target)) return;

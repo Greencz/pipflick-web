@@ -35,7 +35,7 @@ const CARD = {
 } as const;
 
 /** The whole card is the button, the round mark itself is not shown. */
-const WHOLE_CARD = { position: 'absolute', inset: 0, width: '100%', height: '100%', m: 0, opacity: 0, cursor: 'pointer' } as const;
+const WHOLE_CARD = { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', m: 0, opacity: 0, cursor: 'pointer' } as const;
 
 /** Side by side, so that everything there is to choose from is seen at once. */
 const getColumns = (count: number) => (count > 3 ? { xs: 'repeat(2, 1fr)', sm: `repeat(${count}, 1fr)` } : `repeat(${count}, 1fr)`);

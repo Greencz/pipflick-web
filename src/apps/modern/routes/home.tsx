@@ -185,7 +185,7 @@ const Home = () => {
                     {layoutManager.tv ? (
                         <>
                             <TvHero />
-                            <div className='homeRows'>
+                            <div className='homeRows' data-scroll-to-section>
                                 <div className='sections' data-tv-rows></div>
                                 <TogetherRow />
                                 <DiscoverRow />
@@ -194,7 +194,7 @@ const Home = () => {
                     ) : (
                         <>
                             <CinemaHero />
-                            <div className='homeRows'>
+                            <div className='homeRows' data-scroll-to-section>
                                 <TogetherRow />
                                 <DiscoverRow />
                                 <div className='sections'></div>

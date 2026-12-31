@@ -1,3 +1,5 @@
+@use "tvPlayer";
+
 /*
  * The look on a TV. Sizes follow the width of the screen, as sets say anything from 960 to 1920 pixels for the same picture.
  * Only what the browsers of sets from 2020 know (Chromium 68): no gap between flex items, no :focus-visible, inset, clamp or aspect-ratio.
@@ -275,7 +277,7 @@
         right: 0;
         bottom: 0;
         left: 0;
-        padding: 0 0 6vh;
+        padding: 0 0 14vh;
         overflow-y: scroll;
         overflow-x: hidden;
         background: none;
