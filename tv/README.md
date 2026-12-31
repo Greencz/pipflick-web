@@ -8,11 +8,13 @@ What lies here turns it into apps for the stores of the makers. Android TV, Goog
 | --- | --- | --- |
 | LG, webOS 5 (2020) and newer | the first screen, and a small program that finds a PipFlick at home | `ares-package` |
 | Samsung, Tizen 6 (2021) and newer | the whole web client, because Samsung wants it inside | `tizen package` |
-| Fire TV with Vega, Xbox | the first screen | in the apps around it |
+| Xbox One, Series S and X | the first screen, and a small app in C# around it (`tv/xbox`) | Visual Studio, or GitHub |
+| Fire TV with Vega | the first screen | in the app around it |
 
 The first screen (`src/tvShell/start`) asks once which PipFlick to open, and from then on the same one opens by itself. The page of
 the server then runs inside of it, so it is always of the same version as the server. `src/tvShell/page.ts` says how the two talk.
-The app for Samsung can be of another version than the server, and `src/tvShell/fit.ts` tells people when that matters.
+On an Xbox it takes the place of the first screen instead, because a secure page may not show one without https inside, and most servers
+at home have none. The app for Samsung can be of another version than the server, and `src/tvShell/fit.ts` tells people when that matters.
 
 ## Packing
 
@@ -29,7 +31,29 @@ only takes a certificate that Samsung made for you and that names the TV:
 
     tizen package -t wgt -s <your profile> -- tv/out/samsung
 
+Xbox, on Windows with Visual Studio 2022 and its part for UWP. The workflow "App for Xbox" does the same on GitHub:
+
+    node tv/build.mjs xbox
+    msbuild tv\xbox\PipFlick.csproj /restore /p:Configuration=Release /p:Platform=x64 /p:UapAppxPackageBuildMode=SideloadOnly
+        /p:AppxPackageSigningEnabled=true /p:PackageCertificateThumbprint=<a certificate of yours for CN=PipFlick>
+
 ## Trying it on your own TV
 
 - LG: the app "Developer Mode" from LG's store and a free account for developers, then `ares-setup-device` and `ares-install`.
 - Samsung: type 12345 in the Apps panel to switch on the developer mode, then `sdb connect <address of the TV>` and `tizen install`.
+- Xbox: the app "Xbox Dev Mode" from the Store on the console and an account in Microsoft's Partner Center switch on the developer
+  mode. The console then shows an address for the browser of a computer. There, under "Add", choose the `.msix` of PipFlick, then the
+  packages for x64 from the folder `Dependencies`, and start it from the list. Set its type to "App", not "Game". The package comes from
+  the workflow (`pipflick-xbox` at the bottom of a run) or from your own build.
+
+## More about the Xbox
+
+- `tv/xbox/page.js` is what the app and the pages say to each other. Before a film the TV switches to its frame rate and to HDR, and
+  back afterwards.
+- 4K films in HEVC: Microsoft gives the right to play them (`hevcPlayback` in `Package.appxmanifest`) only to those it has approved, so
+  it is not in there. Where the console refuses such a film, the server converts it. Whoever builds the app only for themselves can add
+  `<rescap:Capability Name="hevcPlayback" />`, as jellyfin-xbox does.
+- The app does not look for a PipFlick at home yet, the address is typed. It would belong into `MainPage.xaml.cs` as one more message
+  next to `load`: ask over UDP on port 7359 as `tv/lg/service/finder.js` does, and hand every answer to `findNearby` in
+  `src/tvShell/start/platform.ts`, where `canFind` hides that part of the first screen today.
+- The frame rate, HDR and the part for the web client follow [jellyfin-xbox](https://github.com/jellyfin/jellyfin-xbox) (GPL-2.0).

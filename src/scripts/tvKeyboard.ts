@@ -59,8 +59,11 @@ const onSent = (e: KeyboardEvent, field: HTMLElement) => {
     });
 };
 
+/** A on the gamepad of an Xbox has a name of its own. */
+const OK_KEYS = [ 'Enter', 'GamepadA' ];
+
 const onKeyDown = (e: KeyboardEvent) => {
-    if (!layoutManager.tv || e.repeat || getKeyName(e) !== 'Enter' || !isField(e.target)) return;
+    if (!layoutManager.tv || e.repeat || !OK_KEYS.includes(getKeyName(e)) || !isField(e.target)) return;
     if (!wake(e.target)) {
         onSent(e, e.target);
         return;

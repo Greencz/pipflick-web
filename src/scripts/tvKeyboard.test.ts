@@ -42,6 +42,13 @@ describe('the keyboard of a TV', () => {
         expect(sent).toHaveBeenCalledTimes(1);
     });
 
+    it('comes with A on the gamepad of an Xbox', () => {
+        get('a').focus();
+        get('a').dispatchEvent(new KeyboardEvent('keydown', { keyCode: 195, bubbles: true, cancelable: true }));
+        expect(mode('a')).toBeNull();
+        expect(sent).not.toHaveBeenCalled();
+    });
+
     it('goes when something is sent, but not for a new line', async () => {
         get('a').focus();
         ok('a');
