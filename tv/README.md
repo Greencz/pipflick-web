@@ -31,7 +31,8 @@ only takes a certificate that Samsung made for you and that names the TV:
 
     tizen package -t wgt -s <your profile> -- tv/out/samsung
 
-Xbox, on Windows with Visual Studio 2022 and its part for UWP. The workflow "App for Xbox" does the same on GitHub:
+Xbox, on Windows with Visual Studio 2022 and its part for UWP. The workflow "PipFlick for Xbox" in
+[pipflick](https://github.com/Greencz/pipflick/actions) does the same on GitHub:
 
     node tv/build.mjs xbox
     msbuild tv\xbox\PipFlick.csproj /restore /p:Configuration=Release /p:Platform=x64 /p:UapAppxPackageBuildMode=SideloadOnly
@@ -44,7 +45,7 @@ Xbox, on Windows with Visual Studio 2022 and its part for UWP. The workflow "App
 - Xbox: the app "Xbox Dev Mode" from the Store on the console and an account in Microsoft's Partner Center switch on the developer
   mode. The console then shows an address for the browser of a computer. There, under "Add", choose the `.msix` of PipFlick, then the
   packages for x64 from the folder `Dependencies`, and start it from the list. Set its type to "App", not "Game". The package comes from
-  the workflow (`pipflick-xbox` at the bottom of a run) or from your own build.
+  that workflow (`pipflick-xbox` at the bottom of a run) or from your own build.
 
 ## More about the Xbox
 
