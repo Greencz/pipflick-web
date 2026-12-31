@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:mp="http://schemas.microsoft.com/appx/2014/phone/manifest"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  IgnorableNamespaces="uap mp">
+
+  <!-- A certificate has to carry the same name as the publisher. The Store gives both of its own. -->
+  <Identity Name="Greencz.PipFlick" Publisher="CN=PipFlick" Version="1.0.0.0" />
+
+  <!-- Nothing here is for a phone, but Visual Studio insists on it -->
+  <mp:PhoneIdentity PhoneProductId="886600b1-6a20-4dce-8c4c-d290f0bdd359" PhonePublisherId="00000000-0000-0000-0000-000000000000" />
+
+  <Properties>
+    <DisplayName>PipFlick</DisplayName>
+    <PublisherDisplayName>PipFlick</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+  </Properties>
+
+  <!-- Also runs on a computer with Windows, to try it. The build puts the versions in. -->
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Universal" MinVersion="10.0.0.0" MaxVersionTested="10.0.0.0" />
+  </Dependencies>
+
+  <Resources>
+    <Resource Language="x-generate" />
+  </Resources>
+
+  <Applications>
+    <Application Id="App" Executable="$targetnametoken$.exe" EntryPoint="PipFlick.App">
+      <uap:VisualElements
+        DisplayName="PipFlick"
+        Description="ms-resource:Description"
+        BackgroundColor="#1B1031"
+        Square150x150Logo="Assets\Square150x150Logo.png"
+        Square44x44Logo="Assets\Square44x44Logo.png">
+        <uap:DefaultTile
+          Square71x71Logo="Assets\Square71x71Logo.png"
+          Wide310x150Logo="Assets\Wide310x150Logo.png"
+          Square310x310Logo="Assets\Square310x310Logo.png" />
+        <uap:SplashScreen Image="Assets\SplashScreen.png" BackgroundColor="#120B1A" />
+      </uap:VisualElements>
+    </Application>
+  </Applications>
+
+  <!-- 4K films in HEVC would need "hevcPlayback" too, which Microsoft has to allow first. See tv/README.md. -->
+  <Capabilities>
+    <Capability Name="internetClient" />
+    <Capability Name="privateNetworkClientServer" />
+  </Capabilities>
+</Package>

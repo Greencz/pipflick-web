@@ -1,4 +1,5 @@
 import { getCandidates } from './addresses';
+import { load } from './platform';
 
 export interface Server {
     Id: string
@@ -8,27 +9,18 @@ export interface Server {
 
 const KNOWN_KEY = 'pipflick-servers';
 const LAST_KEY = 'pipflick-last';
-/** Somebody waits, but a disk that slept needs a moment too. */
-const PROBE_TIMEOUT = 8000;
 const MOST_KNOWN = 5;
 
 /** The server at exactly this address, or nothing. */
-export const probe = (address: string) => new Promise<Server | undefined>(resolve => {
-    const request = new XMLHttpRequest();
-    request.open('GET', `${address}/System/Info/Public`);
-    request.timeout = PROBE_TIMEOUT;
-    request.onload = () => {
-        try {
-            const { Id, ServerName } = JSON.parse(request.responseText) as { Id?: string, ServerName?: string };
-            resolve(request.status === 200 && Id ? { Id, Name: ServerName || 'PipFlick', Address: address } : undefined);
-        } catch {
-            // Something else lives there
-            resolve(undefined);
-        }
-    };
-    request.onerror = request.ontimeout = () => resolve(undefined);
-    request.send();
-});
+export const probe = async (address: string): Promise<Server | undefined> => {
+    try {
+        const { Id, ServerName } = JSON.parse(await load(`${address}/System/Info/Public`) ?? '{}') as { Id?: string, ServerName?: string };
+        return Id ? { Id, Name: ServerName || 'PipFlick', Address: address } : undefined;
+    } catch {
+        // Something else lives there
+        return undefined;
+    }
+};
 
 /** All at once, because a wrong one can take long to fail. The best of those that answer counts. */
 export const findAt = async (typed: string) => {

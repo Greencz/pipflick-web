@@ -5,7 +5,7 @@
 
 import { MESSAGE_START } from '../page';
 import { getShortAddress } from './addresses';
-import { exit, findNearby, KIND } from './platform';
+import { canFind, exit, findNearby, isOnePage, KIND } from './platform';
 import { findAt, forget, forgetLast, getKnown, getLast, probe, remember, type Server } from './servers';
 
 declare const __TV_TEXTS__: Record<string, Record<string, string>>;
@@ -14,9 +14,12 @@ declare const __TV_TEXTS__: Record<string, Record<string, string>>;
 const LOOK_AGAIN = 5000;
 /** A page that says nothing for so long does not know that it is in an app, or does not want to be shown inside another page. */
 const SILENT_AFTER = 25000;
-/** Back on the remote control: LG, Samsung, Escape of a keyboard, the Fire TVs. */
-const BACK_KEYS = [ 461, 10009, 27, 8 ];
+/** Back on the remote control: LG, Samsung, Escape of a keyboard, the Fire TVs, B on an Xbox. */
+const BACK_KEYS = [ 461, 10009, 27, 8, 196 ];
 const DIRECTIONS: Record<number, number> = { 37: -1, 38: -1, 39: 1, 40: 1 };
+/** An Xbox can say A, the cross and the stick in its own way, see src/scripts/keyboardNavigation.js */
+const GAMEPAD_A = 195;
+const GAMEPAD_KEYS: Record<number, number> = { 203: 38, 204: 40, 205: 37, 206: 39, 211: 38, 212: 40, 214: 37, 213: 39 };
 
 const texts = __TV_TEXTS__[/^cs\b/i.test(navigator.language) ? 'cs' : 'en-us'];
 const say = (key: string, value = '') => texts[key].replace('{0}', value);
@@ -67,6 +70,11 @@ const open = (server: Server) => {
     clearInterval(timer);
     closePage();
     const address = `${server.Address}/web/index.html?tvapp=${KIND}`;
+    if (isOnePage) {
+        root.hidden = true;
+        window.location.replace(address);
+        return;
+    }
     page = make('iframe');
     page.allow = 'autoplay; fullscreen; encrypted-media';
     page.src = address;
@@ -142,8 +150,12 @@ function showServers() {
     });
     nearby.append(make('h2', '', say('TvServersFound')), status);
     show(say('TvServersTitle'), say('TvServersHelp'), false, [
-        ...(rows.length ? [ make('h2', '', say('TvServersKnown')), ...rows ] : []), nearby, make('h2', '', say('TvServersElsewhere')), type
+        ...(rows.length ? [ make('h2', '', say('TvServersKnown')), ...rows ] : []),
+        ...(canFind ? [ nearby ] : []),
+        ...(canFind || rows.length ? [ make('h2', '', say('TvServersElsewhere')) ] : []),
+        type
     ]);
+    if (!canFind) return;
 
     const seen = new Set(known.map(({ Id }) => Id));
     findNearby(({ Id, Addresses }) => {
@@ -178,12 +190,17 @@ const move = (keyCode: number) => {
 
 document.addEventListener('keydown', e => {
     const isField = e.target instanceof HTMLInputElement;
-    if (BACK_KEYS.includes(e.keyCode) && !(isField && e.keyCode === 8)) {
+    const keyCode = GAMEPAD_KEYS[e.keyCode] ?? e.keyCode;
+    // In a field it brings the keyboard of the Xbox
+    if (keyCode === GAMEPAD_A && !isField) {
+        e.preventDefault();
+        (document.activeElement as HTMLElement).click();
+    } else if (BACK_KEYS.includes(e.keyCode) && !(isField && e.keyCode === 8)) {
         e.preventDefault();
         onBack();
-    } else if (DIRECTIONS[e.keyCode] && !(isField && (e.keyCode === 37 || e.keyCode === 39))) {
+    } else if (DIRECTIONS[keyCode] && !(isField && (keyCode === 37 || keyCode === 39))) {
         e.preventDefault();
-        move(e.keyCode);
+        move(keyCode);
     }
 });
 
@@ -202,6 +219,8 @@ window.addEventListener('message', ({ data, source }) => {
 // The TV gives the keys back to this page after its own menus
 window.addEventListener('focus', () => page?.contentWindow?.focus());
 
+// The app for Xbox comes back to this page with a word behind the #: somebody wants to choose, or the page did not open
 const last = getLast();
-if (last) void openOrWait(last);
+if (last && window.location.hash === '#gone') showGone(last);
+else if (last && window.location.hash !== '#servers') void openOrWait(last);
 else showServers();
