@@ -38,17 +38,21 @@ const getSelector = (element: HTMLElement) => {
     return address ? `a[href="${quote(address)}"]` : undefined;
 };
 
+/** Only what can be seen. A film page that was left stays in the document, and its buttons have the id of the film too. */
+const getAll = (selector: string | undefined, root: ParentNode): HTMLElement[] => {
+    const all: HTMLElement[] = focusManager.getFocusableElements(root);
+    return selector ? all.filter(i => i.matches(selector)) : all;
+};
+
 /** Enough to find the same thing again after the page was built anew. */
 export const getMark = (element: HTMLElement, root: ParentNode): Mark => {
     const selector = getSelector(element);
-    const all = selector ? Array.from(root.querySelectorAll(selector)) : focusManager.getFocusableElements(root);
-    return { selector, index: all.indexOf(element) };
+    return { selector, index: getAll(selector, root).indexOf(element) };
 };
 
 export const findMark = ({ selector, index }: Mark, root: ParentNode, isExact = false): HTMLElement | undefined => {
-    const all: HTMLElement[] = selector ? Array.from(root.querySelectorAll<HTMLElement>(selector)) : focusManager.getFocusableElements(root);
-    const element = all[index] ?? (selector && !isExact ? all[0] : undefined);
-    return element && focusManager.isCurrentlyFocusable(element) ? element : undefined;
+    const all = getAll(selector, root);
+    return all[index] ?? (selector && !isExact ? all[0] : undefined);
 };
 
 const getDistance = (a: Box, b: Box) => {

@@ -9,7 +9,7 @@ import { findMark, findNearest, getMark } from './tvFocus';
 
 const put = (html: string) => {
     document.body.innerHTML = html;
-    for (const element of document.querySelectorAll('body *')) Object.defineProperty(element, 'offsetParent', { get: () => document.body });
+    for (const element of document.querySelectorAll('body *')) Object.defineProperty(element, 'offsetParent', { get: () => element.closest('.hide') ? null : document.body });
 };
 const get = (id: string) => document.getElementById(id)!;
 
@@ -32,6 +32,13 @@ describe('what was chosen on a page', () => {
         const mark = getMark(document.querySelectorAll<HTMLElement>('[data-id="y"]')[1], document.body);
         put('<button class="card" data-id="y"></button>');
         expect(findMark(mark, document.body)).toBe(document.querySelector('[data-id="y"]'));
+    });
+
+    it('is not one of the buttons of a page that was left', () => {
+        put('<button class="card" data-id="y"></button>');
+        const mark = getMark(document.querySelector<HTMLElement>('.card')!, document.body);
+        put('<div class="hide"><button class="btnUserRating" data-id="y"></button></div><button class="card" data-id="y"></button>');
+        expect(findMark(mark, document.body, true)).toBe(document.querySelector('.card'));
     });
 
     it('waits for its own row while only another one is there', () => {
