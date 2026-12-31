@@ -1,0 +1,7 @@
+{
+    "name": "io.github.greencz.pipflick.finder",
+    "version": "1.0.0",
+    "description": "Finds a PipFlick in the same home",
+    "main": "index.js",
+    "license": "GPL-2.0-or-later"
+}

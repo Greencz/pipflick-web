@@ -1,3 +1,5 @@
+import { getShell, isPacked } from '../tvShell/page';
+
 /**
  * TVs with Android say only which model they are, never "TV". Names of sets, boxes and sticks.
  * A tablet looks the same otherwise, so nothing is guessed from what is missing.
@@ -299,7 +301,12 @@ export const detectBrowser = (userAgent = navigator.userAgent) => {
     browser.vidaa = normalizedUA.includes('vidaa');
     browser.web0s = isWeb0s(normalizedUA);
 
-    browser.tv = browser.ps4 || browser.vega || browser.xboxOne || isTv(normalizedUA);
+    // The apps for TVs say which one they are, because not every one of them can be told by its name
+    const shell = getShell();
+    browser.vega = browser.vega || shell === 'vega';
+    browser.xboxOne = browser.xboxOne || shell === 'xbox';
+
+    browser.tv = !!shell || isPacked() || browser.ps4 || browser.vega || browser.xboxOne || isTv(normalizedUA);
     browser.operaTv = browser.tv && normalizedUA.includes('opr/');
 
     browser.edgeUwp = (browser.edge || browser.edgeChromium) && (normalizedUA.includes('msapphost') || normalizedUA.includes('webview'));

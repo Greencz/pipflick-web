@@ -7,6 +7,7 @@ import globalize from '../lib/globalize';
 import profileBuilder from '../scripts/browserDeviceProfile';
 import { AppFeature } from 'constants/appFeature';
 import { LayoutMode } from 'constants/layoutMode';
+import { askShell, getShell } from 'tvShell/page';
 
 const appName = 'PipFlick';
 
@@ -304,6 +305,8 @@ function doExit() {
     try {
         if (window.NativeShell?.AppHost?.exit) {
             window.NativeShell.AppHost.exit();
+        } else if (askShell('exit')) {
+            // The app around this page closes itself
         } else if (browser.tizen) {
             tizen.application.getCurrentApplication().exit();
         } else if (browser.web0s) {
@@ -364,6 +367,9 @@ export const appHost = {
         if (window.NativeShell) {
             return window.NativeShell.AppHost.supports(command);
         }
+
+        // The app around this page knows how to do both
+        if (getShell() && [ AppFeature.Exit, AppFeature.MultiServer ].includes(command)) return true;
 
         return supportedFeatures.indexOf(command.toLowerCase()) !== -1;
     },

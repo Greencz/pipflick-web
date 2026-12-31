@@ -33,6 +33,8 @@ import { updateApiClientSdk } from 'utils/jellyfin-apiclient/compat';
 import { initializeServerConnections } from './scripts/serverNotifications';
 
 import RootApp from './RootApp';
+import { tellIfUnfit } from './tvShell/fit';
+import { askShell } from './tvShell/page';
 
 // Import the button webcomponent for use throughout the site
 // NOTE: This is a bit of a hack, files should ensure the component is imported before use
@@ -63,6 +65,9 @@ async function init() {
 version: ${__PACKAGE_JSON_VERSION__}
 commit: ${__COMMIT_SHA__}
 build: ${__JF_BUILD_VERSION__}`);
+
+    // A small app on a TV may be around this page and wait for it
+    askShell('ready');
 
     if (isFlexGapMissing()) enableFlexGap();
 
@@ -99,6 +104,7 @@ build: ${__JF_BUILD_VERSION__}`);
     await loadCoreDictionary();
     // Update localization on user changes
     Events.on(ServerConnections, 'localusersignedin', globalize.updateCurrentCulture);
+    Events.on(ServerConnections, 'localusersignedin', () => tellIfUnfit().catch(err => console.warn('[TvShell] the version of the server is not known', err)));
     Events.on(ServerConnections, 'localusersignedout', globalize.updateCurrentCulture);
     // Update sdk language on language changes
     Events.on(document, EventType.LANGUAGE_CHANGE, () => {

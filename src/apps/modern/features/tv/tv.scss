@@ -38,6 +38,35 @@
     border-radius: 0.6em;
 }
 
+/* A question over the whole screen: the frame inside of the row, because the list around it cuts off what stands out */
+.layout-tv .actionsheet-fullscreen {
+    background: radial-gradient(circle at 50% -20%, #341f5c, #1c1230 60%, #120b1a);
+
+    .actionSheetTitle {
+        font-weight: 800;
+        font-size: 2.6em;
+    }
+}
+
+.layout-tv .actionSheetScroller-tv {
+    min-width: 34vw;
+    padding: 0.2em;
+}
+
+.layout-tv .actionSheetMenuItem {
+    margin-bottom: 0.5em;
+    padding: 0.5em 0.8em;
+    border-radius: 1.1em;
+    background: #2f2144;
+    color: #f6f0ff;
+}
+
+.layout-tv button.actionSheetMenuItem:not(.card):focus {
+    background: #45325f !important;
+    color: #f6f0ff !important;
+    box-shadow: inset 0 0 0 0.24em var(--pf-tv-chosen) !important;
+}
+
 /* Posters with their name below: around the picture only, like all the others */
 .layout-tv a.poster:focus,
 .layout-tv button.poster:focus {

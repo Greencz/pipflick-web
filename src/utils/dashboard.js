@@ -18,6 +18,7 @@ import dialogHelper from '../components/dialogHelper/dialogHelper';
 import itemIdentifier from '../components/itemidentifier/itemidentifier';
 import { getLocationSearch } from './url.ts';
 import { queryClient } from './query/queryClient';
+import { askShell } from 'tvShell/page';
 
 export function getCurrentUser() {
     return window.ApiClient.getCurrentUser(false);
@@ -198,7 +199,7 @@ export function capabilities(host) {
 export function selectServer() {
     if (window.NativeShell && typeof window.NativeShell.selectServer === 'function') {
         window.NativeShell.selectServer();
-    } else {
+    } else if (!askShell('servers')) {
         navigate('selectserver');
     }
 }

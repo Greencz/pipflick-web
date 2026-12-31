@@ -49,6 +49,7 @@ import { getFirstSound, isPlayedByApp, offerToApp } from './appVideo';
 import Events from '../../utils/events.ts';
 import { includesAny } from '../../utils/container.ts';
 import { isHls } from '../../utils/mediaSource.ts';
+import { getShell } from 'tvShell/page';
 
 const NATIVE_UNSUPPORTED_SUBTITLE_CODECS = ['ssa', 'ass', 'pgssub', 'dvdsub', 'vobsub'];
 const ASS_SUBTITLE_CODECS = ['ssa', 'ass'];
@@ -2044,7 +2045,7 @@ export class HtmlVideoPlayer {
                     document.body.classList.add('hide-scroll');
 
                     // Enter fullscreen in the webOS browser to hide the top bar
-                    if (!window.NativeShell && browser.web0s && Screenfull.isEnabled) {
+                    if (!window.NativeShell && !getShell() && browser.web0s && Screenfull.isEnabled) {
                         Screenfull.request().then(() => {
                             this.forcedFullscreen = true;
                         });
@@ -2067,7 +2068,7 @@ export class HtmlVideoPlayer {
                 document.body.classList.add('hide-scroll');
 
                 // Enter fullscreen in the webOS browser to hide the top bar
-                if (!this.forcedFullscreen && !window.NativeShell && browser.web0s && Screenfull.isEnabled) {
+                if (!this.forcedFullscreen && !window.NativeShell && !getShell() && browser.web0s && Screenfull.isEnabled) {
                     Screenfull.request().then(() => {
                         this.forcedFullscreen = true;
                     });

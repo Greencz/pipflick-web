@@ -1,0 +1,7 @@
+{
+    "id": "io.github.greencz.pipflick.finder",
+    "description": "Finds a PipFlick in the same home",
+    "services": [
+        { "name": "io.github.greencz.pipflick.finder" }
+    ]
+}

@@ -1,0 +1,169 @@
+/* The first screen of the apps for LG, Fire TV (Vega) and Xbox. It looks like TvServers in the web client, see tvSignIn.scss */
+@font-face {
+    font-family: Outfit;
+    src: url(outfit.woff2) format("woff2");
+    font-weight: 100 900;
+}
+
+/* Czech and others */
+@font-face {
+    font-family: Outfit;
+    src: url(outfit-ext.woff2) format("woff2");
+    font-weight: 100 900;
+    unicode-range: U+0100-02BA, U+1E00-1EFF, U+20A0-20C0;
+}
+
+html,
+body {
+    height: 100%;
+    margin: 0;
+    background: #120b1a;
+    overflow: hidden;
+}
+
+iframe {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+#start {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: flex;
+    padding: 6.2vw 7.8vw 3vw;
+    overflow-y: auto;
+    background: radial-gradient(circle at 50% -20%, #341f5c, #1c1230 60%, #120b1a);
+    color: #f6f0ff;
+    font: 1.95vw/1.5 "Noto Sans", "LG Smart UI", sans-serif;
+    box-sizing: border-box;
+}
+
+.words {
+    flex-shrink: 0;
+    width: 34vw;
+    margin-right: 8vw;
+}
+
+.robins,
+.robin {
+    width: 10vw;
+    height: 10vw;
+    margin-bottom: 1.6vw;
+    background: url(robins.png) center / contain no-repeat;
+}
+
+.robin {
+    background-image: url(robin.png);
+}
+
+h1 {
+    margin: 0;
+    font: 800 4.2vw/1.1 Outfit, sans-serif;
+    letter-spacing: -0.015em;
+}
+
+p {
+    margin: 0;
+    color: #cdc0e0;
+}
+
+.words p {
+    padding-top: 2vw;
+}
+
+.list {
+    flex: 1;
+    min-width: 0;
+}
+
+h2 {
+    margin: 2.6vw 0 1vw;
+    color: #cdc0e0;
+    font-size: 1.95vw;
+    font-weight: 600;
+}
+
+.list > h2:first-child,
+.list > div:first-child > h2 {
+    margin-top: 1vw;
+}
+
+.row {
+    display: flex;
+    align-items: center;
+}
+
+button,
+input {
+    margin: 0 0 1.2vw;
+    border: 0;
+    outline: 0;
+    background: #2f2144;
+    color: inherit;
+    font: inherit;
+    box-sizing: border-box;
+}
+
+.choice,
+input {
+    display: block;
+    flex: 1;
+    min-width: 0;
+    width: 100%;
+    padding: 1.7vw 2.2vw;
+    border-radius: 2.2vw;
+    text-align: left;
+}
+
+.choice b,
+.choice span {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.choice b {
+    font-size: 2.2vw;
+}
+
+.choice span {
+    color: #cdc0e0;
+    font-size: 1.65vw;
+}
+
+.forget {
+    flex-shrink: 0;
+    margin-left: 1.2vw;
+    padding: 0.8em 1.5em;
+    border-radius: 3em;
+    background: #3a2a52;
+    font-size: 1.8vw;
+    font-weight: 600;
+}
+
+button:focus,
+input:focus {
+    background: #45325f;
+    box-shadow: 0 0 0 0.25vw #120b1a, 0 0 0 0.6vw #b794ff;
+}
+
+input::placeholder {
+    color: #cdc0e0;
+}
+
+.problem {
+    margin-bottom: 1.2vw;
+    color: #ffb3bd;
+}

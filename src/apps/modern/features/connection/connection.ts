@@ -1,5 +1,7 @@
+import { isPacked } from 'tvShell/page';
+
 /** Only good once PipFlick is really there: while it starts, it gives out its files already but nothing else. */
-const PING = '../health';
+const PING = 'health';
 /** A phone in a tunnel says nothing for a long time. */
 const PATIENCE = 6000;
 /** One request alone gets lost now and then, for example while the phone changes from Wi-Fi to mobile data. */
@@ -15,10 +17,16 @@ const sleep = (ms: number) => new Promise<void>(resolve => {
     setTimeout(resolve, ms);
 });
 
+/** Next to the page, or where the PipFlick is when the page lies in an app. */
+const getPing = () => {
+    const server = isPacked() && window.ApiClient?.serverAddress();
+    return server ? `${server.replace(/\/$/, '')}/${PING}` : new URL(`../${PING}`, document.baseURI).href;
+};
+
 const ping = async () => {
     try {
         const answer = await Promise.race([
-            fetch(new URL(PING, document.baseURI).href, { cache: 'no-store' }),
+            fetch(getPing(), { cache: 'no-store' }),
             sleep(PATIENCE)
         ]);
         return !!answer?.ok;
