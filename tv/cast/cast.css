@@ -1,0 +1,402 @@
+/* stylelint-disable no-descending-specificity -- what is on is said by the body, and the parts are far from each other */
+
+/* PipFlick on a TV that somebody sends a film to. Sizes are in parts of the width: some devices draw 1280 points, others 1920. */
+@font-face {
+    font-family: Outfit;
+    src: url(outfit.woff2) format("woff2");
+    font-weight: 100 900;
+}
+
+/* Czech and others */
+@font-face {
+    font-family: Outfit;
+    src: url(outfit-ext.woff2) format("woff2");
+    font-weight: 100 900;
+    unicode-range: U+0100-02BA, U+1E00-1EFF, U+20A0-20C0;
+}
+
+html,
+body {
+    height: 100%;
+    margin: 0;
+    background: #120b1a;
+    overflow: hidden;
+}
+
+body {
+    color: #f6f0ff;
+    font: 1.95vw/1.45 Roboto, "Noto Sans", sans-serif;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+h1,
+p {
+    margin: 0;
+}
+
+h1 {
+    font: 800 5vw/1.05 Outfit, sans-serif;
+    letter-spacing: -0.015em;
+}
+
+p {
+    color: #cdc0e0;
+}
+
+#film,
+#backdrop,
+#shade,
+#message,
+#about,
+#controls {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    box-sizing: border-box;
+}
+
+#film {
+    background: #000;
+    object-fit: contain;
+}
+
+body:not([data-view="film"]) #film,
+body.is-audio #film {
+    visibility: hidden;
+}
+
+/* The picture behind the words. Below it, the night of PipFlick */
+#shade {
+    background: radial-gradient(circle at 50% -20%, #341f5c, #1c1230 60%, #120b1a);
+}
+
+#backdrop {
+    z-index: 1;
+    background: center / cover no-repeat;
+}
+
+#backdrop:not([hidden]) + #shade {
+    z-index: 2;
+    background:
+        linear-gradient(90deg, rgba(27, 16, 49, 0.96) 0%, rgba(27, 16, 49, 0.8) 40%, rgba(27, 16, 49, 0.15) 85%),
+        linear-gradient(0deg, #120b1a 0%, rgba(18, 11, 26, 0) 45%);
+}
+
+body[data-view="film"]:not(.is-audio) #backdrop,
+body[data-view="film"]:not(.is-audio) #shade {
+    display: none;
+}
+
+/* Ready, the end, and when something does not work */
+#message {
+    z-index: 3;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 0 15vw 3vw;
+    text-align: center;
+}
+
+body[data-view="ready"] #message,
+body[data-view="end"] #message,
+body[data-view="failed"] #message {
+    display: flex;
+}
+
+.robin {
+    width: 17vw;
+    height: 17vw;
+    margin-bottom: 1.6vw;
+    background: url(robin.png) center / contain no-repeat;
+}
+
+#message h1 {
+    font-size: 5.6vw;
+}
+
+#message p {
+    margin-top: 1.4vw;
+    max-width: 52vw;
+    font-size: 2.2vw;
+}
+
+#message #message-detail {
+    padding: 0.5vw 1.6vw;
+    border-radius: 2vw;
+    background: #2f2144;
+    color: #f6f0ff;
+    font-size: 1.8vw;
+    overflow-wrap: anywhere;
+}
+
+/* What is coming, or what somebody looks at on the phone */
+#about {
+    z-index: 3;
+    display: none;
+    align-items: center;
+    padding: 4.8vw;
+}
+
+body[data-view="about"] #about,
+body[data-view="loading"] #about,
+body[data-view="film"].is-audio #about {
+    display: flex;
+}
+
+#about > div:last-child {
+    max-width: 50vw;
+}
+
+#cover {
+    display: none;
+    flex-shrink: 0;
+    width: 26vw;
+    height: 26vw;
+    margin-right: 4vw;
+    border-radius: 1.6vw;
+    background: #2f2144 center / cover no-repeat;
+}
+
+body.is-audio #cover {
+    display: block;
+}
+
+#line {
+    margin-top: 1vw;
+    font-size: 2.2vw;
+}
+
+#about-text {
+    display: -webkit-box;
+    margin-top: 1.6vw;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 5;
+}
+
+#about-status {
+    display: flex;
+    align-items: center;
+    margin-top: 3vw;
+    color: #ffe6a8;
+    font-size: 2.2vw;
+}
+
+#about-status::before,
+#busy {
+    width: 2.4vw;
+    height: 2.4vw;
+    margin-right: 1.2vw;
+    border: 0.35vw solid rgba(255, 230, 168, 0.25);
+    border-top-color: #ffe6a8;
+    border-radius: 50%;
+    box-sizing: border-box;
+    animation: turn 1s linear infinite;
+    content: "";
+}
+
+#busy {
+    position: fixed;
+    z-index: 6;
+    top: 50%;
+    left: 50%;
+    display: none;
+    width: 6vw;
+    height: 6vw;
+    margin: -3vw;
+    border-width: 0.6vw;
+}
+
+body[data-view="film"].is-busy #busy {
+    display: block;
+}
+
+@keyframes turn {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* Over the film: the title above, how far it is below */
+#controls {
+    z-index: 4;
+    display: none;
+    flex-direction: column;
+    justify-content: space-between;
+    background: linear-gradient(180deg, rgba(16, 10, 26, 0.75) 0%, rgba(16, 10, 26, 0) 26%, rgba(16, 10, 26, 0) 58%, rgba(16, 10, 26, 0.9) 100%);
+    opacity: 0;
+    transition: opacity 0.3s;
+}
+
+body[data-view="film"] #controls {
+    display: flex;
+}
+
+body.is-awake #controls,
+body.is-paused #controls,
+body.is-audio #controls {
+    opacity: 1;
+}
+
+body.is-audio #controls {
+    background: none;
+}
+
+body.is-audio #controls header {
+    visibility: hidden;
+}
+
+#controls header {
+    padding: 3.4vw 4.8vw 0;
+    text-shadow: 0 0.1vw 0.6vw rgba(0, 0, 0, 0.7);
+}
+
+#film-title {
+    display: block;
+    font: 700 2.9vw/1.2 Outfit, sans-serif;
+}
+
+#film-line {
+    color: #e3d8f3;
+}
+
+#controls footer {
+    padding: 0 4.8vw 3.8vw;
+}
+
+#state {
+    display: flex;
+    align-items: center;
+    margin-bottom: 1.4vw;
+    font: 700 2.6vw/1 Outfit, sans-serif;
+}
+
+#state::before {
+    width: 0.65vw;
+    height: 2.2vw;
+    margin-right: 1.3vw;
+    border: solid #ffe6a8;
+    border-width: 0 0.65vw;
+    content: "";
+}
+
+#times {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 0.7vw;
+    font-variant-numeric: tabular-nums;
+}
+
+#left {
+    margin-left: auto;
+}
+
+#bar {
+    height: 0.65vw;
+    overflow: hidden;
+    border-radius: 0.4vw;
+    background: rgba(255, 255, 255, 0.28);
+}
+
+#done {
+    height: 100%;
+    background: #b794ff;
+    transform: scaleX(0);
+    transform-origin: 0 50%;
+}
+
+/* Subtitles, as in the player of the web client (htmlVideoPlayer/style.scss) */
+#subtitles {
+    position: fixed;
+    z-index: 5;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    padding: 2.7vw 0 4.2vw;
+    font-size: 2.125vw;
+    text-align: center;
+    transition: padding-bottom 0.3s;
+}
+
+body[data-view="film"]:not(.is-audio) #subtitles {
+    display: flex;
+}
+
+/* They make room for the time */
+body.is-awake #subtitles {
+    padding-bottom: 9.5vw;
+}
+
+body.is-paused #subtitles {
+    padding-bottom: 13.5vw;
+}
+
+/* What is left of the height stands above and below the text, so that it never leaves the picture */
+#subtitles::before,
+#subtitles::after {
+    flex: calc(100 - var(--height, 0)) 1 0;
+    content: "";
+}
+
+#subtitles::after {
+    flex-grow: var(--height, 0);
+}
+
+#subtitles > div {
+    max-width: 80%;
+    padding: 0.1em 0.4em;
+    border-radius: 0.15em;
+    line-height: 1.35;
+    white-space: pre-line;
+    text-wrap: balance;
+}
+
+/* What comes next, shortly before the end */
+#next {
+    position: fixed;
+    z-index: 5;
+    right: 4.8vw;
+    bottom: 12vw;
+    display: flex;
+    align-items: center;
+    width: 34vw;
+    padding: 1.2vw;
+    border-radius: 1.8vw;
+    background: rgba(47, 33, 68, 0.95);
+    box-sizing: border-box;
+}
+
+#next-picture {
+    flex-shrink: 0;
+    width: 12.4vw;
+    height: 7vw;
+    margin-right: 1.6vw;
+    border-radius: 1vw;
+    background: #45325f center / cover no-repeat;
+}
+
+#next span {
+    display: block;
+    color: #cdc0e0;
+    font-size: 1.65vw;
+}
+
+#next b {
+    display: -webkit-box;
+    overflow: hidden;
+    font-size: 1.95vw;
+    line-height: 1.25;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}

@@ -9,7 +9,7 @@ import React, { FC, useEffect, useState } from 'react';
 import { useBackToClose } from 'hooks/useBackToClose';
 import globalize from 'lib/globalize';
 import { playbackManager } from 'components/playback/playbackmanager';
-import { pluginManager } from 'components/pluginManager';
+import { getCastNote } from 'plugins/chromecastPlayer/castNote';
 import type { PlayTarget } from 'types/playTarget';
 
 import PlayTargetIcon from '../../PlayTargetIcon';
@@ -26,8 +26,7 @@ const RemotePlayMenu: FC<RemotePlayMenuProps> = ({
     onMenuClose
 }) => {
     useBackToClose(open, onMenuClose);
-    // TODO: Add other checks for support (Android app, secure context, etc)
-    const isChromecastPluginLoaded = !!pluginManager.plugins.find(plugin => plugin.id === 'chromecast');
+    const castNote = getCastNote();
 
     const [ playbackTargets, setPlaybackTargets ] = useState<PlayTarget[]>([]);
 
@@ -67,18 +66,18 @@ const RemotePlayMenu: FC<RemotePlayMenuProps> = ({
             open={open}
             onClose={onMenuClose}
         >
-            {!isChromecastPluginLoaded && (
-                <MenuItem disabled>
+            {castNote && (
+                <MenuItem disabled sx={{ maxWidth: '22em', whiteSpace: 'normal', '&.Mui-disabled': { opacity: 1 } }}>
                     <ListItemIcon>
                         <Warning />
                     </ListItemIcon>
                     <ListItemText>
-                        {globalize.translate('GoogleCastUnsupported')}
+                        {castNote}
                     </ListItemText>
                 </MenuItem>
             )}
 
-            {!isChromecastPluginLoaded && playbackTargets.length > 0 && (
+            {castNote && playbackTargets.length > 0 && (
                 <Divider />
             )}
 
@@ -99,7 +98,7 @@ const RemotePlayMenu: FC<RemotePlayMenuProps> = ({
                 </MenuItem>
             ))}
 
-            {isChromecastPluginLoaded && playbackTargets.length === 0 && (
+            {!castNote && playbackTargets.length === 0 && (
                 <MenuItem disabled>
                     <ListItemText>
                         {globalize.translate('NoCastTargets')}

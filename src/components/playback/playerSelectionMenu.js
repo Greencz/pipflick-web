@@ -3,7 +3,7 @@ import Events from '../../utils/events.ts';
 import browser from '../../scripts/browser';
 import loading from '../loading/loading';
 import { playbackManager } from '../playback/playbackmanager';
-import { pluginManager } from '../pluginManager';
+import { getCastNote } from '../../plugins/chromecastPlayer/castNote';
 import { appRouter } from '../router/appRouter';
 import globalize from '../../lib/globalize';
 import { appHost } from '../apphost';
@@ -101,12 +101,8 @@ export function show(button) {
                 menuOptions.enableHistory = false;
             }
 
-            // Add message when Google Cast is not supported
-            const isChromecastPluginLoaded = !!pluginManager.plugins.find(plugin => plugin.id === 'chromecast');
-            // TODO: Add other checks for support (Android app, secure context, etc)
-            if (!isChromecastPluginLoaded) {
-                menuOptions.text = `(${globalize.translate('GoogleCastUnsupported')})`;
-            }
+            const castNote = getCastNote();
+            if (castNote) menuOptions.text = castNote;
 
             actionsheet.show(menuOptions).then(function (id) {
                 const target = targets.filter(function (t) {

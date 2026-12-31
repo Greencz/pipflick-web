@@ -98,7 +98,7 @@ function updateNowPlayingInfo(context, state, serverId) {
         '';
     if (item) {
         const nowPlayingServerId = (item.ServerId || serverId);
-        if (item.Type == 'AudioBook' || item.Type == 'Audio' || item.MediaStreams[0].Type == 'Audio') {
+        if (item.Type == 'AudioBook' || item.Type == 'Audio' || item.MediaStreams?.[0]?.Type == 'Audio') {
             let artistsSeries = '';
             let albumName = '';
             if (item.Artists != null) {
@@ -285,8 +285,8 @@ export default function () {
         buttonVisible(context.querySelector('.btnNextTrack'), item != null);
         buttonVisible(context.querySelector('.btnPreviousTrack'), item != null);
         if (layoutManager.mobile) {
-            const playingVideo = playbackManager.isPlayingVideo() && item !== null;
-            const playingAudio = !playbackManager.isPlayingVideo() && item !== null;
+            const playingVideo = playbackManager.isPlayingVideo() && item != null;
+            const playingAudio = !playbackManager.isPlayingVideo() && item != null;
             const playingAudioBook = playingAudio && item.Type == 'AudioBook';
             buttonVisible(context.querySelector('.btnRepeat'), playingAudio && !playingAudioBook);
             buttonVisible(context.querySelector('.btnShuffleQueue'), playingAudio && !playingAudioBook);

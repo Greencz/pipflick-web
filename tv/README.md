@@ -10,6 +10,7 @@ What lies here turns it into apps for the stores of the makers. Android TV, Goog
 | Samsung, Tizen 6 (2021) and newer | the whole web client, because Samsung wants it inside | `tizen package` |
 | Xbox One, Series S and X | the first screen, and a small app in C# around it (`tv/xbox`) | Visual Studio, or GitHub |
 | Fire TV with Vega | the first screen | in the app around it |
+| Google Cast | a page that the TV opens when a phone or computer sends a film | any `https` address |
 
 The first screen (`src/tvShell/start`) asks once which PipFlick to open, and from then on the same one opens by itself. The page of
 the server then runs inside of it, so it is always of the same version as the server. `src/tvShell/page.ts` says how the two talk.
@@ -20,7 +21,7 @@ at home have none. The app for Samsung can be of another version than the server
 
     npm ci
     npm run build:production              # only Samsung needs it
-    node tv/build.mjs lg samsung          # makes tv/out/lg and tv/out/samsung
+    node tv/build.mjs lg samsung cast     # makes tv/out/lg, tv/out/samsung and tv/out/cast
 
 LG, with `npm i -g @webos-tools/cli`:
 
@@ -58,3 +59,23 @@ Xbox, on Windows with Visual Studio 2022 and its part for UWP. The workflow "Pip
   next to `load`: ask over UDP on port 7359 as `tv/lg/service/finder.js` does, and hand every answer to `findNearby` in
   `src/tvShell/start/platform.ts`, where `canFind` hides that part of the first screen today.
 - The frame rate, HDR and the part for the web client follow [jellyfin-xbox](https://github.com/jellyfin/jellyfin-xbox) (GPL-2.0).
+
+## Google Cast
+
+`tv/cast` is the page on the TV when somebody sends a film to it. `src/plugins/chromecastPlayer` is the other end, in the web client and
+in the app for Android. Both speak the language of [jellyfin-chromecast](https://github.com/jellyfin/jellyfin-chromecast), so this page
+also works with Jellyfin, and its page with PipFlick. What a device can play (`deviceProfile.ts`, `codecSupport.ts` and their tests)
+is taken from there, GPL-2.0-or-later like this repository. The rest is written for PipFlick.
+
+Google opens only pages it knows. [How to register it](cast/REGISTER.md).
+
+**The page needs `https`, the PipFlick behind it does not.** Google wants `https` for the page once it is published, and
+[allows `http`](https://developers.google.com/cast/docs/registration) for what it loads. Cast devices have an exception for that in
+their browser, and they may ask addresses at home. What does not work:
+
+- `https` with a certificate you made yourself: the device refuses it, and nobody can tell it otherwise.
+- An address that only the phone or computer knows, for example over a VPN. The TV opens the same address by itself.
+- Sending from Chrome on a computer when PipFlick is opened over `http`: Chrome offers Cast only to pages with `https` or on the same
+  computer. The app for Android has no such limit.
+
+The key of the account comes with every message. The page keeps it only in memory and writes it nowhere.

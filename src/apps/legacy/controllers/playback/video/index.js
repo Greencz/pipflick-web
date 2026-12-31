@@ -504,7 +504,15 @@ export default function (view) {
     }
 
     function onPlayerChange() {
-        bindToPlayer(playbackManager.getCurrentPlayer());
+        const player = playbackManager.getCurrentPlayer();
+        if (player && !player.isLocalPlayer) {
+            // The film goes on somewhere else, for example on a TV. No picture is left here, and leaving must not stop it there
+            view.removeEventListener('viewbeforehide', onViewHideStopPlayback);
+            releaseCurrentPlayer();
+            appRouter.back(true).then(() => appRouter.showNowPlaying());
+            return;
+        }
+        bindToPlayer(player);
     }
 
     function onStateChanged(event, state) {

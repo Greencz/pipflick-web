@@ -177,7 +177,7 @@ export default tseslint.config(
 
     // Config files use node globals
     {
-        ignores: [ 'src' ],
+        ignores: [ 'src', 'tv/cast' ],
         languageOptions: {
             globals: {
                 ...globals.node
@@ -200,7 +200,8 @@ export default tseslint.config(
     // App files
     {
         files: [
-            'src/**/*.{js,jsx,ts,tsx}'
+            'src/**/*.{js,jsx,ts,tsx}',
+            'tv/cast/**/*.ts'
         ],
         languageOptions: {
             parserOptions: {

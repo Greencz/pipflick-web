@@ -66,6 +66,13 @@ const PLAYER_STATE = {
 
 const messageNamespace = 'urn:x-cast:com.connectsdk';
 
+/** Codes of the receiver to texts: a title, and with `Help` what to do. The TV shows the same ones. */
+const ERROR_WORDS = {
+    NotAllowed: 'CastRefused',
+    refused: 'CastRefused',
+    RateLimitExceeded: 'CastTooMany'
+};
+
 class CastPlayer {
     constructor() {
         /* device variables */
@@ -169,13 +176,14 @@ class CastPlayer {
         }
 
         if (message.type === 'playbackerror') {
-            const errorCode = message.data;
+            // Jellyfin's receivers have the code in `message`
+            const words = ERROR_WORDS[message.data || message.message] || 'CastFailed';
             setTimeout(function () {
-                alertText(globalize.translate('MessagePlaybackError' + errorCode), globalize.translate('HeaderPlaybackError'));
+                alertText(globalize.translate(words + 'Help'), globalize.translate(words));
             }, 300);
         } else if (message.type === 'connectionerror') {
             setTimeout(function () {
-                alertText(globalize.translate('MessageChromecastConnectionError'), globalize.translate('HeaderError'));
+                alertText(globalize.translate('CastUnreachableHelp'), globalize.translate('CastUnreachable'));
             }, 300);
         } else if (message.type) {
             Events.trigger(this, message.type, [message.data]);
@@ -358,7 +366,8 @@ class CastPlayer {
             serverAddress: serverLocalAddress,
             serverId: apiClient.serverId(),
             serverVersion: apiClient.serverVersion(),
-            receiverName: receiverName
+            receiverName: receiverName,
+            language: globalize.getCurrentLocale()
         });
 
         console.debug('[chromecastPlayer] message{' + message.command + '; ' + serverAddress + ' -> ' + serverLocalAddress + '}');
@@ -369,10 +378,13 @@ class CastPlayer {
         }
 
         if (message.options?.items) {
+            const { look } = subtitleLookStore.getState();
+            // Jellyfin's receivers know the first one, PipFlick's the second one
             message.subtitleAppearance = {
                 ...userSettings.getSubtitleAppearanceSettings(),
-                ...toJellyfin(subtitleLookStore.getState().look)
+                ...toJellyfin(look)
             };
+            message.subtitleLook = look;
             message.subtitleBurnIn = appSettings.get('subtitleburnin') || '';
         }
 
@@ -628,14 +640,17 @@ class ChromecastPlayer {
     /*
      * Cast button handling: select and connect to chromecast receiver
      */
-    tryPair() {
+    tryPair(target) {
         const castPlayer = this._castPlayer;
 
         if (castPlayer.deviceState !== DEVICE_STATE.ACTIVE && castPlayer.isInitialized) {
-            return new Promise(function (resolve, reject) {
+            return new Promise((resolve, reject) => {
                 _currentResolve = resolve;
                 _currentReject = reject;
                 castPlayer.launchApp();
+            }).then(() => {
+                // The browser asks which TV only now
+                if (target) target.deviceName = this.getCurrentTargetInfo().deviceName;
             });
         } else {
             _currentResolve = null;
@@ -656,22 +671,13 @@ class ChromecastPlayer {
 
     // This is a privately used method
     getCurrentTargetInfo() {
-        let appName = null;
-
-        const castPlayer = this._castPlayer;
-
-        if (castPlayer.session?.receiver?.friendlyName) {
-            appName = castPlayer.session.receiver.friendlyName;
-        }
-
         return {
-            name: PlayerName,
+            name: globalize.translate('CastTarget'),
             id: PlayerName,
             playerName: PlayerName,
             playableMediaTypes: ['Audio', 'Video'],
             isLocalPlayer: false,
-            appName: PlayerName,
-            deviceName: appName,
+            deviceName: this._castPlayer.session?.receiver?.friendlyName,
             deviceType: 'cast',
             supportedCommands: [
                 'VolumeUp',

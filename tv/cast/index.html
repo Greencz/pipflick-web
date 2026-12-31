@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <title>PipFlick</title>
+    <link rel="stylesheet" href="cast.css">
+    <script src="https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js"></script>
+</head>
+<body data-view="ready">
+    <video id="film" class="castMediaElement"></video>
+    <div id="backdrop" hidden></div>
+    <div id="shade"></div>
+    <div id="subtitles"><div hidden></div></div>
+
+    <main id="message">
+        <div class="robin"></div>
+        <h1 id="message-title"></h1>
+        <p id="message-help"></p>
+        <p id="message-detail" hidden></p>
+    </main>
+
+    <section id="about">
+        <div id="cover" hidden></div>
+        <div>
+            <h1 id="title"></h1>
+            <p id="line"></p>
+            <p id="about-text" hidden></p>
+            <p id="about-status" hidden></p>
+        </div>
+    </section>
+
+    <section id="controls">
+        <header>
+            <b id="film-title"></b>
+            <span id="film-line"></span>
+        </header>
+        <footer>
+            <div id="state" hidden></div>
+            <div id="times"><span id="time">0:00</span><span id="left"></span></div>
+            <div id="bar"><div id="done"></div></div>
+        </footer>
+    </section>
+
+    <aside id="next" hidden>
+        <div id="next-picture"></div>
+        <div>
+            <span id="next-when"></span>
+            <b id="next-title"></b>
+        </div>
+    </aside>
+
+    <div id="busy"></div>
+    <script src="cast.js"></script>
+</body>
+</html>
