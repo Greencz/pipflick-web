@@ -1,0 +1,196 @@
+/* Everything counts from the width of the screen, see tv.scss. No gap between flex items: sets from 2020 don't know it */
+.layout-tv .tvSignIn,
+.layout-tv .tvServers {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    padding: 6.2vw 7.8vw 3vw;
+    overflow-y: auto;
+    color: #f6f0ff;
+    font-size: 1.95vw;
+    line-height: 1.5;
+    box-sizing: border-box;
+
+    h1 {
+        margin: 0;
+        font-size: 4.2vw;
+        font-weight: 800;
+        letter-spacing: -0.015em;
+        line-height: 1.1;
+    }
+
+    p {
+        margin: 0;
+        color: #cdc0e0;
+    }
+}
+
+.tvSignIn-ways {
+    display: flex;
+    margin-top: 4vw;
+}
+
+.tvSignIn-scan {
+    flex-shrink: 0;
+    width: 26.6vw;
+    margin-right: 5.5vw;
+    padding: 2.4vw;
+    border-radius: 2.2vw;
+    background: #fff;
+    text-align: center;
+    box-sizing: border-box;
+}
+
+.tvSignIn-scanText {
+    margin-top: 1.2vw;
+    color: #1d0d28;
+    font-size: 1.75vw;
+    font-weight: 600;
+}
+
+.tvSignIn-qr {
+    height: 21.8vw;
+
+    svg {
+        width: 100%;
+        height: 100%;
+    }
+}
+
+.tvSignIn-type {
+    flex: 1;
+    min-width: 0;
+}
+
+.tvSignIn-code {
+    margin: 0.6vw 0 1vw;
+    color: #ffe6a8;
+    font-size: 6.9vw;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.11em;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.tvSignIn-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    margin-top: 2.6vw;
+}
+
+.tvSignIn-button {
+    flex-shrink: 0;
+    margin: 0 1.4vw 1vw 0;
+    padding: 0.8em 1.5em;
+    border: 0;
+    border-radius: 3em;
+    background: #3a2a52;
+    color: #f6f0ff;
+    font: inherit;
+    font-size: 1.8vw;
+    font-weight: 600;
+    line-height: 1.2;
+    cursor: pointer;
+}
+
+.layout-tv .tvServers {
+    display: flex;
+}
+
+.tvServers-words {
+    flex-shrink: 0;
+    width: 34vw;
+    margin-right: 8vw;
+}
+
+.tvServers-help {
+    padding-top: 2vw;
+}
+
+.tvServers-robins {
+    width: 10vw;
+    height: 10vw;
+    margin-bottom: 1.6vw;
+    background: url(../../../../../branding/images/icon-together.png) center / contain no-repeat;
+}
+
+.tvServers-list {
+    flex: 1;
+    min-width: 0;
+
+    h2 {
+        margin: 2.6vw 0 1vw;
+        color: #cdc0e0;
+        font-size: 1.95vw;
+        font-weight: 600;
+
+        &:first-child {
+            margin-top: 1vw;
+        }
+    }
+}
+
+.tvServers-row {
+    display: flex;
+    align-items: center;
+    margin-bottom: 1.2vw;
+
+    .tvSignIn-button {
+        margin: 0 0 0 1.2vw;
+    }
+}
+
+.tvServers-choice {
+    flex: 1;
+    min-width: 0;
+    padding: 1.7vw 2.2vw;
+    border: 0;
+    border-radius: 2.2vw;
+    background: #2f2144;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+
+    b,
+    span {
+        display: block;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    b {
+        font-size: 2.2vw;
+    }
+
+    span {
+        color: #cdc0e0;
+        font-size: 1.65vw;
+    }
+}
+
+/* Name and password, or an address: large enough to read from the sofa */
+.layout-tv #loginPage > div,
+.layout-tv .addServerForm {
+    width: 44vw;
+    max-width: none;
+    font-size: 1.8vw;
+}
+
+.layout-tv #loginPage .loginRobins {
+    width: 8vw;
+    height: 8vw;
+}
+
+.layout-tv #loginPage .loginLogo {
+    display: none;
+}
+
+.layout-tv #loginPage .loginTitle,
+.layout-tv .addServerForm h1 {
+    font-size: 2.8vw;
+}

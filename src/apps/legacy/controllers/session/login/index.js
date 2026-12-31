@@ -17,11 +17,13 @@ import 'elements/emby-checkbox/emby-checkbox';
 import Dashboard from 'utils/dashboard';
 import toast from 'components/toast/toast';
 import { isInvitationPath } from 'apps/modern/features/watchTogether/invitations/address';
+import inputManager from 'scripts/inputManager';
 import dialogHelper from 'components/dialogHelper/dialogHelper';
 import baseAlert from 'components/alert';
 import { getDefaultPicture } from 'branding/defaultPicture';
 
 import './login.scss';
+import 'apps/modern/features/tv/signIn/tvSignIn.scss';
 
 const domPurify = createDOMPurify();
 domPurify.setConfig({
@@ -119,6 +121,15 @@ function authenticateQuickConnect(apiClient, targetUrl) {
     });
 }
 
+/** The same thing for a TV, which shows its code at once instead of a list of people. */
+function getQuickConnectServer(apiClient) {
+    const ask = (type, url) => apiClient.ajax({ type, url: apiClient.getUrl(url), dataType: 'json' }, true);
+    return {
+        initiate: () => ask('POST', 'QuickConnect/Initiate'),
+        check: secret => ask('GET', `QuickConnect/Connect?Secret=${encodeURIComponent(secret)}`)
+    };
+}
+
 function onLoginSuccessful(id, accessToken, apiClient, url) {
     Dashboard.onServerChanged(id, accessToken, apiClient);
     Dashboard.navigate(url || 'home');
@@ -214,6 +225,60 @@ export default function (view, params) {
     // Says nothing about the group, because nobody has signed in yet
     view.querySelector('.loginInvitation').classList.toggle('hide', !isInvitationPath(getTargetUrl()));
 
+    // Only on a TV: the code that is signed in with the phone lies over the rest of this page
+    let hideTvSignIn;
+    let isPasswordWanted = false;
+    let canUsePhone = false;
+
+    function closeTvSignIn() {
+        hideTvSignIn?.();
+        hideTvSignIn = undefined;
+        view.querySelector('.padded-bottom-page').classList.remove('hide');
+    }
+
+    function openPassword() {
+        isPasswordWanted = true;
+        closeTvSignIn();
+        import('components/autoFocuser').then(({ default: autoFocuser }) => autoFocuser.autoFocus(view));
+    }
+
+    function openTvSignIn() {
+        const apiClient = getApiClient();
+        isPasswordWanted = false;
+        import('apps/modern/features/tv/signIn').then(({ showTvSignIn }) => {
+            if (hideTvSignIn || isPasswordWanted || view.classList.contains('hide')) return;
+            view.querySelector('.padded-bottom-page').classList.add('hide');
+            hideTvSignIn = showTvSignIn(view, {
+                server: getQuickConnectServer(apiClient),
+                serverAddress: apiClient.serverAddress(),
+                onApproved: secret => {
+                    apiClient.quickConnect(secret).then(result => {
+                        onLoginSuccessful(result.User.Id, result.AccessToken, apiClient, getTargetUrl());
+                    }).catch(err => {
+                        console.error('[LoginPage] could not sign in with the phone', err);
+                        closeTvSignIn();
+                        openTvSignIn();
+                    });
+                },
+                onPassword: openPassword,
+                onSwitchedOff: () => {
+                    canUsePhone = false;
+                    view.querySelector('.btnQuick').classList.add('hide');
+                    openPassword();
+                },
+                onOther: appHost.supports(AppFeature.MultiServer) ? () => Dashboard.selectServer() : undefined
+            });
+            view.querySelector('.tvSignIn-button').focus();
+        }).catch(err => console.error('[LoginPage] could not show the code', err));
+    }
+
+    // Back from the password is the code again, and not out of the app
+    function onCommand(e) {
+        if (e.detail.command !== 'back' || !canUsePhone || !isPasswordWanted) return;
+        e.preventDefault();
+        openTvSignIn();
+    }
+
     // Somebody is writing a name already, so an answer that comes late leaves the form alone
     let isNameWanted = false;
 
@@ -261,7 +326,8 @@ export default function (view, params) {
     });
     view.querySelector('.btnCancel').addEventListener('click', showVisualForm);
     view.querySelector('.btnQuick').addEventListener('click', function () {
-        authenticateQuickConnect(getApiClient(), getTargetUrl());
+        if (layoutManager.tv) openTvSignIn();
+        else authenticateQuickConnect(getApiClient(), getTargetUrl());
         return false;
     });
     view.querySelector('.btnManual').addEventListener('click', function () {
@@ -277,6 +343,8 @@ export default function (view, params) {
         isNameWanted = false;
         loading.show();
         libraryMenu.setTransparentMenu(true);
+        isPasswordWanted = false;
+        inputManager.on(view, onCommand);
 
         if (!appHost.supports(AppFeature.MultiServer)) {
             view.querySelector('.btnSelectServer').classList.add('hide');
@@ -288,6 +356,11 @@ export default function (view, params) {
             .then(enabled => {
                 if (enabled === true) {
                     view.querySelector('.btnQuick').classList.remove('hide');
+                    if (layoutManager.tv) {
+                        canUsePhone = true;
+                        view.querySelector('.btnQuick span').textContent = globalize.translate('TvSignInTitle');
+                        openTvSignIn();
+                    }
                 }
             })
             .catch(() => {
@@ -328,6 +401,8 @@ export default function (view, params) {
         });
     });
     view.addEventListener('viewhide', function () {
+        inputManager.off(view, onCommand);
+        closeTvSignIn();
         libraryMenu.setTransparentMenu(false);
     });
 }

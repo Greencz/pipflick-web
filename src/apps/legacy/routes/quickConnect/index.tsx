@@ -12,7 +12,11 @@ import { useApi } from 'hooks/useApi';
 import { useUsers } from 'hooks/useUsers';
 import globalize from 'lib/globalize';
 
+import ApproveTv from './ApproveTv';
+
 import './quickConnect.scss';
+
+const CODE = /^\d{6}$/;
 
 const QuickConnectPage: FC = () => {
     const { api, user } = useApi();
@@ -25,6 +29,9 @@ const QuickConnectPage: FC = () => {
     const [ code, setCode ] = useState(searchParams.get('code') ?? '');
     const [ error, setError ] = useState<string>();
     const [ success, setSuccess ] = useState(false);
+    const scannedCode = searchParams.get('code') ?? '';
+    const [ isFormWanted, setFormWanted ] = useState(false);
+    const onOther = useCallback(() => setFormWanted(true), []);
 
     const onCodeChange = useCallback((event: React.ChangeEvent<HTMLInputElement>) => {
         setCode(event.currentTarget.value);
@@ -74,7 +81,9 @@ const QuickConnectPage: FC = () => {
             shouldAutoFocus
         >
             <div className='padded-left padded-right padded-bottom-page'>
-                <form onSubmit={onSubmitCode}>
+                {CODE.test(scannedCode) && !isFormWanted ? (
+                    <ApproveTv key={scannedCode} code={scannedCode} onOther={user?.Policy?.IsAdministrator ? onOther : undefined} />
+                ) : (<form onSubmit={onSubmitCode}>
                     <div className='verticalSection'>
                         <h2 className='sectionTitle'>
                             {globalize.translate('QuickConnect')}
@@ -142,7 +151,7 @@ const QuickConnectPage: FC = () => {
                             </>
                         )}
                     </div>
-                </form>
+                </form>)}
             </div>
         </Page>
     );

@@ -19,6 +19,7 @@ import 'elements/emby-button/emby-button';
 import Dashboard from 'utils/dashboard';
 import alert from 'components/alert';
 import { getDefaultBackgroundClass } from 'components/cardbuilder/utils/builder';
+import 'apps/modern/features/tv/signIn/tvSignIn.scss';
 import { ConnectionState, ServerConnections } from 'lib/jellyfin-apiclient';
 
 const enableFocusTransform = !browser.slow && !browser.edge;
@@ -182,11 +183,28 @@ export default function (view, params) {
 
     function onServersRetrieved(result) {
         servers = result;
-        renderSelectServerItems(view, result);
-
         if (layoutManager.tv) {
-            focusManager.autoFocus(view);
+            showTvServers(result);
+        } else {
+            renderSelectServerItems(view, result);
         }
+    }
+
+    let hideTvServers;
+
+    function showTvServers(list) {
+        import('apps/modern/features/tv/signIn').then(tv => {
+            loading.hide();
+            hideTvServers?.();
+            view.querySelector('.margin-auto-y').classList.add('hide');
+            hideTvServers = tv.showTvServers(view, {
+                servers: list,
+                onChoose: connectToServer,
+                onForget: deleteServer,
+                onAddress: () => appRouter.show('addserver')
+            });
+            focusManager.autoFocus(view);
+        }).catch(err => console.error('[selectServer] could not show the list', err));
     }
 
     function loadServers() {
