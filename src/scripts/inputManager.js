@@ -1,11 +1,21 @@
 import { appHost } from 'components/apphost';
 import focusManager from 'components/focusManager';
+import layoutManager from 'components/layoutManager';
 import { playbackManager } from 'components/playback/playbackmanager';
 import { appRouter } from 'components/router/appRouter';
 import { AppFeature } from 'constants/appFeature';
 import dom from 'utils/dom';
 
 let lastInputTime = new Date().getTime();
+
+/** Back closes the window on top first. It knows Escape, and what is in the history about it goes with it. */
+function closeTopModal() {
+    const modal = layoutManager.tv && focusManager.getTopModal();
+    if (!modal) return false;
+    const target = modal.contains(document.activeElement) ? document.activeElement : modal;
+    target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }));
+    return true;
+}
 
 export function notify() {
     lastInputTime = new Date().getTime();
@@ -110,6 +120,7 @@ export function handleCommand(commandName, options) {
             appRouter.showSettings();
         },
         'back': () => {
+            if (closeTopModal()) return;
             if (appRouter.canGoBack()) {
                 appRouter.back();
             } else if (appHost.supports(AppFeature.Exit)) {

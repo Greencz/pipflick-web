@@ -53,4 +53,25 @@ describe('Browser', () => {
         expect(browser.tizen).toBeFalsy();
         expect(browser.tv).toBeFalsy();
     });
+
+    it('should identify TVs with Android, which only say their model', () => {
+        const agents = [
+            'Mozilla/5.0 (Linux; Android 10; BRAVIA 4K VH22 Build/QTG3.200305.006.S292; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/120.0.6099.144 Mobile Safari/537.36',
+            'Mozilla/5.0 (Linux; Android 9; AFTKA Build/PS7633; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/108.0.5359.160 Mobile Safari/537.36',
+            'Mozilla/5.0 (Linux; Android 7.1.2; AFTMM) AppleWebKit/537.36 (KHTML, like Gecko) Silk/120.4.1 like Chrome/120.0.6099.230 Safari/537.36',
+            'Mozilla/5.0 (Linux; Android 12; Chromecast Build/STTE.230319.008; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/119.0.6045.193 Safari/537.36'
+        ];
+        for (const agent of agents) {
+            const browser = detectBrowser(agent);
+            expect(browser.tv).toBe(true);
+            expect(browser.android).toBe(true);
+            expect(browser.mobile).toBeFalsy();
+        }
+    });
+
+    it('should not identify tablets with Android as a TV', () => {
+        for (const model of [ 'SM-X200', 'Pixel Tablet', 'KFTRWI', 'After 5' ]) {
+            expect(detectBrowser(`Mozilla/5.0 (Linux; Android 13; ${model}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36`).tv).toBeFalsy();
+        }
+    });
 });

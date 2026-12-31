@@ -51,11 +51,20 @@ const focusableQuery = focusableTagNames.map(function (t) {
         t += ':not([type="range"]):not([type="file"])';
     }
     return t + ':not([tabindex="-1"]):not(:disabled)';
-}).join(',') + ',.focusable';
+}).join(',') + ',.focusable'
+    // What works like a button or a field without being one: choices, labels that can be pressed, rows of a list
+    + ',' + ['button', 'combobox', 'menuitem', 'menuitemradio', 'menuitemcheckbox', 'option', 'switch', 'tab'].map(role => `[role="${role}"][tabindex="0"]:not([aria-disabled="true"])`).join(',')
+    + ',.MuiSlider-root input[type="range"]:not(:disabled)';
+
+/** The menu of the TV layout. The arrows go there only on purpose, never because it happens to be near. */
+const menuSelector = '[data-tv-menu]';
+/** What lies over the page and has to be closed first. Those that stay in the page while they are closed are hidden. */
+const modalSelector = '.MuiModal-root:not(.MuiModal-hidden)';
 
 function isFocusable(elem) {
     return focusableTagNames.indexOf(elem.tagName) !== -1
-            || (elem.classList?.contains('focusable'));
+            || (elem.classList?.contains('focusable'))
+            || !!elem.matches?.('[role][tabindex="0"]');
 }
 
 function normalizeFocusable(elem, originalElement) {
@@ -116,8 +125,19 @@ function isCurrentlyFocusable(elem) {
     return isCurrentlyFocusableInternal(elem);
 }
 
+/** Whether the browser would refuse to focus it, although it has a size. */
+function isOutOfReach(elem) {
+    return !!elem.closest('[inert]') || window.getComputedStyle(elem).visibility === 'hidden';
+}
+
+/** The window on top of everything, if there is one. */
+function getTopModal() {
+    const modals = document.querySelectorAll(modalSelector);
+    return modals[modals.length - 1];
+}
+
 function getDefaultScope() {
-    return scopes[0] || document.body;
+    return getTopModal() || scopes[0] || document.body;
 }
 
 function getFocusableElements(parent, limit, excludeClass) {
@@ -131,7 +151,7 @@ function getFocusableElements(parent, limit, excludeClass) {
             continue;
         }
 
-        if (isCurrentlyFocusableInternal(elem)) {
+        if (isCurrentlyFocusableInternal(elem) && !isOutOfReach(elem)) {
             focusableElements.push(elem);
 
             if (limit && focusableElements.length >= limit) {
@@ -237,12 +257,27 @@ function nav(activeElement, direction, container, focusableElements) {
         activeElement = focusableParent(activeElement);
     }
 
-    container = container || (activeElement ? getFocusContainer(activeElement, direction) : getDefaultScope());
-
-    if (!activeElement || activeElement == document.body) {
-        autoFocus(container, true, false);
+    const modal = getTopModal();
+    if (modal && !modal.contains(activeElement)) {
+        // Behind a window nothing can be reached
+        autoFocus(modal, true, false);
         return;
     }
+
+    if (!container && activeElement) {
+        container = getFocusContainer(activeElement, direction);
+        // A row is a border for the arrows, but a window is one as well
+        if (modal && container.contains(modal)) container = modal;
+    }
+    container = container || getDefaultScope();
+
+    if (!activeElement || activeElement == document.body) {
+        autoFocus(document.querySelector('main') && container === document.body ? document.querySelector('main') : container, true, false);
+        return;
+    }
+
+    const menu = !modal && !focusableElements && document.querySelector(menuSelector);
+    const isInMenu = !!menu && menu.contains(activeElement);
 
     const focusableContainer = dom.parentWithClass(activeElement, 'focusable');
 
@@ -259,9 +294,7 @@ function nav(activeElement, direction, container, focusableElements) {
 
     const focusable = focusableElements || container.querySelectorAll(focusableQuery);
 
-    const maxDistance = Infinity;
-    let minDistance = maxDistance;
-    let nearestElement;
+    const candidates = [];
 
     for (let i = 0, length = focusable.length; i < length; i++) {
         const curr = focusable[i];
@@ -271,6 +304,9 @@ function nav(activeElement, direction, container, focusableElements) {
         }
         // Don't refocus into the same container
         if (curr === focusableContainer) {
+            continue;
+        }
+        if (menu && menu.contains(curr) !== isInMenu) {
             continue;
         }
 
@@ -361,12 +397,20 @@ function nav(activeElement, direction, container, focusableElements) {
                 break;
         }
 
-        const dist = Math.sqrt(distX * distX + distY * distY);
-
-        if (dist < minDistance) {
-            nearestElement = curr;
-            minDistance = dist;
+        // The menu is nearer than something to the left in another row
+        if (direction === 0 && menu && !isInMenu && !intersectY) {
+            continue;
         }
+
+        candidates.push({ element: curr, distance: Math.sqrt(distX * distX + distY * distY) });
+    }
+
+    // The first of those that are equally near wins, as they are in the order of the page
+    candidates.sort((a, b) => a.distance - b.distance);
+    let nearestElement = candidates.find(i => !isOutOfReach(i.element))?.element;
+
+    if (!nearestElement && direction === 0 && menu && !isInMenu) {
+        nearestElement = menu.querySelector('[aria-current="page"]') || getFocusableElements(menu, 1)[0];
     }
 
     if (nearestElement) {
@@ -470,6 +514,9 @@ export default {
     focus: focus,
     focusableParent: focusableParent,
     getFocusableElements: getFocusableElements,
+    getTopModal: getTopModal,
+    isFocusable: elem => !!elem && isFocusable(elem) && elem.getAttribute('tabindex') !== '-1',
+    getDefaultScope: getDefaultScope,
     moveLeft: function (sourceElement, options) {
         const container = options ? options.container : null;
         const focusableElements = options ? options.focusableElements : null;

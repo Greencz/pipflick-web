@@ -47,7 +47,8 @@ export function autoFocus(container) {
 
     let candidates = [];
 
-    if (activeElement) {
+    // Coming from the menu of the TV layout, the page is wanted and not the menu
+    if (activeElement && !activeElement.closest('[data-tv-menu]')) {
         // These elements are recreated
         if (activeElement.classList.contains('btnPreviousPage')) {
             candidates.push(container.querySelector('.btnPreviousPage'));

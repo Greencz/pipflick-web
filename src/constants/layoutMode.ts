@@ -19,6 +19,5 @@ export const enum LayoutMode {
 /** The layout modes that use the legacy app. */
 export const LegacyLayoutModes = new Set([
     LayoutMode.DesktopLegacy,
-    LayoutMode.MobileLegacy,
-    LayoutMode.Tv
+    LayoutMode.MobileLegacy
 ]);

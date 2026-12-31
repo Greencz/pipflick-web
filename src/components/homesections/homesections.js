@@ -25,7 +25,6 @@ import './homesections.scss';
 
 const MAX_SECTIONS = 10;
 const RESUME_WITH_NEXT_UP = 'resumewithnextup';
-const MAX_SECTIONS_TV = MAX_SECTIONS + 1; // TV layout can have an extra section to ensure a library section is always visible
 
 export function getDefaultSection(index) {
     if (index < 0 || index > DEFAULT_SECTIONS.length) return '';
@@ -43,19 +42,8 @@ function getAllSectionsToShow(userSettings) {
         sections.push(section);
     }
 
-    // Ensure libraries are visible in TV layout
-    if (
-        layoutManager.tv
-            && !sections.includes(HomeSectionType.SmallLibraryTiles)
-            && !sections.includes(HomeSectionType.LibraryButtons)
-    ) {
-        return [
-            HomeSectionType.SmallLibraryTiles,
-            ...sections
-        ];
-    }
-
-    return sections;
+    // The menu of the TV layout has the libraries already, on every page
+    return layoutManager.tv ? sections.filter(i => i !== HomeSectionType.SmallLibraryTiles && i !== HomeSectionType.LibraryButtons) : sections;
 }
 
 /** The next episodes are part of "Continue watching" when both are wanted. */
@@ -77,9 +65,7 @@ export function loadSections(elem, apiClient, user, userSettings) {
             let html = '';
 
             if (userViews.length) {
-                // TV layout can have an extra section to ensure libraries are visible
-                const totalSectionCount = layoutManager.tv ? MAX_SECTIONS_TV : MAX_SECTIONS;
-                for (let i = 0; i < totalSectionCount; i++) {
+                for (let i = 0; i < MAX_SECTIONS; i++) {
                     html += '<div class="verticalSection section' + i + '"></div>';
                 }
 

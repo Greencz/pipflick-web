@@ -199,7 +199,44 @@ export function isPageInUse() {
     return hasOwnKeys(document.activeElement) || !!document.querySelector('.MuiModal-root:not(.MuiModal-hidden)');
 }
 
+/**
+ * Whether the cursor cannot go any further in this direction, so the arrow can leave the field.
+ *
+ * @param {Element} element - Field that has the focus.
+ * @param {boolean} isEnd - The end instead of the start.
+ * @return {boolean} _true_ at the edge.
+ */
+export function isAtTextEdge(element, isEnd) {
+    if (!layoutManager.tv || !isTextField(element)) return false;
+    // Not every type tells where the cursor is
+    if (element.selectionStart == null) return !element.value;
+    return element.selectionStart === element.selectionEnd && element.selectionStart === (isEnd ? element.value.length : 0);
+}
+
+/** Fields that use up and down for themselves, so nobody would get past them with a remote control. */
+const HoldsArrowsSelector = '[role="combobox"]:not([aria-expanded="true"]), input[type="range"], input[type="number"], input[type="date"], input[type="time"]';
+
+/** Up and down leave a field, before the field itself hears about them. OK opens it. */
+function leaveField(e) {
+    if (!layoutManager.tv || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
+    const key = getKeyName(e);
+    if (key !== 'ArrowUp' && key !== 'ArrowDown') return;
+    // The sliders of the player and of the older pages move by themselves
+    if (!e.target?.matches?.(HoldsArrowsSelector) || e.target.closest('.emby-slider, .mdl-slider-container, #videoOsdPage')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    inputManager.handleCommand(key === 'ArrowUp' ? 'up' : 'down');
+}
+
+/** OK on a remote control switches what a space switches on a keyboard, which a TV doesn't have. */
+function toggleField(e) {
+    if (!layoutManager.tv || !e.target?.matches?.('input[type="checkbox"], input[type="radio"]')) return false;
+    e.target.click();
+    return true;
+}
+
 export function enable() {
+    window.addEventListener('keydown', leaveField, { capture: true });
     const hasMediaSession = 'mediaSession' in navigator;
     window.addEventListener('keydown', function (e) {
         if (e.defaultPrevented) return;
@@ -222,8 +259,11 @@ export function enable() {
         let capture = true;
 
         switch (key) {
+            case 'Enter':
+                capture = toggleField(e);
+                break;
             case 'ArrowLeft':
-                if (!isInteractiveElement(document.activeElement)) {
+                if (!isInteractiveElement(document.activeElement) || isAtTextEdge(document.activeElement, false)) {
                     inputManager.handleCommand('left');
                 } else {
                     capture = false;
@@ -233,7 +273,7 @@ export function enable() {
                 inputManager.handleCommand('up');
                 break;
             case 'ArrowRight':
-                if (!isInteractiveElement(document.activeElement)) {
+                if (!isInteractiveElement(document.activeElement) || isAtTextEdge(document.activeElement, true)) {
                     inputManager.handleCommand('right');
                 } else {
                     capture = false;

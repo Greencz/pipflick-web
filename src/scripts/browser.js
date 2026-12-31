@@ -1,3 +1,15 @@
+/**
+ * TVs with Android say only which model they are, never "TV". Names of sets, boxes and sticks.
+ * A tablet looks the same otherwise, so nothing is guessed from what is missing.
+ */
+const ANDROID_TV_MODELS = /android[^)]*;\s*(bravia|chromecast|google tv|mibox|shield|nexus player|adt-|bbox|freebox)/;
+/** Every Fire TV is called AFT and a few letters. */
+const FIRE_TV_MODELS = /android[^)]*;\s*aft[a-z0-9]{1,8}(?= build|\)|;)/;
+
+function isAndroidTv(userAgent) {
+    return ANDROID_TV_MODELS.test(userAgent) || FIRE_TV_MODELS.test(userAgent) || userAgent.includes('crkey');
+}
+
 function isTv(userAgent) {
     // This is going to be really difficult to get right
 
@@ -18,7 +30,7 @@ function isTv(userAgent) {
         return true;
     }
 
-    return isWeb0s(userAgent);
+    return isAndroidTv(userAgent) || isWeb0s(userAgent);
 }
 
 function isWeb0s(userAgent) {
@@ -300,7 +312,8 @@ export const detectBrowser = (userAgent = navigator.userAgent) => {
         delete browser.safari;
     } else if (browser.tizen) {
         const v = RegExp(/Tizen (\d+).(\d+)/).exec(userAgent);
-        browser.tizenVersion = parseInt(v[1], 10) + parseInt(v[2], 10) / 10;
+        // An app can have the TV's functions without the version in its name
+        if (v) browser.tizenVersion = parseInt(v[1], 10) + parseInt(v[2], 10) / 10;
 
         // UserAgent string contains 'Chrome' and 'Safari', but we only want 'tizen' to be true
         delete browser.chrome;
@@ -318,6 +331,9 @@ export const detectBrowser = (userAgent = navigator.userAgent) => {
     } else {
         browser.orsay = normalizedUA.includes('smarthub');
     }
+
+    // The browsers of TVs with Android call themselves mobile, or are "Silk", which tablets have too
+    if (browser.tv) delete browser.mobile;
 
     if (browser.mobile || browser.tv) {
         browser.slow = true;

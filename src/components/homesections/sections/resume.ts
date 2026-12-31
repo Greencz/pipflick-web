@@ -8,6 +8,7 @@ import { getResumeItemsQuery } from 'apps/legacy/features/libraries/api/useResum
 import { mergeContinueWatching } from 'apps/modern/features/home/utils';
 import cardBuilder from 'components/cardbuilder/cardBuilder';
 import { getBackdropShape, getPortraitShape } from 'components/cardbuilder/utils/shape';
+import layoutManager from 'components/layoutManager';
 import globalize from 'lib/globalize';
 import ServerConnections from 'lib/jellyfin-apiclient/ServerConnections';
 import { queryClient } from 'utils/query/queryClient';
@@ -56,11 +57,13 @@ function getItemsToResumeHtmlFn(
 ) {
     return function (items: BaseItemDto[]) {
         const cardLayout = false;
+        // A TV has the wide picture of the chosen film above the rows
+        const isPoster = mediaType === 'Book' || layoutManager.tv;
         return cardBuilder.getCardsHtml({
             items: items,
-            preferThumb: true,
+            preferThumb: !layoutManager.tv,
             inheritThumb: !useEpisodeImages,
-            shape: (mediaType === 'Book') ?
+            shape: isPoster ?
                 getPortraitShape(enableOverflow) :
                 getBackdropShape(enableOverflow),
             overlayText: false,

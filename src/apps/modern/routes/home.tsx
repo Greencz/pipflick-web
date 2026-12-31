@@ -8,6 +8,7 @@ import globalize from '../../../lib/globalize';
 import { clearBackdrop } from '../../../components/backdrop/backdrop';
 import layoutManager from '../../../components/layoutManager';
 import CinemaHero from '../../../components/cinemaHero/CinemaHero';
+import TvHero from '../features/tv/TvHero';
 import DiscoverRow from '../features/home/DiscoverRow';
 import TogetherRow from '../features/home/TogetherRow';
 import EmptyState from '../../../components/EmptyState';
@@ -181,12 +182,25 @@ const Home = () => {
                 ]}
             >
                 <div className='tabContent pageTabContent' id='homeTab' data-index='0'>
-                    <CinemaHero />
-                    <div className='homeRows'>
-                        <TogetherRow />
-                        <DiscoverRow />
-                        <div className='sections'></div>
-                    </div>
+                    {layoutManager.tv ? (
+                        <>
+                            <TvHero />
+                            <div className='homeRows'>
+                                <div className='sections' data-tv-rows></div>
+                                <TogetherRow />
+                                <DiscoverRow />
+                            </div>
+                        </>
+                    ) : (
+                        <>
+                            <CinemaHero />
+                            <div className='homeRows'>
+                                <TogetherRow />
+                                <DiscoverRow />
+                                <div className='sections'></div>
+                            </div>
+                        </>
+                    )}
                 </div>
                 <div className='tabContent pageTabContent' id='favoritesTab' data-index='1'>
                     <div className='sections'></div>
