@@ -9,13 +9,14 @@ What lies here turns it into apps for the stores of the makers. Android TV, Goog
 | LG, webOS 5 (2020) and newer | the first screen, and a small program that finds a PipFlick at home | `ares-package` |
 | Samsung, Tizen 6 (2021) and newer | the whole web client, because Samsung wants it inside | `tizen package` |
 | Xbox One, Series S and X | the first screen, and a small app in C# around it (`tv/xbox`) | Visual Studio, or GitHub |
-| Fire TV with Vega | the first screen | in the app around it |
+| Fire TV with Vega OS (2025) and newer | the first screen, and a small app in React Native around it (`tv/vega`) | Amazon's Vega SDK |
 | Google Cast | a page that the TV opens when a phone or computer sends a film | any `https` address |
 
 The first screen (`src/tvShell/start`) asks once which PipFlick to open, and from then on the same one opens by itself. The page of
 the server then runs inside of it, so it is always of the same version as the server. `src/tvShell/page.ts` says how the two talk.
 On an Xbox it takes the place of the first screen instead, because a secure page may not show one without https inside, and most servers
-at home have none. The app for Samsung can be of another version than the server, and `src/tvShell/fit.ts` tells people when that matters.
+at home have none. On Vega it does too, because the keyboard there cannot delete in a page inside another page. The app for Samsung
+can be of another version than the server, and `src/tvShell/fit.ts` tells people when that matters.
 
 ## Packing
 
@@ -39,6 +40,12 @@ Xbox, on Windows with Visual Studio 2022 and its part for UWP. The workflow "Pip
     msbuild tv\xbox\PipFlick.csproj /restore /p:Configuration=Release /p:Platform=x64 /p:UapAppxPackageBuildMode=SideloadOnly
         /p:AppxPackageSigningEnabled=true /p:PackageCertificateThumbprint=<a certificate of yours for CN=PipFlick>
 
+Fire TV with Vega, with Amazon's [Vega SDK](https://developer.amazon.com/docs/vega/latest/install-vega-sdk.html) for macOS or Linux.
+It needs no account:
+
+    node tv/build.mjs vega
+    cd tv/vega && npm ci && npm run build     # makes build/<processor>-release/*.vpkg
+
 ## Trying it on your own TV
 
 - LG: the app "Developer Mode" from LG's store and a free account for developers, then `ares-setup-device` and `ares-install`.
@@ -59,6 +66,20 @@ Xbox, on Windows with Visual Studio 2022 and its part for UWP. The workflow "Pip
   next to `load`: ask over UDP on port 7359 as `tv/lg/service/finder.js` does, and hand every answer to `findNearby` in
   `src/tvShell/start/platform.ts`, where `canFind` hides that part of the first screen today.
 - The frame rate, HDR and the part for the web client follow [jellyfin-xbox](https://github.com/jellyfin/jellyfin-xbox) (GPL-2.0).
+
+## More about Vega
+
+- The SDK has a virtual TV. `vega device install-app -p <the .vpkg>` and `vega device launch-app -a io.github.greencz.pipflick.main`
+  put the app there and start it. A PipFlick on the same computer has the address `10.0.2.2:8096` in it. Nobody has tried the app on
+  a real Fire TV yet.
+- `npm test`, `npm run types` and `npm run lint` in `tv/vega` check the app. The tools of the web client leave this folder out.
+- The view also reports pictures and questions inside a page that failed. `App.tsx` listens only when the page of the server itself
+  fails.
+- The app does not look for a PipFlick at home yet, the address is typed. It would belong into `App.tsx`: a native module asks over UDP
+  on port 7359 as `tv/lg/service/finder.js` does, and hands every answer to `findNearby` in `src/tvShell/start/platform.ts`, where
+  `canFind` hides that part of the first screen today.
+- The project started from the template for web apps in the SDK. Amazon's packages (`@amazon-devices/...`) come from npm under their own
+  licence and are not in this repository.
 
 ## Google Cast
 

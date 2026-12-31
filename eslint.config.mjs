@@ -41,6 +41,8 @@ export default tseslint.config(
             'coverage',
             'dist',
             'tv/out',
+            // Has tools of its own
+            'tv/vega',
             '.idea',
             '.vscode'
         ]

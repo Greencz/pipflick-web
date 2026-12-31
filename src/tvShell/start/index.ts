@@ -5,7 +5,7 @@
 
 import { MESSAGE_START } from '../page';
 import { getShortAddress } from './addresses';
-import { canFind, exit, findNearby, isOnePage, KIND } from './platform';
+import { canFind, exit, findNearby, isOnePage, KIND, showApp } from './platform';
 import { findAt, forget, forgetLast, getKnown, getLast, probe, remember, type Server } from './servers';
 
 declare const __TV_TEXTS__: Record<string, Record<string, string>>;
@@ -56,6 +56,7 @@ const show = (title: string, help: string, isAlone: boolean, choices: HTMLElemen
     root.append(words, list);
     root.hidden = false;
     list.querySelector<HTMLElement>('button, input')?.focus();
+    showApp();
     return list;
 };
 
@@ -120,13 +121,15 @@ const showField = () => {
             return;
         }
         problem.textContent = say('TvStartWrong');
-        field.focus();
+        // The keyboard of Vega would come with the field and cover what stands there
+        (KIND === 'vega' ? go : field).focus();
     };
+    const go = makeChoice(say('WatchTogetherContinue'), '', onGo);
     field.addEventListener('keydown', e => {
         if (e.keyCode === 13) void onGo();
     });
     const list = show(say('TvServersTitle'), say('TvServersHelp'), false, [
-        make('h2', '', say('TvStartField')), field, problem, makeChoice(say('WatchTogetherContinue'), '', onGo), makeChoice(say('ButtonBack'), '', () => onBack())
+        make('h2', '', say('TvStartField')), field, problem, go, makeChoice(say('ButtonBack'), '', () => onBack())
     ]);
     list.querySelector('input')?.focus();
 };
@@ -219,7 +222,7 @@ window.addEventListener('message', ({ data, source }) => {
 // The TV gives the keys back to this page after its own menus
 window.addEventListener('focus', () => page?.contentWindow?.focus());
 
-// The app for Xbox comes back to this page with a word behind the #: somebody wants to choose, or the page did not open
+// The apps for Xbox and Vega come back to this page with a word behind the #: somebody wants to choose, or the page did not open
 const last = getLast();
 if (last && window.location.hash === '#gone') showGone(last);
 else if (last && window.location.hash !== '#servers') void openOrWait(last);

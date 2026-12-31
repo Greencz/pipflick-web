@@ -1,8 +1,9 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const layout = vi.hoisted(() => ({ tv: true }));
+const browser = vi.hoisted((): { vega?: boolean } => ({}));
 
-vi.mock('./browser', () => ({ default: {} }));
+vi.mock('./browser', () => ({ default: browser }));
 vi.mock('./inputManager', () => ({ default: {} }));
 vi.mock('./settings/appSettings', () => ({ default: { enableGamepad: () => false } }));
 vi.mock('components/layoutManager', () => ({ default: layout }));
@@ -107,5 +108,41 @@ describe('the keyboard of a TV', () => {
         layout.tv = false;
         get('a').focus();
         expect(mode('a')).toBeNull();
+    });
+});
+
+describe('the keyboard of a Fire TV with Vega', () => {
+    const onSubmit = vi.fn((e: Event) => e.preventDefault());
+    const press = (charCode: number) => [ 'keydown', 'keypress', 'keyup' ].forEach(type => {
+        get('a').dispatchEvent(new KeyboardEvent(type, { key: 'Enter', keyCode: 13, charCode: type === 'keypress' ? charCode : 0, bubbles: true, cancelable: true }));
+    });
+
+    beforeAll(() => {
+        browser.vega = true;
+        enableTvKeyboard();
+    });
+
+    beforeEach(() => {
+        layout.tv = true;
+        onSubmit.mockClear();
+        document.body.innerHTML = '<form id="form"><input id="a"><button type="button"></button><button type="submit"></button></form>';
+        get('form').addEventListener('submit', onSubmit);
+        get('a').focus();
+    });
+
+    it('waits by itself, because OK on a field never comes here', () => {
+        expect(mode('a')).toBeNull();
+    });
+
+    it('sends the form with Go', () => {
+        press(0);
+        expect(onSubmit).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves it to the browser or to the page when they do it', () => {
+        press(13);
+        get('a').addEventListener('keydown', e => e.preventDefault());
+        press(0);
+        expect(onSubmit).not.toHaveBeenCalled();
     });
 });

@@ -1,0 +1,57 @@
+schema-version = 1
+
+[package]
+id = "io.github.greencz.pipflick"
+title = "PipFlick"
+icon = "@image/icon.png"
+version = "1.0.0"
+# Every package for the Appstore needs a higher one: npm run build -- --build-number 2
+build-number = 1
+
+[os.version]
+min = "2.0"
+target = "2.0"
+
+# People have their PipFlick at home, mostly without https, and nobody knows the address before they type it
+[network-traffic-policy.cleartext]
+allowed-domains = ["*"]
+
+[needs]
+[components]
+[[components.interactive]]
+id = "io.github.greencz.pipflick.main"
+runtime-module = "/com.amazon.kepler.runtime.react_native_kepler_4@IReactNativeKepler_0"
+launch-type = "singleton"
+categories = ["com.amazon.category.main"]
+
+[wants]
+[[wants.service]]
+id = "com.amazon.webview.renderer_service"
+
+# The keyboard on the screen
+[[wants.service]]
+id = "com.amazon.inputmethod.service"
+
+# Films and their sound
+[[wants.service]]
+id = "com.amazon.media.server"
+[[wants.service]]
+id = "com.amazon.mediametrics.service"
+[[wants.service]]
+id = "com.amazon.mediabuffer.service"
+[[wants.service]]
+id = "com.amazon.mediatransform.service"
+[[wants.service]]
+id = "com.amazon.audio.stream"
+[[wants.service]]
+id = "com.amazon.audio.control"
+[[wants.service]]
+id = "com.amazon.gipc.uuid.*"
+
+# Reading the screen aloud
+[[wants.service]]
+id = "com.amazon.kepler.ucc.publisher"
+
+[offers]
+[[offers.service]]
+id = "com.amazon.gipc.uuid.*"

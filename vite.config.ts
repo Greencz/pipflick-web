@@ -10,6 +10,8 @@ export default defineConfig({
             include: [ 'src' ]
         },
         environment: 'jsdom',
+        // tv/vega has tests and tools of its own
+        exclude: [ '**/node_modules/**', '**/dist/**', 'tv/vega/**' ],
         restoreMocks: true
     }
 });

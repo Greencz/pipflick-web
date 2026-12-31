@@ -1,0 +1,6 @@
+node_modules
+build
+buildinfo.json
+.tmp
+# tv/build.mjs makes it
+assets/start

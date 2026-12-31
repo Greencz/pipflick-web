@@ -1,0 +1,12 @@
+{
+  "preset": "@amazon-devices/react-native-kepler",
+  "testRegex": "/test/.*\\.test\\.tsx$",
+  "moduleNameMapper": {
+    "^react-native$": "@amazon-devices/react-native-kepler",
+    "^react-native/(.*)$": "@amazon-devices/react-native-kepler/$1"
+  },
+  "transformIgnorePatterns": [
+    "node_modules/(?!(react-native|@react-native|@amazon-devices)/)"
+  ],
+  "silent": true
+}

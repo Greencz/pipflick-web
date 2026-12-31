@@ -1,0 +1,48 @@
+{
+  "name": "pipflick-vega",
+  "version": "1.0.0",
+  "private": true,
+  "license": "GPL-2.0-or-later",
+  "description": "PipFlick for the Fire TVs with Vega OS",
+  "scripts": {
+    "start-page": "rm -rf assets/start && cp -R \"${TV_OUT:-../out}/vega\" assets/start",
+    "lint": "ESLINT_USE_FLAT_CONFIG=false eslint src test --ext .ts,.tsx",
+    "types": "tsc",
+    "test": "jest",
+    "build": "npm run --silent start-page && react-native build-vega --build-type Release",
+    "build:debug": "npm run --silent start-page && react-native build-vega --build-type Debug"
+  },
+  "dependencies": {
+    "@amazon-devices/react-native-kepler": "~4.0.0",
+    "@amazon-devices/webview": "~4.0.0",
+    "react": "19.2.0",
+    "react-native": "0.83.0"
+  },
+  "devDependencies": {
+    "@amazon-devices/kepler-cli-platform": "^0",
+    "@react-native-community/cli": "20.0.0",
+    "@react-native/babel-preset": "0.83.0",
+    "@react-native/eslint-config": "0.83.0",
+    "@react-native/metro-config": "0.83.0",
+    "@testing-library/react-native": "^13.0.0",
+    "@types/jest": "^29.5.14",
+    "@types/react": "^19.2.0",
+    "babel-jest": "^29.7.0",
+    "eslint": "^8.57.1",
+    "jest": "^29.7.0",
+    "react-test-renderer": "19.2.0",
+    "typescript": "5.8.3"
+  },
+  "overrides": {
+    "react": "19.2.0",
+    "react-native": "0.83.0"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "kepler": {
+    "projectType": "application",
+    "appName": "PipFlick",
+    "targets": ["tv"]
+  }
+}

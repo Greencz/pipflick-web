@@ -1,5 +1,7 @@
 /* What differs between the TVs. Which one it is stands in __TV_KIND__ when the app is packed, see tv/build.mjs. */
 
+import { MESSAGE_START } from '../page';
+
 declare const __TV_KIND__: 'lg' | 'vega' | 'xbox';
 
 export const KIND = __TV_KIND__;
@@ -34,22 +36,35 @@ const tv = window as unknown as TvWindow;
 const FINDER = 'luna://io.github.greencz.pipflick.finder/find';
 const FIND_TIME = 6000;
 
-/** Nothing in the app for Xbox looks around the home yet. See tv/README.md. */
-export const canFind = KIND !== 'xbox';
+/** Nothing in the apps for Xbox and Vega looks around the home yet. See tv/README.md. */
+export const canFind = KIND === 'lg';
 
-/** The app for Xbox shows one page at a time: this one, or the PipFlick itself. Its secure page may not have one without https inside. */
-export const isOnePage = KIND === 'xbox';
+/**
+ * These apps show one page at a time: this one, or the PipFlick itself. The secure page of the Xbox may not have one without https
+ * inside. On Vega the keyboard can write into a page inside another page, but it cannot delete in it.
+ */
+export const isOnePage = KIND !== 'lg';
 
 /** Somebody waits, but a disk that slept needs a moment too. */
 const LOAD_TIMEOUT = 8000;
+
+/** Whether there is an app around this page that hears it. LG has none. */
+const tellApp = (wish: 'ready' | 'exit') => {
+    const port = tv.ReactNativeWebView ?? tv.chrome?.webview;
+    port?.postMessage(MESSAGE_START + wish);
+    return !!port;
+};
+
+/** There is something to see, so the app can take away the picture it starts with. */
+export const showApp = () => {
+    tellApp('ready');
+};
 
 /** Closes the app. LG goes back to where somebody came from. */
 export const exit = () => {
     const system = tv.webOSSystem ?? tv.PalmSystem;
     if (system?.platformBack) system.platformBack();
-    else if (tv.ReactNativeWebView) tv.ReactNativeWebView.postMessage('pipflick:exit');
-    else if (tv.chrome?.webview) tv.chrome.webview.postMessage('pipflick:exit');
-    else window.close();
+    else if (!tellApp('exit')) window.close();
 };
 
 /** Tells about every PipFlick in the same home, as soon as it answers. Ends when no more are expected. */

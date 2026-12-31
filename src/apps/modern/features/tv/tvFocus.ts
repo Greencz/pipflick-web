@@ -68,6 +68,9 @@ const MAIN_CHOICE = '[data-tv-rows], .itemsContainer, .mainDetailButtons';
 /** The button a window was opened for. Never one that takes something away. */
 const MODAL_CHOICE = '[aria-selected="true"], [aria-pressed="true"], .Mui-selected, .MuiButton-contained:not(.MuiButton-containedError):not(:disabled)';
 
+/** Only one entry of an open menu can be reached with Tab. The arrows of the menu choose the others too. */
+const MENU_ENTRY = '[role^="menuitem"], [role="option"]';
+
 /** What took the place of something that is gone. */
 export const findNearest = (elements: HTMLElement[], box: Box) => {
     let nearest: HTMLElement | undefined;
@@ -202,9 +205,9 @@ class TvFocus {
             this.modalSince = Date.now();
         }
         // The window itself gets the focus when it opens, and closing it comes first in it
-        const hasChoice = !!active && modal.contains(active) && focusManager.isFocusable(active);
+        const hasChoice = !!active && modal.contains(active) && (focusManager.isFocusable(active) || active.matches(MENU_ENTRY));
         const isNew = this.modalSince !== undefined && Date.now() - this.modalSince < MODAL_TIMEOUT;
-        if (hasChoice && (!isNew || isTextField(active) || active.matches(MODAL_CHOICE) || active.matches('[role^="menuitem"], [role="option"]'))) {
+        if (hasChoice && (!isNew || isTextField(active) || active.matches(MODAL_CHOICE) || active.matches(MENU_ENTRY))) {
             this.modalSince = undefined;
             return;
         }

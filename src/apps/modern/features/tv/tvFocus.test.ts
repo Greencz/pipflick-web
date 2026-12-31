@@ -154,6 +154,25 @@ describe('a card over the page', () => {
     });
 });
 
+describe('a menu', () => {
+    afterEach(() => {
+        tvFocus.stop();
+        vi.useRealTimers();
+        document.body.innerHTML = '';
+    });
+
+    it('keeps the entry that the arrows chose', () => {
+        vi.useFakeTimers();
+        put('<main></main><div class="MuiModal-root"><a href="#1" id="first" role="menuitem" tabindex="0"></a><a href="#2" id="second" role="menuitem" tabindex="-1"></a></div>');
+        tvFocus.start();
+        vi.advanceTimersByTime(1000);
+        expect(document.activeElement).toBe(get('first'));
+        get('second').focus();
+        vi.advanceTimersByTime(1000);
+        expect(document.activeElement).toBe(get('second'));
+    });
+});
+
 describe('findNearest', () => {
     it('takes what is closest to where it was', () => {
         const at = (left: number) => ({ getBoundingClientRect: () => ({ left, top: 0, width: 10, height: 10 }) }) as HTMLElement;

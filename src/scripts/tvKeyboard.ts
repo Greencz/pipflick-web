@@ -1,10 +1,12 @@
 import layoutManager from 'components/layoutManager';
 
+import browser from './browser';
 import { getKeyName } from './keyboardNavigation';
 
 /*
  * The keyboard of a TV covers half of the picture, and with it the code to write with the phone.
  * So it waits: a field that was only reached with the arrows rests, and OK opens the keyboard.
+ * A Fire TV with Vega does the same by itself. It keeps OK on a field for itself, so a field that rests would never wake up there.
  */
 
 const RESTS = 'data-rests';
@@ -17,7 +19,7 @@ const isField = (element: unknown): element is HTMLInputElement | HTMLTextAreaEl
 );
 
 const rest = (field: HTMLElement) => {
-    if (field.hasAttribute(RESTS)) return;
+    if (browser.vega || field.hasAttribute(RESTS)) return;
     field.setAttribute(RESTS, field.getAttribute('inputmode') ?? '');
     field.setAttribute('inputmode', 'none');
 };
@@ -89,6 +91,29 @@ const onResize = () => {
     if (layoutManager.tv && hasGrown && isField(document.activeElement)) rest(document.activeElement);
 };
 
+/**
+ * The keyboard of Vega says "Go" with an Enter that no form sends itself for: its keypress is empty, and a browser waits for one
+ * with a character. So this does what the browser would do. The Enter that still waits for its character is here.
+ */
+let unsent: KeyboardEvent | undefined;
+
+const onVegaDown = (e: KeyboardEvent) => {
+    unsent = getKeyName(e) === 'Enter' && e.target instanceof HTMLInputElement ? e : undefined;
+};
+
+const onVegaPress = (e: KeyboardEvent) => {
+    if (e.charCode) unsent = undefined;
+};
+
+const onVegaUp = (e: KeyboardEvent) => {
+    const form = unsent && !unsent.defaultPrevented && e.target === unsent.target && (e.target as HTMLInputElement).form;
+    unsent = undefined;
+    if (!form) return;
+    const button = form.querySelector<HTMLElement>('[type="submit"], button:not([type])');
+    if (button) button.click();
+    else form.requestSubmit();
+};
+
 /** Has to come before every other listener for keys, or OK would send what is not written yet. */
 export const enableTvKeyboard = () => {
     window.addEventListener('focusin', onFocusIn, true);
@@ -96,4 +121,8 @@ export const enableTvKeyboard = () => {
     window.addEventListener('keydown', onKeyDown, true);
     window.addEventListener('input', onInput, true);
     window.addEventListener('resize', onResize);
+    if (!browser.vega) return;
+    window.addEventListener('keydown', onVegaDown, true);
+    window.addEventListener('keypress', onVegaPress, true);
+    window.addEventListener('keyup', onVegaUp, true);
 };
