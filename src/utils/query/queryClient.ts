@@ -64,10 +64,19 @@ queryClient = new QueryClient({
     }
 });
 
+/** Why an earlier try failed is nothing to keep, and TVs from 2020 refuse to store all the rest with it. */
+export const withoutErrors = (client: PersistedClient): PersistedClient => ({
+    ...client,
+    clientState: {
+        ...client.clientState,
+        queries: client.clientState.queries.map(query => ({ ...query, state: { ...query.state, error: null, fetchFailureReason: null } }))
+    }
+});
+
 /** Create an IndexedDB persister for react-query-persist-client. Uses idb-keyval for simplicity. */
 const createIDBPersister = (idbValidKey: IDBValidKey = 'query-cache') => ({
     persistClient: async (client: PersistedClient) => {
-        await set(idbValidKey, client);
+        await set(idbValidKey, withoutErrors(client));
     },
     restoreClient: () => {
         return get<PersistedClient>(idbValidKey);
